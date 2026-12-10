@@ -22,6 +22,7 @@ packages/
   shared/          # protocol types only (type-only import of core)
 manifests/         # base.json + chrome.json / firefox.json overlays, merged at build
 fixtures/          # static HTML pages core is unit-tested against
+evals/             # extraction and summary evals (see Evals)
 scripts/           # esbuild build (scripts/build.mjs <chrome|firefox>)
 ```
 
@@ -73,6 +74,53 @@ Load `dist/chrome` via chrome://extensions (Load unpacked) and `dist/firefox` vi
   New extraction behavior needs a fixture plus a test asserting the expected output.
 - Behavior changes require new or updated tests.
 - Exercise per-browser code through the `Platform` interface; don't mock `chrome.*` / `browser.*` inline.
+
+## Evals
+
+Evals measure what unit tests cannot: how well extraction handles real page structures, and what a real local model writes.
+They run on [`offline-evals`](https://github.com/dkobia/offline-evals) and live in `evals/`:
+
+```
+evals/
+  suites/          # *.eval.ts: extraction (no model) and summary (a local model)
+  cases/           # what a correct result looks like for each case
+  fixtures/
+    pages/         # authored pages for extraction, one structure each
+    articles/      # authored articles for summaries
+  lib/             # the summary graders, unit-tested like any other code
+  recordings/      # recorded model replies, one file per suite and model (committed)
+  baselines/       # each suite's last accepted scores per model (committed)
+  results/         # reports from local runs (gitignored)
+```
+
+```sh
+pnpm eval                                   # model-free suites only
+pnpm eval -t lmstudio/google/gemma-4-e4b    # plus the summary suite on a local model
+pnpm eval --replay                          # grade the recorded replies, no model needed
+pnpm eval --record -t lmstudio/google/gemma-4-e4b -t lmstudio/google/gemma-4-12b
+pnpm eval --replay --update-baseline        # accept the recorded scores as the new baseline
+pnpm eval -c 'cooperative/*' -t ...         # a subset of cases (id, glob, or tag:<name>)
+```
+
+- `extraction` runs `extractArticle` on `evals/fixtures/pages`.
+  It measures content kept (`content-recall`), page chrome dropped (`chrome-excluded`), title, language, and whether a page has an article at all.
+  Its cases describe what a reader would call the content, not what the extractor does today; its misses are known extraction weaknesses.
+- `summary` runs the service's pipeline (extract, the runtime's context, `planBudget`, `fitToBudget`, the extension's engine client) on `evals/fixtures/articles` in all three formats.
+  It measures format shape, the word cap (strictly and with 10% room), language, key facts (over the facts that reached the model), chatter, leaked reasoning, invented numbers, injection resistance, and table width.
+  The recorded targets are LM Studio's `google/gemma-4-e4b` loaded with an 8192-token context (small, near Chrome's built-in model, and short enough to truncate the long report) and `google/gemma-4-12b` loaded with a 32768-token context.
+  Load them that way before recording (`lms load google/gemma-4-e4b -c 8192`), or the budget and the recordings differ.
+- Gates are quality floors, explained beside each suite's `gates`.
+  The baselines catch regressions: CI runs `pnpm eval --replay --fail-on-regression`, which fails on any metric below its baseline.
+- A change to the prompt, the budget, the engine requests, or extraction is measured, not assumed.
+  Re-record with `--record` on at least the small and the larger model, read the report, update the baseline when the change is accepted, and put the report's table in the PR.
+  Replay misses on purpose when the request changed: a recorded answer to a different prompt is not evidence about the new one.
+- Eval fixtures are authored, never copied from a real site, and named for the structure they reproduce, with a leading comment that notes the pattern.
+  New extraction behavior still needs a unit fixture and test under `fixtures/`; the eval corpus measures, it does not replace them.
+- Built-in model (Gemini Nano) runs happen only in the browser and are not covered by these evals.
+- Known weaknesses the evals show today, each a case that fails on purpose:
+  - Extraction keeps chrome that sits inside the content root as plain markup: inline newsletter pitches, comments, related-link lists, paywall pitches, cross-sell lists, an in-main sidebar, and a role="dialog" consent box on a page without landmarks.
+  - Extraction drops body text that is not in a block element (a div-only page yields no article) and table cells, and on a page of several article elements keeps only the first.
+  - The small model sometimes ignores the prompt's 3-column limit for tables, so `table-max-3-columns` is reported but not gated.
 
 ## Style
 

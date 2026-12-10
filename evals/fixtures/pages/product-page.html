@@ -1,0 +1,42 @@
+<!--
+  Pattern: a shop's product page in a main element: a description, a spec list (dl),
+  customer reviews, and a "customers also bought" carousel of other products as a list,
+  not in an aside. The description, specs, and reviews are the content; the carousel and
+  the cart controls are not.
+-->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Fieldline Insulated Flask, 750 ml</title>
+  </head>
+  <body>
+    <main>
+      <h1>Fieldline Insulated Flask, 750 ml</h1>
+      <p class="price">£24.00</p>
+      <button>Add to basket</button>
+      <p>
+        A double-walled stainless steel flask that keeps drinks hot for twelve hours or cold for a
+        full day. The wide mouth takes ice cubes and is easy to clean, and the cup doubles as a lid.
+      </p>
+      <dl class="specs">
+        <dt>Capacity</dt><dd>750 ml</dd>
+        <dt>Weight</dt><dd>410 g</dd>
+        <dt>Dishwasher safe</dt><dd>Lid only</dd>
+      </dl>
+      <section class="reviews">
+        <h2>Reviews</h2>
+        <p>"Tea was still too hot to drink at the top of the hill after six hours." - a hiker</p>
+        <p>"The lid seal leaked slightly after a few months of daily use." - a commuter</p>
+      </section>
+      <div class="carousel">
+        <h2>Customers also bought</h2>
+        <ul>
+          <li>Trailside Lunch Box with Bamboo Lid</li>
+          <li>Packable Rain Shell in Moss Green</li>
+          <li>Merino Hiking Socks, Pack of Three</li>
+        </ul>
+      </div>
+    </main>
+  </body>
+</html>

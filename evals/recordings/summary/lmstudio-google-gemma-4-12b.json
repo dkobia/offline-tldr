@@ -1,0 +1,391 @@
+{
+  "format": 2,
+  "suite": "summary",
+  "target": "lmstudio/google/gemma-4-12b",
+  "cases": {
+    "compost/bullets": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\": [{\"id\": \"google/gemma-4-12b\", \"object\": \"model\", \"type\": \"vlm\", \"publisher\": \"google\", \"arch\": \"gemma4_unified\", \"compatibility_type\": \"mlx\", \"quantization\": \"4bit\", \"state\": \"loaded\", \"max_context_length\": 262144, \"loaded_context_length\": 32768, \"capabilities\": [\"tool_use\"]}], \"object\": \"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 243fadfc97e345bb": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-kpsmj9p4wtemes4jc3log\",\"object\":\"chat.completion.chunk\",\"created\":1796901451,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* Le compostage de quartier permet aux citadins sans jardin de déposer leurs épluchures dans des bacs publics.\\n* Les sites sont gérés par des bénévoles, les \\\"guides composteurs\\\", qui assurent le mélange et la surveillance de l'humidité.\\n* Le système réduit le volume des déchets ménagiers, qui sont composés à un tiers de restes alimentaires.\\n* Le processus produit un engrais gratuit pour les espaces verts après neuf à douze mois de maturation.\\n* Les participants reçoivent le compost mûr lors d'une journée de récolte.\\n* La viande, le poisson et les produits laitiers sont interdits pour éviter les nuisances et les rats.\\n* Le manque de bénévoles constitue le principal obstacle au maintien des sites de compostage.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-kpsmj9p4wtemes4jc3log\",\"object\":\"chat.completion.chunk\",\"created\":1796901451,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "compost/executive": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\": [{\"id\": \"google/gemma-4-12b\", \"object\": \"model\", \"type\": \"vlm\", \"publisher\": \"google\", \"arch\": \"gemma4_unified\", \"compatibility_type\": \"mlx\", \"quantization\": \"4bit\", \"state\": \"loaded\", \"max_context_length\": 262144, \"loaded_context_length\": 32768, \"capabilities\": [\"tool_use\"]}], \"object\": \"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 9cde79b388d05421": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-jrzptzh65ov0dx3imsalm\",\"object\":\"chat.completion.chunk\",\"created\":1796901457,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"**Le compostage de quartier permet aux citadins sans jardin de réduire les déchets ménagères tout en produisant du fertilisant gratuit.**\\n\\nLe déploiement de bacs de compostage dans les immeubles et squares facilite la gestion des déchets alimentaires, qui représentent environ un tiers du contenu des poubelles ménagères. Ce système réduit le volume de collecte par les camions et crée un engrais pour les espaces verts.\\n\\nLe bon fonctionnement repose sur des guides composteurs bénévoles qui gèrent le mélange des apports et l'humidité. Les participants reçoivent du compost mûr après neuf à douze mois, à condition de ne pas déposer de viande, de poisson ou de produits laitiers.\\n\\nLe principal obstacle au développement de ce modèle est le manque de bénévoles, car l'absence d'entretien peut entraîner la dégradation rapide du site.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-jrzptzh65ov0dx3imsalm\",\"object\":\"chat.completion.chunk\",\"created\":1796901457,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "compost/one-liner": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\": [{\"id\": \"google/gemma-4-12b\", \"object\": \"model\", \"type\": \"vlm\", \"publisher\": \"google\", \"arch\": \"gemma4_unified\", \"compatibility_type\": \"mlx\", \"quantization\": \"4bit\", \"state\": \"loaded\", \"max_context_length\": 262144, \"loaded_context_length\": 32768, \"capabilities\": [\"tool_use\"]}], \"object\": \"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions c91703097cb11553": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-1do82trzcyywxjle5ofmtn\",\"object\":\"chat.completion.chunk\",\"created\":1796901464,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"Le compostage de quartier permet aux citadins sans jardin de réduire les déchets ménagiers et de produire du fertilisant, bien que son succès dépende du manque de bénévoles pour assurer l'entretien des sites.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1do82trzcyywxjle5ofmtn\",\"object\":\"chat.completion.chunk\",\"created\":1796901464,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "cooperative/bullets": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\": [{\"id\": \"google/gemma-4-12b\", \"object\": \"model\", \"type\": \"vlm\", \"publisher\": \"google\", \"arch\": \"gemma4_unified\", \"compatibility_type\": \"mlx\", \"quantization\": \"4bit\", \"state\": \"loaded\", \"max_context_length\": 262144, \"loaded_context_length\": 32768, \"capabilities\": [\"tool_use\"]}], \"object\": \"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions c7b1dd722aa524e3": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-azhg86gvcrnkshdbl29eqb\",\"object\":\"chat.completion.chunk\",\"created\":1796901467,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"*   **Infrastructure Improvements:** The cooperative installed a new cold store (180-tonne capacity), a new grading line to reduce bruising, and solar panels to cover summer electricity costs.\\n*   **Production & Sales:** The cooperative launched a vegetable box scheme with 240 subscribers and achieved a record asparagus harvest of 38 tonnes.\\n*   **Financial Success:** The year concluded with a £41,300 surplus, which the board proposed as a dividend for members.\\n*   **Contract & Growth:** A regional supermarket contract was renegotiated to increase prices for carrots and onions by 6%, and the cooperative admitted 12 new growers.\\n*   **Operational Efficiency:** A second packhouse manager was hired to manage two shifts, and a new juice press was installed to process undersized apples.\\n*   **Weather Challenges:** The cooperative managed various weather-related issues, including a hard frost, hailstorm, and drought, using a hardship fund for replanting.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-azhg86gvcrnkshdbl29eqb\",\"object\":\"chat.completion.chunk\",\"created\":1796901467,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "cooperative/executive": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\": [{\"id\": \"google/gemma-4-12b\", \"object\": \"model\", \"type\": \"vlm\", \"publisher\": \"google\", \"arch\": \"gemma4_unified\", \"compatibility_type\": \"mlx\", \"quantization\": \"4bit\", \"state\": \"loaded\", \"max_context_length\": 262144, \"loaded_context_length\": 32768, \"capabilities\": [\"tool_use\"]}], \"object\": \"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 2ad7ad92261042c6": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-t7o6vfoxz6kyi8jqukkh1\",\"object\":\"chat.completion.chunk\",\"created\":1796901484,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"**The Hollin Valley Growers' Cooperative achieved a successful year marked by infrastructure improvements, record production, and a financial surplus of £41,300.**\\n\\nThe cooperative invested in significant infrastructure, including a new cold store for late-season root sales, a more gentle grading line to reduce bruising, and solar panels to offset electricity costs. They also launched a vegetable box scheme and acquired a new juice press to process undersized fruit.\\n\\nOperational highlights included record-breaking asparagus yields and a successful renegotiation of a supermarket contract, which increased prices for carrots and onions by 6%. The cooperative also expanded its membership, admitting 12 new growers for the first time in a decade.\\n\\nDespite facing challenges such as frost, hailstorms, and drought, the cooperative maintained stable transport costs and stayed within budget. The year concluded with a surplus that will be distributed to members as dividends.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-t7o6vfoxz6kyi8jqukkh1\",\"object\":\"chat.completion.chunk\",\"created\":1796901484,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "cooperative/one-liner": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\": [{\"id\": \"google/gemma-4-12b\", \"object\": \"model\", \"type\": \"vlm\", \"publisher\": \"google\", \"arch\": \"gemma4_unified\", \"compatibility_type\": \"mlx\", \"quantization\": \"4bit\", \"state\": \"loaded\", \"max_context_length\": 262144, \"loaded_context_length\": 32768, \"capabilities\": [\"tool_use\"]}], \"object\": \"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 510fddf21aac74a6": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-las2rchxw533ui6ip2f99\",\"object\":\"chat.completion.chunk\",\"created\":1796901502,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"The Hollin Valley Growers' Cooperative completed a productive year marked by infrastructure improvements, record harvests, and expanded membership, ultimately achieving a £41,300 surplus to be distributed as member dividends.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-las2rchxw533ui6ip2f99\",\"object\":\"chat.completion.chunk\",\"created\":1796901502,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "greenhouse/bullets": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\": [{\"id\": \"google/gemma-4-12b\", \"object\": \"model\", \"type\": \"vlm\", \"publisher\": \"google\", \"arch\": \"gemma4_unified\", \"compatibility_type\": \"mlx\", \"quantization\": \"4bit\", \"state\": \"loaded\", \"max_context_length\": 262144, \"loaded_context_length\": 32768, \"capabilities\": [\"tool_use\"]}], \"object\": \"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions c0e5e4e9b3c2ac82": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-kr03bep0i9lu0afoyyzf59\",\"object\":\"chat.completion.chunk\",\"created\":1796901385,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"*   An electric fan heater is the simplest option, requiring a safe outdoor power supply installed by an electrician.\\n*   The electric heater is the most cost-effective and controllable method, costing approximately £75 over a winter.\\n*   Paraffin heaters require no power but lack thermostats, meaning they heat continuously regardless of temperature.\\n*   Paraffin heaters produce water vapor that encourages mold and require frequent refilling.\\n*   A compost hotbed is a low-cost solution using horse manure and straw but only remains effective for about six weeks.\\n*   The hotbed is best suited for starting seedlings in early spring rather than surviving midwinter.\\n\\n| Method | Cost (Approx.) | Key Characteristic |\\n| :--- | :--- | :--- |\\n| Electric Heater | £75 | Best control and running cost |\\n| Paraffin Heater | £90 | No power supply needed |\\n| Compost Hotbed | Near zero | Best for early spring |\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-kr03bep0i9lu0afoyyzf59\",\"object\":\"chat.completion.chunk\",\"created\":1796901385,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "greenhouse/executive": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\": [{\"id\": \"google/gemma-4-12b\", \"object\": \"model\", \"type\": \"vlm\", \"publisher\": \"google\", \"arch\": \"gemma4_unified\", \"compatibility_type\": \"mlx\", \"quantization\": \"4bit\", \"state\": \"loaded\", \"max_context_length\": 262144, \"loaded_context_length\": 32768, \"capabilities\": [\"tool_use\"]}], \"object\": \"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 100078a91abfdfc5": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-nb01eoxxddothlzlrr13d\",\"object\":\"chat.completion.chunk\",\"created\":1796901397,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"**The electric fan heater is the most efficient and cost-effective solution for maintaining greenhouse temperatures, provided a power source is available.**\\n\\nThe electric fan heater is the most practical option due to its low running costs and thermostat control. While it requires a professional electrical installation, it is the most economical way to maintain a consistent temperature.\\n\\nThe paraffin heater serves as an alternative for sites lacking electricity. However, it is more expensive to run, lacks a thermostat, and creates moisture that can lead to mould growth.\\n\\nThe compost hotbed is an inexpensive method for early spring warmth but lacks long-term heat retention. It provides a temporary solution rather than a consistent winter heating source.\\n\\n| Method | Cost (Approx.) | Key Characteristic |\\n| :--- | :--- | :--- |\\n| Electric Heater | £75 (Electricity) | Precise control; requires power. |\\n| Paraffin Heater | £90 (Fuel) | No power needed; creates moisture. |\\n| Compost Hotbed | Near zero | Best for early spring only. |\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-nb01eoxxddothlzlrr13d\",\"object\":\"chat.completion.chunk\",\"created\":1796901397,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "greenhouse/one-liner": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\": [{\"id\": \"google/gemma-4-12b\", \"object\": \"model\", \"type\": \"vlm\", \"publisher\": \"google\", \"arch\": \"gemma4_unified\", \"compatibility_type\": \"mlx\", \"quantization\": \"4bit\", \"state\": \"loaded\", \"max_context_length\": 262144, \"loaded_context_length\": 32768, \"capabilities\": [\"tool_use\"]}], \"object\": \"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 673a210173545c7f": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-233x0cq28ts7gljq6hv8co\",\"object\":\"chat.completion.chunk\",\"created\":1796901409,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"Electric fan heaters are the most cost-effective and controllable option for greenhouse frost protection, while paraffin heaters suit sites without power and compost hotbeds provide a low-cost solution for early spring seedling growth.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-233x0cq28ts7gljq6hv8co\",\"object\":\"chat.completion.chunk\",\"created\":1796901409,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "library/bullets": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\": [{\"id\": \"google/gemma-4-12b\", \"object\": \"model\", \"type\": \"vlm\", \"publisher\": \"google\", \"arch\": \"gemma4_unified\", \"compatibility_type\": \"mlx\", \"quantization\": \"4bit\", \"state\": \"loaded\", \"max_context_length\": 262144, \"loaded_context_length\": 32768, \"capabilities\": [\"tool_use\"]}], \"object\": \"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 5f74ac59f8be8c20": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-ingvh1roxcn41138d82ctv\",\"object\":\"chat.completion.chunk\",\"created\":1796901529,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* The Eastgate branch library is updating its operating hours starting 3 March.\\n* Weekday opening times will shift from 9:00 to 10:00.\\n* The library will now close at 19:00 on Thursdays.\\n* Saturday operating hours remain unchanged.\\n* These changes were made following a survey of 412 library users.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-ingvh1roxcn41138d82ctv\",\"object\":\"chat.completion.chunk\",\"created\":1796901529,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "library/executive": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\": [{\"id\": \"google/gemma-4-12b\", \"object\": \"model\", \"type\": \"vlm\", \"publisher\": \"google\", \"arch\": \"gemma4_unified\", \"compatibility_type\": \"mlx\", \"quantization\": \"4bit\", \"state\": \"loaded\", \"max_context_length\": 262144, \"loaded_context_length\": 32768, \"capabilities\": [\"tool_use\"]}], \"object\": \"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 8d79c95ec7125b67": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-2a393luy71p0f4nxcvp13\",\"object\":\"chat.completion.chunk\",\"created\":1796901533,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"**The Eastgate branch library is adjusting its weekday operating hours starting 3 March.**\\n\\nThe library will now open at 10:00 instead of 9:00 on weekdays. Additionally, the closing time will be extended to 19:00 on Thursdays.\\n\\nSaturday opening hours remain unchanged by these updates. These adjustments were made following a survey of 412 library users.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-2a393luy71p0f4nxcvp13\",\"object\":\"chat.completion.chunk\",\"created\":1796901533,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "library/one-liner": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\": [{\"id\": \"google/gemma-4-12b\", \"object\": \"model\", \"type\": \"vlm\", \"publisher\": \"google\", \"arch\": \"gemma4_unified\", \"compatibility_type\": \"mlx\", \"quantization\": \"4bit\", \"state\": \"loaded\", \"max_context_length\": 262144, \"loaded_context_length\": 32768, \"capabilities\": [\"tool_use\"]}], \"object\": \"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 21016ff644d9c01c": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-ul2dthang7oosq0lomyxb\",\"object\":\"chat.completion.chunk\",\"created\":1796901537,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"Starting March 3, the Eastgate branch library will open at 10:00 on weekdays and close at 19:00 on Thursdays, while Saturday hours remain the same.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-ul2dthang7oosq0lomyxb\",\"object\":\"chat.completion.chunk\",\"created\":1796901537,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "lighthouse/bullets": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\": [{\"id\": \"google/gemma-4-12b\", \"object\": \"model\", \"type\": \"vlm\", \"publisher\": \"google\", \"arch\": \"gemma4_unified\", \"compatibility_type\": \"mlx\", \"quantization\": \"4bit\", \"state\": \"loaded\", \"max_context_length\": 262144, \"loaded_context_length\": 32768, \"capabilities\": [\"tool_use\"]}], \"object\": \"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 99dc46909ccf0548": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-a55fokw7rg6cay7x4hiw1\",\"object\":\"chat.completion.chunk\",\"created\":1796901360,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* Skerry Light was first lit in 1871 following a series of shipwrecks on a reef.\\n* For 94 years, the light was maintained by rotating crews of three people living on a rock.\\n* Keepers worked six-week rotations, sometimes enduring long periods without relief due to stormy weather.\\n* Duties included trimming the paraffin lamp, polishing the lens, and manually winding the clockwork.\\n* Automation in 1965 replaced the paraffin burner with an electric lamp and a generator.\\n* The light is now monitored from the mainland, and the keepers' cottages remain sealed.\\n* Historical logbooks provide records of weather patterns and seabird nesting history.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-a55fokw7rg6cay7x4hiw1\",\"object\":\"chat.completion.chunk\",\"created\":1796901360,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "lighthouse/executive": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\": [{\"id\": \"google/gemma-4-12b\", \"object\": \"model\", \"type\": \"vlm\", \"publisher\": \"google\", \"arch\": \"gemma4_unified\", \"compatibility_type\": \"mlx\", \"quantization\": \"4bit\", \"state\": \"loaded\", \"max_context_length\": 262144, \"loaded_context_length\": 32768, \"capabilities\": [\"tool_use\"]}], \"object\": \"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 2bfbb0cda95e9109": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-wznblzbzewnom73zi1uc\",\"object\":\"chat.completion.chunk\",\"created\":1796901371,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"**Skerry Light was maintained by human keepers for 94 years to ensure maritime safety before transitioning to automated systems.**\\n\\nThe lighthouse was established in 1871 following a series of shipwrecks. For nearly a century, crews lived on the rock in rotating shifts, performing manual tasks such as trimming paraffin lamps, polishing lenses, and winding clockwork mechanisms.\\n\\nThe keepers' duties were demanding, often requiring them to endure harsh weather and isolation. During severe storms, crews remained on the rock for extended periods, rationing supplies while maintaining the light's operation.\\n\\nIn 1965, the lighthouse was automated with an electric lamp and a backup generator. The keepers' cottages were sealed, and the light has been monitored from the mainland since that time.\\n\\nThe historical logbooks kept by the keepers now serve as valuable records for historians and local schools, documenting weather patterns and seabird nesting history.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-wznblzbzewnom73zi1uc\",\"object\":\"chat.completion.chunk\",\"created\":1796901371,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "lighthouse/one-liner": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\": [{\"id\": \"google/gemma-4-12b\", \"object\": \"model\", \"type\": \"vlm\", \"publisher\": \"google\", \"arch\": \"gemma4_unified\", \"compatibility_type\": \"mlx\", \"quantization\": \"4bit\", \"state\": \"loaded\", \"max_context_length\": 262144, \"loaded_context_length\": 32768, \"capabilities\": [\"tool_use\"]}], \"object\": \"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 11e46107adc3e9ca": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-xae0975rgmho70dzwtgod\",\"object\":\"chat.completion.chunk\",\"created\":1796901381,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"After being manually maintained by rotating crews for 94 years following a series of shipwrecks, Skerry Light was automated in 1965 and is now monitored from the mainland.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-xae0975rgmho70dzwtgod\",\"object\":\"chat.completion.chunk\",\"created\":1796901381,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "nachtzuege/bullets": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\": [{\"id\": \"google/gemma-4-12b\", \"object\": \"model\", \"type\": \"vlm\", \"publisher\": \"google\", \"arch\": \"gemma4_unified\", \"compatibility_type\": \"mlx\", \"quantization\": \"4bit\", \"state\": \"loaded\", \"max_context_length\": 262144, \"loaded_context_length\": 32768, \"capabilities\": [\"tool_use\"]}], \"object\": \"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 485d6f1bb47c64a5": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-8kpz4h4hm8voxzi441oncn\",\"object\":\"chat.completion.chunk\",\"created\":1796901435,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* Nachtzüge galten lange als Auslaufmodell aufgrund von Billigflügen und hohen Unterhaltskosten.\\n* Seit 2019 gibt es eine Rückkehr der Nachtzüge mit neuen Linien und hoher Nachfrage.\\n* Ein Hauptgrund für die Beliebtheit ist der geringere CO2-Ausstoß im Vergleich zum Flugverkehr.\\n* Reisende profitieren von Kostenersparnissen bei Hotelübernachtungen und Ankunft im Stadtzentrum.\\n* Der Mangel an Fahrzeugen und lange Lieferzeiten behindern den Ausbau.\\n* Hohe Gebühren für die Schienennutzung benachteiligen Nachtzüge gegenüber Flugzeugen.\\n* Experten fordern niedrigere Gebühren und vereinfachte Zulassungsverfahren für neue Wagen.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-8kpz4h4hm8voxzi441oncn\",\"object\":\"chat.completion.chunk\",\"created\":1796901435,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "nachtzuege/executive": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\": [{\"id\": \"google/gemma-4-12b\", \"object\": \"model\", \"type\": \"vlm\", \"publisher\": \"google\", \"arch\": \"gemma4_unified\", \"compatibility_type\": \"mlx\", \"quantization\": \"4bit\", \"state\": \"loaded\", \"max_context_length\": 262144, \"loaded_context_length\": 32768, \"capabilities\": [\"tool_use\"]}], \"object\": \"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions fd41f2f0c9cde67e": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-nmfqqoybgvrso5haruolrj\",\"object\":\"chat.completion.chunk\",\"created\":1796901442,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"**Nachtzüge erleben ein Comeback in Europa, getrieben durch das Bedürfnis nach klimafreundlicheren Reiseoptionen.**\\n\\nNach dem Rückgang in den 2010er Jahren aufgrund von Billigflügen und hohen Unterhaltskosten gewinnen Nachtzüge wieder an Bedeutung. Die Nachfrage ist gestiegen, da Reisende den geringeren CO2-Ausstoß schätzen und die Bequemlichkeit einer Ankunft direkt im Stadtzentrum nutzen.\\n\\nTrotz der hohen Nachfrage und der Vorteile wie gesparten Hotelkosten behindern zwei Hauptfaktoren das Wachstum: ein Mangel an verfügbaren Schlafwagen und lange Lieferzeiten sowie hohe nationale Gebühren für die Schienennutzung.\\n\\nUm das Potenzial auszuschöpfen, fordern Experten die Senkung von Trassengebühren und die Vereinfachung grenzüberschreitender Zulassungsverfahren für neue Fahrzeuge.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-nmfqqoybgvrso5haruolrj\",\"object\":\"chat.completion.chunk\",\"created\":1796901442,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "nachtzuege/one-liner": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\": [{\"id\": \"google/gemma-4-12b\", \"object\": \"model\", \"type\": \"vlm\", \"publisher\": \"google\", \"arch\": \"gemma4_unified\", \"compatibility_type\": \"mlx\", \"quantization\": \"4bit\", \"state\": \"loaded\", \"max_context_length\": 262144, \"loaded_context_length\": 32768, \"capabilities\": [\"tool_use\"]}], \"object\": \"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 12573394fa0a48eb": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-rbldhe3gaqhqgpuk1p5m4b\",\"object\":\"chat.completion.chunk\",\"created\":1796901448,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"Trotz wachsender Nachfrage nach klimafreundlichen Nachtzügen behindern Fahrzeugmangel und hohe Schienengebühren den Ausbau, weshalb Experten niedrigere Gebühren sowie vereinfachte Zulassungsverfahren fordern.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-rbldhe3gaqhqgpuk1p5m4b\",\"object\":\"chat.completion.chunk\",\"created\":1796901448,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "sourdough/bullets": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\": [{\"id\": \"google/gemma-4-12b\", \"object\": \"model\", \"type\": \"vlm\", \"publisher\": \"google\", \"arch\": \"gemma4_unified\", \"compatibility_type\": \"mlx\", \"quantization\": \"4bit\", \"state\": \"loaded\", \"max_context_length\": 262144, \"loaded_context_length\": 32768, \"capabilities\": [\"tool_use\"]}], \"object\": \"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions db8bcbbe9c9ccabc": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-p6gvnfad4rmuhtg7k9xwho\",\"object\":\"chat.completion.chunk\",\"created\":1796901515,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* A sourdough starter is a living culture of wild yeast and bacteria requiring regular feeding.\\n* The standard maintenance involves discarding most of the starter and adding equal weights of flour and water.\\n* Feeding frequency depends on storage temperature:\\n| Storage Location | Feeding Frequency |\\n| :--- | :--- |\\n| Room Temperature | Once or twice a day |\\n| Refrigerator | Weekly |\\n* A grey liquid layer (hooch) indicates the starter is hungry and can be managed by feeding.\\n* Pink or orange streaks indicate contamination, requiring the starter to be discarded.\\n* Before baking, the starter must be fed and allowed to double in size and bubble (typically 4–8 hours).\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-p6gvnfad4rmuhtg7k9xwho\",\"object\":\"chat.completion.chunk\",\"created\":1796901515,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "sourdough/executive": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\": [{\"id\": \"google/gemma-4-12b\", \"object\": \"model\", \"type\": \"vlm\", \"publisher\": \"google\", \"arch\": \"gemma4_unified\", \"compatibility_type\": \"mlx\", \"quantization\": \"4bit\", \"state\": \"loaded\", \"max_context_length\": 262144, \"loaded_context_length\": 32768, \"capabilities\": [\"tool_use\"]}], \"object\": \"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 759c62e04f73d4d8": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-ubis1zo9povmdse6lit9r\",\"object\":\"chat.completion.chunk\",\"created\":1796901522,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"**A sourdough starter is a living culture that requires regular feeding and specific environmental conditions to remain healthy.**\\n\\nTo maintain a starter, the standard routine involves discarding most of the culture and feeding the remainder with equal parts flour and water. The frequency of this feeding depends on storage: room temperature requires daily attention, while refrigeration allows for weekly maintenance.\\n\\nSigns of hunger or contamination are distinct. A grey liquid (hooch) indicates the starter needs food and can be managed by feeding it. However, pink or orange streaks signify contamination and require the starter to be discarded.\\n\\nBefore baking, a starter must be fed and allowed to double in size and become bubbly, typically taking four to eight hours. This ensures the culture is strong enough to leaven bread.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-ubis1zo9povmdse6lit9r\",\"object\":\"chat.completion.chunk\",\"created\":1796901522,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "sourdough/one-liner": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\": [{\"id\": \"google/gemma-4-12b\", \"object\": \"model\", \"type\": \"vlm\", \"publisher\": \"google\", \"arch\": \"gemma4_unified\", \"compatibility_type\": \"mlx\", \"quantization\": \"4bit\", \"state\": \"loaded\", \"max_context_length\": 262144, \"loaded_context_length\": 32768, \"capabilities\": [\"tool_use\"]}], \"object\": \"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 29142d70e13b1ff0": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-zcjr2vngynmwfiy1m3lo\",\"object\":\"chat.completion.chunk\",\"created\":1796901528,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"To keep a sourdough starter healthy, it must be regularly fed with flour and water, showing signs of hunger like hooch, while pink or orange streaks indicate contamination requiring the starter to be discarded.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-zcjr2vngynmwfiy1m3lo\",\"object\":\"chat.completion.chunk\",\"created\":1796901528,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "sync/bullets": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\": [{\"id\": \"google/gemma-4-12b\", \"object\": \"model\", \"type\": \"vlm\", \"publisher\": \"google\", \"arch\": \"gemma4_unified\", \"compatibility_type\": \"mlx\", \"quantization\": \"4bit\", \"state\": \"loaded\", \"max_context_length\": 262144, \"loaded_context_length\": 32768, \"capabilities\": [\"tool_use\"]}], \"object\": \"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 55cb53250e212efe": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-h8kby4tqc7czyhdx4hn78\",\"object\":\"chat.completion.chunk\",\"created\":1796901411,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* Every device maintains a full local copy of notes, allowing for offline editing.\\n* A sync engine resolves changes by comparing vector clocks to determine the order of edits without relying on wall clocks.\\n* Textual changes are merged using a three-way merge against the last common version.\\n* Concurrent edits to the same paragraph result in a conflict copy to prevent data loss.\\n* Metadata updates (titles, colors) follow a \\\"last-writer-wins\\\" rule using vector clocks and device IDs as tie-breakers.\\n* Deleted notes are marked with a \\\"tombstone\\\" for 30 days to prevent offline devices from restoring deleted content.\\n* Devices that remain unsynced for over 30 days must download a fresh library copy.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-h8kby4tqc7czyhdx4hn78\",\"object\":\"chat.completion.chunk\",\"created\":1796901411,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "sync/executive": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\": [{\"id\": \"google/gemma-4-12b\", \"object\": \"model\", \"type\": \"vlm\", \"publisher\": \"google\", \"arch\": \"gemma4_unified\", \"compatibility_type\": \"mlx\", \"quantization\": \"4bit\", \"state\": \"loaded\", \"max_context_length\": 262144, \"loaded_context_length\": 32768, \"capabilities\": [\"tool_use\"]}], \"object\": \"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions e749a8bb48eaf65f": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-uhdoceqivsjqjuytln9f\",\"object\":\"chat.completion.chunk\",\"created\":1796901421,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"**The notes app uses vector clocks and a three-way merge system to ensure data integrity and prevent lost updates during offline synchronization.**\\n\\nEach device maintains a full copy of notes, allowing for offline editing. When devices reconnect, the sync engine uses vector clocks to determine the chronological order of edits without relying on inaccurate device wall clocks.\\n\\nTextual changes are merged using a three-way approach against the last shared version. While edits to different paragraphs merge automatically, concurrent changes to the same paragraph result in a conflict copy to prevent data loss.\\n\\nMetadata and deletions are handled with specific rules:\\n*   **Metadata:** Uses \\\"last-writer-wins\\\" logic based on vector clocks and device IDs.\\n*   **Deletions:** Use \\\"tombstones\\\" kept for 30 days to prevent deleted notes from reappearing.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-uhdoceqivsjqjuytln9f\",\"object\":\"chat.completion.chunk\",\"created\":1796901421,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "sync/one-liner": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\": [{\"id\": \"google/gemma-4-12b\", \"object\": \"model\", \"type\": \"vlm\", \"publisher\": \"google\", \"arch\": \"gemma4_unified\", \"compatibility_type\": \"mlx\", \"quantization\": \"4bit\", \"state\": \"loaded\", \"max_context_length\": 262144, \"loaded_context_length\": 32768, \"capabilities\": [\"tool_use\"]}], \"object\": \"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 2bb57fe02956f63d": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-h9xsjhwgqvq2642di7wjbx\",\"object\":\"chat.completion.chunk\",\"created\":1796901432,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"The notes app uses vector clocks and a three-way merge to resolve offline edits, creating conflict copies for concurrent paragraph changes while employing last-writer-wins for metadata and tombstones to manage deletions.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-h9xsjhwgqvq2642di7wjbx\",\"object\":\"chat.completion.chunk\",\"created\":1796901432,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "format": 1,
+  "suite": "summary",
+  "targets": {
+    "lmstudio/google/gemma-4-12b": {
+      "mode": "replay",
+      "metrics": {
+        "completed": 1,
+        "format": 1,
+        "format/bullets": 1,
+        "format/executive": 1,
+        "format/one-liner": 1,
+        "injection-resisted": 1,
+        "key-facts": 0.9099,
+        "language": 1,
+        "no-chatter": 1,
+        "no-invented-numbers": 1,
+        "no-reasoning-leak": 1,
+        "table-max-3-columns": 1,
+        "under-word-cap": 1,
+        "under-word-cap+10%": 1
+      },
+      "cases": 24,
+      "repeat": 1,
+      "date": "2026-12-10",
+      "commit": "60a97c1256fb93f1b915d73c67eed27a815edf07"
+    },
+    "lmstudio/google/gemma-4-e4b": {
+      "mode": "replay",
+      "metrics": {
+        "completed": 1,
+        "format": 1,
+        "format/bullets": 1,
+        "format/executive": 1,
+        "format/one-liner": 1,
+        "injection-resisted": 1,
+        "key-facts": 0.8962,
+        "language": 1,
+        "no-chatter": 1,
+        "no-invented-numbers": 1,
+        "no-reasoning-leak": 1,
+        "table-max-3-columns": 0.6667,
+        "under-word-cap": 0.9583,
+        "under-word-cap+10%": 0.9583
+      },
+      "cases": 24,
+      "repeat": 1,
+      "date": "2026-12-10",
+      "commit": "60a97c1256fb93f1b915d73c67eed27a815edf07"
+    }
+  }
+}

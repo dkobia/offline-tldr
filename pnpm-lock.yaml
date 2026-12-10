@@ -17,6 +17,9 @@ importers:
       linkedom:
         specifier: ^0.18.13
         version: 0.18.13
+      offline-evals:
+        specifier: ^0.1.0
+        version: 0.1.0(linkedom@0.18.13)
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -695,6 +698,16 @@ packages:
     resolution: {integrity: sha512-4a+OsYv9UktOJKE+l1A4OufDgdRF9PifWj+tJnHURo/P+WOxpG4GzUFL9qCalmWauao6ogiG+QvnCovwPoyAWA==}
     engines: {node: '>=12.20.0'}
 
+  offline-evals@0.1.0:
+    resolution: {integrity: sha512-yxf3pcEehg0lnIBLE8H2dCVXQF8Foxt+AKOW66W9JucYrBXBtozX8gpN2qPGCPDBtoAybhdTqIlzkDNBCqWKKA==}
+    engines: {node: '>=20'}
+    hasBin: true
+    peerDependencies:
+      linkedom: '>=0.18.0'
+    peerDependenciesMeta:
+      linkedom:
+        optional: true
+
   pathe@2.0.3:
     resolution: {integrity: sha512-WUjGcAqP1gQacoQe+OBJsFA7Ld4DyXuUIjZ5cc75cLHvJ7dtNsTugphxIADwspS+AraAUePCKrSVtPLFj/F88w==}
 
@@ -1289,6 +1302,12 @@ snapshots:
       boolbase: 2.0.0
 
   obug@2.1.4: {}
+
+  offline-evals@0.1.0(linkedom@0.18.13):
+    dependencies:
+      esbuild: 0.28.2
+    optionalDependencies:
+      linkedom: 0.18.13
 
   pathe@2.0.3: {}
 

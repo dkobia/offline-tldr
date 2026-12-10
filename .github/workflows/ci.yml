@@ -27,4 +27,9 @@ jobs:
 
       - run: pnpm test
 
+      # Model-free suites, plus the summary suite graded against its recorded
+      # replies: no model runs in CI. A prompt or request change that was not
+      # re-recorded fails here, as does any metric below its baseline.
+      - run: pnpm eval --replay --fail-on-regression
+
       - run: pnpm build

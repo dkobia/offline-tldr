@@ -130,6 +130,7 @@ packages/
   shared/          # protocol types only
 manifests/         # base.json + chrome.json / firefox.json overlays, merged at build
 fixtures/          # static HTML pages core is unit-tested against
+evals/             # extraction and summary evals, with recorded model replies
 scripts/           # esbuild-based build
 ```
 
@@ -143,6 +144,20 @@ pnpm build:firefox
 pnpm test
 pnpm typecheck
 ```
+
+## Evals
+
+Evals measure extraction on authored pages and summaries from a real local model.
+They use [offline-evals](https://github.com/dkobia/offline-evals).
+
+```sh
+pnpm eval                                  # extraction only, no model needed
+pnpm eval --replay                         # grade the recorded model replies
+pnpm eval -t lmstudio/google/gemma-4-e4b   # summarize with your own local model
+```
+
+Each run writes a report to `evals/results/`.
+See the Evals section in `AGENTS.md` for the suites, the recorded models, and how to re-record.
 
 ## License
 

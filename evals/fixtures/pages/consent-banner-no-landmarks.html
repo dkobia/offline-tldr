@@ -1,0 +1,41 @@
+<!--
+  Pattern: a blog with no article, main, or role landmarks (body fallback), and a cookie
+  consent box injected at the end of the body as a div with role="dialog". The consent
+  text is page chrome, not content, and must not reach the summary.
+-->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Notes from a Balcony Garden</title>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="masthead"><a href="/">Notes from a Balcony Garden</a></div>
+      <div class="entry">
+        <h1>Growing Tomatoes in Five-Gallon Buckets</h1>
+        <p>
+          A balcony that gets six hours of direct sun can grow a surprising amount of food, and
+          tomatoes are the crop that rewards the effort most. A five-gallon bucket holds enough
+          soil for one indeterminate plant if it is watered every day in summer.
+        </p>
+        <p>
+          Drill five holes in the bottom of each bucket and stand it on two bricks so excess water
+          drains freely. Fill it with a peat-free potting mix blended with a quarter part compost;
+          garden soil compacts in containers and starves roots of air.
+        </p>
+        <p>
+          Feed every ten days once the first flowers open, using a liquid feed high in potassium.
+          Pinch out the side shoots that grow in the angle between leaf and stem so the plant puts
+          its energy into fruit rather than foliage.
+        </p>
+      </div>
+    </div>
+    <div class="cmp-box" role="dialog" aria-modal="true" aria-label="Privacy choices">
+      <p>We value your privacy. We and our partners use cookies to personalise content and measure audience engagement.</p>
+      <p>Click Accept all to consent, or manage your preferences at any time from the footer link.</p>
+      <button>Accept all</button>
+      <button>Manage preferences</button>
+    </div>
+  </body>
+</html>

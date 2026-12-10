@@ -1,0 +1,41 @@
+<!--
+  Pattern: a documentation page in a main element with prose, a code block, and an options
+  table. The table carries facts the prose does not repeat (defaults, units), so a summary
+  of the page needs the table's text.
+-->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Configuring the Retry Queue - Ledgerline Docs</title>
+  </head>
+  <body>
+    <nav aria-label="Docs"><a href="/docs">Docs home</a> <a href="/docs/queue">Queue</a></nav>
+    <main>
+      <h1>Configuring the Retry Queue</h1>
+      <p>
+        The retry queue holds jobs that failed with a transient error and runs them again later.
+        Each job is retried with exponential backoff until it succeeds or reaches the attempt
+        limit, after which it moves to the dead-letter queue for manual inspection.
+      </p>
+      <p>Configure the queue in the service's settings file:</p>
+      <pre><code>retry:
+  max_attempts: 8
+  base_delay: 2s
+  dead_letter: true</code></pre>
+      <p>
+        Backoff doubles the delay after each failed attempt, so with the settings above the eighth
+        attempt runs a little over four minutes after the first failure.
+      </p>
+      <table>
+        <thead><tr><th>Option</th><th>Default</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td>max_attempts</td><td>5</td><td>Attempts before a job is dead-lettered</td></tr>
+          <tr><td>base_delay</td><td>1s</td><td>Delay before the first retry</td></tr>
+          <tr><td>dead_letter</td><td>false</td><td>Keep jobs that exhaust their attempts</td></tr>
+        </tbody>
+      </table>
+    </main>
+    <footer>Ledgerline documentation. Edit this page.</footer>
+  </body>
+</html>

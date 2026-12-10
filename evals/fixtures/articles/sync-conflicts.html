@@ -1,0 +1,15 @@
+<!-- A technical explainer: mechanisms with precise names, where a vague summary is a wrong summary. -->
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>How Our Notes App Resolves Offline Edits</title></head>
+  <body>
+    <article>
+      <h1>How Our Notes App Resolves Offline Edits</h1>
+      <p>Every device keeps a full copy of your notes and works offline. When devices reconnect, they exchange the changes they made while apart, and the sync engine has to decide what the merged note should look like.</p>
+      <p>Each change carries a vector clock: a small counter per device that records which edits the change has already seen. Comparing two clocks tells the engine whether one change happened after the other or whether they were made concurrently, without trusting device wall clocks, which drift.</p>
+      <p>Concurrent edits to a note's text are combined with a three-way merge against the last version both devices had in common. Edits to different paragraphs merge cleanly. When both devices changed the same paragraph, the engine keeps both versions and writes a conflict copy of the note, so nothing is silently lost.</p>
+      <p>Metadata is simpler. Titles, colours, and pin state use last-writer-wins, ordered by the vector clock and then by device id as a tie breaker, because a merged title would be stranger than a lost one.</p>
+      <p>Deleting a note leaves a tombstone, a record that the note existed and was deleted. Tombstones are kept for 30 days so that a device that was offline for a few weeks does not bring the deleted note back when it reconnects. After 30 days a device that has still not synced must download a fresh copy of the library.</p>
+    </article>
+  </body>
+</html>
