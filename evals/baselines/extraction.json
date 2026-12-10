@@ -6,16 +6,15 @@
       "mode": "none",
       "metrics": {
         "completed": 1,
-        "article-detected": 0.9333,
-        "chrome-excluded": 0.28,
-        "content-recall": 0.8478,
+        "article-detected": 1,
+        "chrome-excluded": 1,
+        "content-recall": 1,
         "lang": 1,
         "title": 1
       },
       "cases": 15,
       "repeat": 1,
-      "date": "2026-12-10",
-      "commit": "60a97c1256fb93f1b915d73c67eed27a815edf07"
+      "date": "2026-12-10"
     }
   }
 }

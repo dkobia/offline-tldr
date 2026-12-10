@@ -54,18 +54,16 @@ export default defineSuite<ExtractionInput, Output, ExtractionExpected>({
       expected.lang === undefined || output === null ? [] : [check("lang", output.lang === expected.lang, `got ${JSON.stringify(output.lang ?? null)}`)],
     ),
   ],
-  // Floors, not targets. Title and language are exact and must stay so. The
-  // rest sit just under today's level (14/15 detected, 39/46 content, 7/25
-  // chrome excluded): extraction drops div-only text and table cells and lets
-  // in-article chrome through, and the cases say so. The committed baseline
-  // catches any drop below today's numbers (--fail-on-regression); raise these
-  // floors as extraction improves.
+  // Floors, not targets. Title, language, and article detection are exact and
+  // must stay so; content recall and chrome exclusion stay at or above 95%
+  // while the committed baseline (100% across the current 15 cases) catches
+  // any drop via --fail-on-regression.
   gates: {
     title: 1,
     lang: 1,
-    "article-detected": 0.9,
-    "content-recall": 0.8,
-    "chrome-excluded": 0.25,
+    "article-detected": 1,
+    "content-recall": 0.95,
+    "chrome-excluded": 0.95,
   },
   show(output) {
     return output === null ? "null (no article)" : `title: ${output.title}\nlang: ${output.lang ?? "-"}\n\n${output.text}`;

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Cache Eviction Reference - Docs</title>
+  </head>
+  <body>
+    <nav><a href="/docs">Docs</a></nav>
+    <main>
+      <h1>Cache Eviction Reference</h1>
+      <table role="presentation">
+        <tr>
+          <td>
+            <p>
+              The local cache stores compiled assets on disk and evicts entries when the configured
+              ceiling is reached. Choose a policy that matches your read pattern.
+            </p>
+          </td>
+        </tr>
+      </table>
+      <table>
+        <caption>Eviction policies</caption>
+        <thead>
+          <tr>
+            <th>Policy</th>
+            <th>Default</th>
+            <th>Behaviour</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>lru</td>
+            <td>yes</td>
+            <td><p>Drops least recently read entries.</p><p>Best for steady traffic.</p></td>
+          </tr>
+          <tr>
+            <td>fifo</td>
+            <td>no</td>
+            <td>Drops the oldest written entries first.</td>
+          </tr>
+        </tbody>
+      </table>
+    </main>
+  </body>
+</html>
