@@ -117,9 +117,7 @@ pnpm eval -c 'cooperative/*' -t ...         # a subset of cases (id, glob, or ta
 - Eval fixtures are authored, never copied from a real site, and named for the structure they reproduce, with a leading comment that notes the pattern.
   New extraction behavior still needs a unit fixture and test under `fixtures/`; the eval corpus measures, it does not replace them.
 - Built-in model (Gemini Nano) runs happen only in the browser and are not covered by these evals.
-- Known weaknesses the evals show today, each a case that fails on purpose:
-  - Extraction keeps chrome that sits inside the content root as plain markup: inline newsletter pitches, comments, related-link lists, paywall pitches, cross-sell lists, an in-main sidebar, and a role="dialog" consent box on a page without landmarks.
-  - Extraction drops body text that is not in a block element (a div-only page yields no article) and table cells, and on a page of several article elements keeps only the first.
+- Known weaknesses the evals show today:
   - The small model sometimes ignores the prompt's 3-column limit for tables, so `table-max-3-columns` is reported but not gated.
 
 ## Style
