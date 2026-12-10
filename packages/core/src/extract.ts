@@ -38,8 +38,63 @@ const PRE_CHROME_JUNK_SELECTOR = [
   '[role="toolbar"]',
 ].join(",");
 
-/** Full junk selector including <header>, used for final cleanup and root length measurement. */
+/** Same as PRE_CHROME_JUNK_SELECTOR without [aria-hidden="true"], for pages where a modal hides the main app wrapper. */
+const PRE_CHROME_JUNK_WITHOUT_ARIA_HIDDEN_SELECTOR = [
+  "script",
+  "style",
+  "noscript",
+  "template",
+  "svg",
+  "canvas",
+  "iframe",
+  "object",
+  "embed",
+  "form",
+  "button",
+  "input",
+  "select",
+  "textarea",
+  "nav",
+  "footer",
+  "aside",
+  "dialog",
+  "[hidden]",
+  '[aria-modal="true"]',
+  '[role="navigation"]',
+  '[role="banner"]',
+  '[role="contentinfo"]',
+  '[role="complementary"]',
+  '[role="dialog"]',
+  '[role="alertdialog"]',
+  '[role="search"]',
+  '[role="menu"]',
+  '[role="menubar"]',
+  '[role="toolbar"]',
+].join(",");
+
+/** Full junk selector including <header>, used for root length measurement and visibility filtering. */
 const JUNK_SELECTOR = `${PRE_CHROME_JUNK_SELECTOR},header`;
+
+/** Non-modal junk ancestors that always disqualify a candidate root even during modal-hidden fallback. */
+const HARD_JUNK_ANCESTOR_SELECTOR = [
+  "script",
+  "style",
+  "noscript",
+  "template",
+  "svg",
+  "canvas",
+  "nav",
+  "header",
+  "footer",
+  "aside",
+  "[hidden]",
+  '[role="navigation"]',
+  '[role="banner"]',
+  '[role="contentinfo"]',
+  '[role="complementary"]',
+].join(",");
+
+const MODAL_OVERLAY_SELECTOR = 'dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"]';
 
 /** Leaf semantic block elements whose text is emitted directly. */
 const LEAF_BLOCK_TAGS = new Set(["P", "H2", "H3", "H4", "H5", "H6", "PRE"]);
@@ -84,7 +139,7 @@ const CONTAINER_OR_BLOCK_SELECTOR = [
 
 const TABLE_CELL_SEMANTIC_BLOCK_SELECTOR = "p, ul, ol, blockquote, pre";
 
-/** Block-boundary tags used when extracting spaced text from a table cell or container block. */
+/** Block-boundary tags used when extracting spaced text from a table cell, block, or prose div. */
 const INLINE_BREAK_TAGS = new Set([
   "BR",
   "P",
@@ -109,8 +164,12 @@ const INLINE_BREAK_TAGS = new Set([
 const MODIFIER_TOKEN_RE =
   /^(?:has|with|no|without|allow|enable|disable|show|hide)-|(?:-open|-closed|-enabled|-disabled|-count|-toggle)$/;
 
-/** Wrapper tokens combining main/content/page/layout with sidebar are outer layout containers, not sidebars. */
-const LAYOUT_WRAPPER_TOKEN_RE = /(?:^|-)(?:content|main|page|site|layout|grid|body|post|article)-.*sidebar|sidebar-(?:layout|grid)/;
+/** CMS taxonomy/status tokens (WordPress, Ghost) on real posts (e.g. tag-trending, category-sponsored). */
+const TAXONOMY_TOKEN_RE = /^(?:tag-(?!cloud$|list$)|category-|format-|type-|status-)|^post-\d+$/;
+
+/** Explicit multi-column layout wrappers containing a sidebar, not sidebars or directional sidebar wrappers themselves. */
+const LAYOUT_WRAPPER_TOKEN_RE =
+  /(?:^|-)(?:content|body|layout|grid)-sidebar-(?:wrap(?:per)?|container)$|(?:^|-)sidebar-(?:layout|grid)$|(?:^|-)(?:with|and)-sidebar(?:-|$)/;
 
 /** Normalized class/id tokens identifying unconditional non-article chrome containers (never match carousel alone). */
 const CHROME_TOKEN_RE =
@@ -135,7 +194,7 @@ const SHORT_CHROME_TOKEN_RE =
 const UNCONDITIONAL_ARIA_LABEL_RE =
   /\b(?:cookie\s+(?:banner|notice|consent|settings|preferences|choices)|privacy\s+choices|consent\s+(?:banner|dialog|modal)|share\s+(?:this|article|post|story|buttons|links|tools)|breadcrumbs?|advertisement|sponsored(?:\s+content)?|sidebar|reader\s+comments?|leave\s+a\s+comment|customers\s+also\s+bought)\b/i;
 
-/** Phrase-specific ARIA labels stripped only when the region does not contain long prose paragraphs. */
+/** Phrase-specific ARIA labels stripped only when the region does not contain long prose. */
 const PROSE_GUARDED_ARIA_LABEL_RE =
   /^(?:newsletter|subscribe|sign\s+up|related\s+(?:stories|articles|posts|links|products|content)|recommended(?:\s+(?:stories|articles|posts|for\s+you))?)$/i;
 
@@ -154,9 +213,9 @@ const SIGNUP_HEADING_RE =
 const PAYWALL_COPY_RE =
   /\b(?:reached\s+your\s+limit\s+of\s+free|free\s+(?:articles|stories)\s+(?:remaining|left|this\s+month)|subscribe\s+(?:today|now)\s+for\s+unlimited\s+access|already\s+a\s+subscriber\??\s*sign\s+in|sign\s+in\s+to\s+(?:keep|continue)\s+reading|create\s+a\s+free\s+account\s+to\s+(?:keep|continue)\s+reading)\b/i;
 
-/** Broader subscription/CTA terms that can appear in sibling paragraphs of a paywall box. */
+/** Subscription/CTA phrases that can appear in sibling paragraphs of a split paywall box (avoids bare calendar/prose words). */
 const PAYWALL_CTA_RE =
-  /\b(?:subscrib|sign\s+in|log\s+in|member|free\s+(?:stories|articles)|unlimited\s+access|account|month|year|trial|unlock|continue\s+reading|keep\s+reading|join\s+today|full\s+access|full\s+archive)\b/i;
+  /(?:\b(?:subscrib\w*|sign\s+in|log\s+in|membership|free\s+trial|free\s+(?:stories|articles)|unlimited\s+access|create\s+(?:a\s+free\s+|an\s+)?account|continue\s+reading|keep\s+reading|join\s+today|full\s+(?:access|archive)|support\s+independent\s+(?:journalism|reporting))\b|(?:£|\$|€)\s*\d+(?:\.\d{2})?\s*(?:\/|per\s+)(?:mo|month|yr|year|week)\b)/i;
 
 const PROSE_PUNCTUATION_RE = /[.!?。！？:]/;
 const CJK_RE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
@@ -167,6 +226,9 @@ const MIN_ROOT_CHARS = 400;
 /** Each peer <article> on a multi-article page must carry at least this much text. */
 const MIN_PEER_ARTICLE_CHARS = 200;
 
+/** A single <article> at least this many times longer than the next peer is treated as the primary story. */
+const PRIMARY_ARTICLE_DOMINANCE_RATIO = 3;
+
 /** Below this much body text the page is not worth summarizing. */
 const MIN_ARTICLE_CHARS = 200;
 
@@ -174,24 +236,61 @@ const MIN_ARTICLE_CHARS = 200;
 const MAX_SHORT_CHROME_CHARS = 300;
 const MAX_SIGNUP_BOX_CHARS = 450;
 const MAX_PAYWALL_BOX_CHARS = 600;
-const LONG_PARAGRAPH_CHARS = 150;
+const LONG_PROSE_CHARS = 150;
 const MIN_NON_PAYWALL_PROSE_CHARS = 30;
 const MAX_LINK_DOMINATED_NON_LINK_CHARS = 80;
+const MAX_TABLE_SPAN = 20;
 
 export function extractArticle(doc: Document): ExtractedArticle | null {
-  const root = pickRoot(doc);
-  if (!root) {
+  const body = doc.body ?? null;
+  if (!body) {
     return null;
   }
 
-  // Pick the title before stripping <header>, which often wraps <h1> inside <article>.
-  const title = pickTitle(doc, root);
+  // Pass 1: try visible landmarks/articles first, then visible body fallback.
+  const visibleRoot = pickRootInScope(doc, body, false) ?? body;
+  let extracted = extractFromRoot(doc, visibleRoot, PRE_CHROME_JUNK_SELECTOR);
 
+  // Pass 2: only when visible extraction yielded nothing and an open modal overlay is present
+  // (react-modal/MUI aria-hidden="true" app wrapper, or an SPA story inside an open dialog),
+  // retry with modal-hidden/dialog root candidates and then body without stripping aria-hidden.
+  if (!extracted && hasOpenModalOverlay(doc)) {
+    const modalRoot = pickRootInScope(doc, body, true);
+    if (modalRoot) {
+      extracted = extractFromRoot(doc, modalRoot, PRE_CHROME_JUNK_SELECTOR);
+    }
+    if (!extracted && body.querySelector('[aria-hidden="true"]')) {
+      extracted = extractFromRoot(doc, body, PRE_CHROME_JUNK_WITHOUT_ARIA_HIDDEN_SELECTOR);
+    }
+  }
+
+  if (!extracted) {
+    return null;
+  }
+
+  const article: ExtractedArticle = { title: extracted.title, text: extracted.text };
+  const lang = doc.documentElement.getAttribute("lang");
+  if (lang) {
+    article.lang = lang;
+  }
+  return article;
+}
+
+function extractFromRoot(
+  doc: Document,
+  root: Element,
+  preChromeJunkSelector: string,
+): { title: string; text: string } | null {
   const clone = root.cloneNode(true) as Element;
-  for (const junk of [...clone.querySelectorAll(PRE_CHROME_JUNK_SELECTOR)]) {
+  for (const junk of [...clone.querySelectorAll(preChromeJunkSelector)]) {
     junk.remove();
   }
   stripChromeContainers(clone);
+
+  // Pick title after stripping dialogs/hidden nodes and chrome, but before stripping
+  // <header> (which often wraps the article's <h1>).
+  const title = pickTitle(doc, clone, preChromeJunkSelector);
+
   for (const header of [...clone.querySelectorAll("header")]) {
     header.remove();
   }
@@ -207,57 +306,143 @@ export function extractArticle(doc: Document): ExtractedArticle | null {
   if (text.length < MIN_ARTICLE_CHARS) {
     return null;
   }
-
-  const article: ExtractedArticle = { title, text };
-  const lang = doc.documentElement.getAttribute("lang");
-  if (lang) {
-    article.lang = lang;
-  }
-  return article;
+  return { title, text };
 }
 
-function pickRoot(doc: Document): Element | null {
-  const body = doc.body ?? null;
+function pickRootInScope(doc: Document, body: Element, allowModalHidden: boolean): Element | null {
+  const mainLandmark = findPrimaryLandmark(doc, body, allowModalHidden);
+  const articleScope = mainLandmark ?? doc;
 
-  const articles = [...doc.querySelectorAll("article")].filter((el) => {
+  const articles = [...articleScope.querySelectorAll("article")].filter((el) => {
     if (el.parentElement?.closest("article")) {
       return false;
     }
-    if (body && (isInsideJunkOrChrome(el, body) || isChromeContainer(el, body))) {
+    if (!isCandidateAllowed(el, body, allowModalHidden)) {
       return false;
     }
     return true;
   });
 
   if (articles.length > 0) {
-    const substantial = articles.filter((el) => cleanedLength(el) >= MIN_PEER_ARTICLE_CHARS);
-    if (substantial.length >= 2) {
-      const container = findLandmarkContaining(doc, substantial);
-      return container ?? body;
+    const scored = articles
+      .map((el) => ({ el, length: cleanedLength(el) }))
+      .filter((entry) => entry.length >= MIN_PEER_ARTICLE_CHARS);
+
+    const singleThreshold = allowModalHidden ? MIN_ARTICLE_CHARS : MIN_ROOT_CHARS;
+    if (scored.length === 1 && scored[0]!.length >= singleThreshold) {
+      return scored[0]!.el;
     }
-    if (substantial.length === 1 && cleanedLength(substantial[0]!) >= MIN_ROOT_CHARS) {
-      return substantial[0]!;
+    if (scored.length >= 2) {
+      const primary = pickDominantArticle(scored);
+      if (primary) {
+        return primary;
+      }
+      return mainLandmark ?? body;
     }
   }
 
-  for (const selector of ['[role="main"]', "main"]) {
-    const candidate = doc.querySelector(selector);
-    if (candidate && cleanedLength(candidate) >= MIN_ROOT_CHARS) {
-      return candidate;
-    }
-  }
-
-  return body;
+  return mainLandmark;
 }
 
-function findLandmarkContaining(doc: Document, elements: readonly Element[]): Element | null {
+function pickDominantArticle(scored: readonly { el: Element; length: number }[]): Element | null {
+  const withH1 = scored.filter(({ el, length }) => length >= MIN_ARTICLE_CHARS && hasVisibleH1(el));
+  if (withH1.length === 1) {
+    return withH1[0]!.el;
+  }
+
+  const sorted = [...scored].sort((a, b) => b.length - a.length);
+  const first = sorted[0]!;
+  const second = sorted[1]!;
+  if (first.length >= MIN_ROOT_CHARS && first.length >= second.length * PRIMARY_ARTICLE_DOMINANCE_RATIO) {
+    return first.el;
+  }
+  return null;
+}
+
+function hasVisibleH1(el: Element): boolean {
+  for (const h1 of el.querySelectorAll("h1")) {
+    if (h1.matches(PRE_CHROME_JUNK_SELECTOR)) {
+      continue;
+    }
+    let hidden = false;
+    let cur = h1.parentElement;
+    while (cur && cur !== el) {
+      if (cur.matches(PRE_CHROME_JUNK_SELECTOR)) {
+        hidden = true;
+        break;
+      }
+      cur = cur.parentElement;
+    }
+    if (!hidden) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function findPrimaryLandmark(doc: Document, body: Element, allowModalHidden: boolean): Element | null {
   for (const selector of ['[role="main"]', "main"]) {
-    const candidate = doc.querySelector(selector);
-    if (candidate && cleanedLength(candidate) >= MIN_ROOT_CHARS && elements.every((el) => candidate.contains(el))) {
-      return candidate;
+    for (const candidate of doc.querySelectorAll(selector)) {
+      if (!isCandidateAllowed(candidate, body, allowModalHidden)) {
+        continue;
+      }
+      if (cleanedLength(candidate) >= MIN_ROOT_CHARS) {
+        return candidate;
+      }
+    }
+  }
+  for (const selector of ['[role="main"]', "main"]) {
+    for (const candidate of doc.querySelectorAll(selector)) {
+      if (!isCandidateAllowed(candidate, body, allowModalHidden)) {
+        continue;
+      }
+      if (cleanedLength(candidate) >= MIN_ARTICLE_CHARS) {
+        return candidate;
+      }
     }
   }
   return null;
+}
+
+function isClosedModalElement(el: Element): boolean {
+  if (el.tagName.toUpperCase() === "DIALOG" && !el.hasAttribute("open")) {
+    return true;
+  }
+  if (el.matches(MODAL_OVERLAY_SELECTOR) && (el.hasAttribute("hidden") || el.getAttribute("aria-hidden") === "true")) {
+    return true;
+  }
+  return false;
+}
+
+function hasOpenModalOverlay(doc: Document): boolean {
+  for (const modal of doc.querySelectorAll(MODAL_OVERLAY_SELECTOR)) {
+    if (isClosedModalElement(modal)) {
+      continue;
+    }
+    if (modal.parentElement?.closest('[hidden], [aria-hidden="true"]')) {
+      continue;
+    }
+    return true;
+  }
+  return false;
+}
+
+function isCandidateAllowed(el: Element, body: Element, allowModalHidden: boolean): boolean {
+  const selfJunk = allowModalHidden ? HARD_JUNK_ANCESTOR_SELECTOR : JUNK_SELECTOR;
+  if (el.matches(selfJunk) || (allowModalHidden && isClosedModalElement(el))) {
+    return false;
+  }
+  if (isChromeContainer(el, body)) {
+    return false;
+  }
+  let cur = el.parentElement;
+  while (cur && cur !== body) {
+    if (cur.matches(selfJunk) || (allowModalHidden && isClosedModalElement(cur)) || isChromeContainer(cur, body)) {
+      return false;
+    }
+    cur = cur.parentElement;
+  }
+  return true;
 }
 
 function cleanedLength(el: Element): number {
@@ -266,17 +451,6 @@ function cleanedLength(el: Element): number {
     junk.remove();
   }
   return collapsedLength(clone);
-}
-
-function isInsideJunkOrChrome(el: Element, stopAt: Element): boolean {
-  let cur = el.parentElement;
-  while (cur && cur !== stopAt) {
-    if (cur.matches(JUNK_SELECTOR) || isChromeContainer(cur, stopAt)) {
-      return true;
-    }
-    cur = cur.parentElement;
-  }
-  return false;
 }
 
 function stripChromeContainers(root: Element): void {
@@ -326,7 +500,7 @@ function isCommentContainer(el: Element): boolean {
   const rawAttrs = `${el.getAttribute("class") ?? ""} ${el.getAttribute("id") ?? ""}`.trim();
   for (const raw of rawAttrs.split(/\s+/)) {
     const token = normalizeToken(raw);
-    if (token.length === 0 || MODIFIER_TOKEN_RE.test(token)) {
+    if (token.length === 0 || MODIFIER_TOKEN_RE.test(token) || TAXONOMY_TOKEN_RE.test(token)) {
       continue;
     }
     if (COMMENT_TOKEN_RE.test(token)) {
@@ -343,7 +517,7 @@ function hasChromeAttribute(el: Element): boolean {
     if (UNCONDITIONAL_ARIA_LABEL_RE.test(ariaLabel)) {
       return true;
     }
-    if (PROSE_GUARDED_ARIA_LABEL_RE.test(ariaLabel) && !hasLongParagraph(el)) {
+    if (PROSE_GUARDED_ARIA_LABEL_RE.test(ariaLabel) && !hasLongProse(el)) {
       return true;
     }
   }
@@ -358,7 +532,12 @@ function hasChromeAttribute(el: Element): boolean {
   let matchedShortChrome = false;
   for (const raw of rawAttrs.split(/\s+/)) {
     const token = normalizeToken(raw);
-    if (token.length === 0 || MODIFIER_TOKEN_RE.test(token) || LAYOUT_WRAPPER_TOKEN_RE.test(token)) {
+    if (
+      token.length === 0 ||
+      MODIFIER_TOKEN_RE.test(token) ||
+      TAXONOMY_TOKEN_RE.test(token) ||
+      LAYOUT_WRAPPER_TOKEN_RE.test(token)
+    ) {
       continue;
     }
     if (CHROME_TOKEN_RE.test(token)) {
@@ -379,14 +558,14 @@ function hasChromeAttribute(el: Element): boolean {
     return true;
   }
 
-  if (matchedProseGuarded && !hasLongParagraph(el)) {
+  if (matchedProseGuarded && !hasLongProse(el)) {
     return true;
   }
 
   if (
     matchedShortChrome &&
     collapsedLength(el) < MAX_SHORT_CHROME_CHARS &&
-    !hasLongParagraph(el) &&
+    !hasLongProse(el) &&
     !el.querySelector("pre, code")
   ) {
     return true;
@@ -396,7 +575,7 @@ function hasChromeAttribute(el: Element): boolean {
 }
 
 function hasChromeHeading(el: Element): boolean {
-  if (hasLeadingHeadingMatching(el, RECIRCULATION_HEADING_RE) && !hasLongParagraph(el)) {
+  if (hasLeadingHeadingMatching(el, RECIRCULATION_HEADING_RE) && !hasLongProse(el)) {
     return true;
   }
   if (hasLeadingHeadingMatching(el, SIGNUP_HEADING_RE) && collapsedLength(el) <= MAX_SIGNUP_BOX_CHARS) {
@@ -434,9 +613,24 @@ function hasLeadingHeadingMatching(el: Element, pattern: RegExp): boolean {
   return true;
 }
 
-function hasLongParagraph(el: Element): boolean {
+function hasLongProse(el: Element): boolean {
   for (const p of el.querySelectorAll("p")) {
-    if (collapsedLength(p) >= LONG_PARAGRAPH_CHARS) {
+    if (extractSpacedText(p).length >= LONG_PROSE_CHARS) {
+      return true;
+    }
+  }
+  for (const li of el.querySelectorAll("li")) {
+    const text = extractSpacedText(li);
+    if (text.length >= LONG_PROSE_CHARS && !isLinkDominated(li, text)) {
+      return true;
+    }
+  }
+  for (const div of el.querySelectorAll("div")) {
+    if (div.querySelector(CONTAINER_OR_BLOCK_SELECTOR)) {
+      continue;
+    }
+    const text = extractSpacedText(div);
+    if (text.length >= LONG_PROSE_CHARS && !isLinkDominated(div, text)) {
       return true;
     }
   }
@@ -448,16 +642,41 @@ function matchesPaywallBox(el: Element): boolean {
   if (tag !== "DIV" && tag !== "SECTION") {
     return false;
   }
-  if (el.querySelector("h1") || hasLongParagraph(el)) {
+  if (el.querySelector("h1") || hasLongProse(el)) {
     return false;
   }
   for (const p of el.querySelectorAll("p")) {
-    const pText = collapseWhitespace(p.textContent ?? "");
+    const pText = extractSpacedText(p);
     if (pText.length >= MIN_NON_PAYWALL_PROSE_CHARS && !PAYWALL_COPY_RE.test(pText) && !PAYWALL_CTA_RE.test(pText)) {
       return false;
     }
   }
-  const text = collapseWhitespace(el.textContent ?? "");
+  for (const li of el.querySelectorAll("li")) {
+    const liText = extractSpacedText(li);
+    if (
+      liText.length >= MIN_NON_PAYWALL_PROSE_CHARS &&
+      !isLinkDominated(li, liText) &&
+      !PAYWALL_COPY_RE.test(liText) &&
+      !PAYWALL_CTA_RE.test(liText)
+    ) {
+      return false;
+    }
+  }
+  for (const div of el.querySelectorAll("div")) {
+    if (div.querySelector(CONTAINER_OR_BLOCK_SELECTOR)) {
+      continue;
+    }
+    const divText = extractSpacedText(div);
+    if (
+      divText.length >= MIN_NON_PAYWALL_PROSE_CHARS &&
+      !isLinkDominated(div, divText) &&
+      !PAYWALL_COPY_RE.test(divText) &&
+      !PAYWALL_CTA_RE.test(divText)
+    ) {
+      return false;
+    }
+  }
+  const text = extractSpacedText(el);
   return text.length > 0 && text.length <= MAX_PAYWALL_BOX_CHARS && PAYWALL_COPY_RE.test(text);
 }
 
@@ -484,7 +703,7 @@ function shouldIncludeProseDivs(root: Element, semanticText: string, title: stri
   let proseDivChars = 0;
   for (const div of root.querySelectorAll("div")) {
     if (isProseDiv(div, title)) {
-      proseDivChars += collapsedLength(div);
+      proseDivChars += extractSpacedText(div).length;
     }
   }
   return proseDivChars >= MIN_ARTICLE_CHARS && proseDivChars > semanticText.length * 2;
@@ -509,20 +728,28 @@ function collectBlocks(root: Element, includeProseDivs: boolean, title: string):
         push(formatTable(child));
         continue;
       }
+      if (tag === "TD" || tag === "TH") {
+        if (child.querySelector(NESTED_BLOCK_SELECTOR)) {
+          walkContainerBlock(child, push, walk);
+        } else {
+          push(extractSpacedText(child));
+        }
+        continue;
+      }
       if (LEAF_BLOCK_TAGS.has(tag)) {
-        push(collapseWhitespace(child.textContent ?? ""));
+        push(tag === "PRE" ? collapseWhitespace(child.textContent ?? "") : extractSpacedText(child));
         continue;
       }
       if (CONTAINER_BLOCK_TAGS.has(tag)) {
         if (child.querySelector(NESTED_BLOCK_SELECTOR)) {
           walkContainerBlock(child, push, walk);
         } else {
-          push(collapseWhitespace(child.textContent ?? ""));
+          push(extractSpacedText(child));
         }
         continue;
       }
       if (includeProseDivs && tag === "DIV" && isProseDiv(child, title)) {
-        push(collapseWhitespace(child.textContent ?? ""));
+        push(extractSpacedText(child));
         continue;
       }
       walk(child);
@@ -566,16 +793,18 @@ function walkContainerBlock(container: Element, push: (text: string) => void, wa
       if (tag === "TABLE" && isDataTable(el)) {
         push(formatTable(el));
       } else if (LEAF_BLOCK_TAGS.has(tag)) {
-        push(collapseWhitespace(el.textContent ?? ""));
+        push(tag === "PRE" ? collapseWhitespace(el.textContent ?? "") : extractSpacedText(el));
       } else if (tag === "TABLE" || tag === "UL" || tag === "OL" || tag === "DL") {
         walk(el);
       } else if (CONTAINER_BLOCK_TAGS.has(tag) && !el.querySelector(NESTED_BLOCK_SELECTOR)) {
-        push(collapseWhitespace(el.textContent ?? ""));
+        push(extractSpacedText(el));
       } else {
         walkContainerBlock(el, push, walk);
       }
+    } else if (INLINE_BREAK_TAGS.has(tag)) {
+      inlineBuffer += ` ${collectSpacedTextRaw(el)} `;
     } else {
-      inlineBuffer += el.textContent ?? "";
+      inlineBuffer += collectSpacedTextRaw(el);
     }
   }
   flushInline();
@@ -608,10 +837,14 @@ function isDataTable(table: Element): boolean {
       maxCols = cells.length;
     }
     for (const cell of cells) {
-      if (cell.tagName.toUpperCase() === "TH") {
+      const isHeaderCell = cell.tagName.toUpperCase() === "TH";
+      if (isHeaderCell) {
         hasHeader = true;
       }
-      if (cell.querySelector("h1, h2, h3, h4, h5, h6")) {
+      if (cell.querySelector("h1")) {
+        return false;
+      }
+      if (!isHeaderCell && !hasExplicitStructure && cell.querySelector("h2, h3, h4, h5, h6")) {
         return false;
       }
       const blockCount = cell.querySelectorAll(TABLE_CELL_SEMANTIC_BLOCK_SELECTOR).length;
@@ -628,27 +861,63 @@ function isDataTable(table: Element): boolean {
   return maxCols >= 2 || hasHeader;
 }
 
+function parseTableSpan(cell: Element, attr: "colspan" | "rowspan"): number {
+  const raw = Number.parseInt(cell.getAttribute(attr) ?? "1", 10);
+  if (!Number.isFinite(raw) || raw < 1) {
+    return 1;
+  }
+  return Math.min(raw, MAX_TABLE_SPAN);
+}
+
 function formatTable(table: Element): string {
   const lines: string[] = [];
   const caption = collapseWhitespace(table.querySelector("caption")?.textContent ?? "");
   if (caption.length > 0) {
     lines.push(caption);
   }
-  for (const row of table.querySelectorAll("tr")) {
-    const cells = [...row.children]
-      .filter((c) => {
-        const tag = c.tagName.toUpperCase();
-        return tag === "TD" || tag === "TH";
-      })
-      .map((c) => extractSpacedText(c));
-    if (cells.some((c) => c.length > 0)) {
-      lines.push(cells.join(" | ").replace(/\s{2,}/g, " ").trim());
+
+  const rows = [...table.querySelectorAll("tr")];
+  const grid: string[][] = Array.from({ length: rows.length }, () => []);
+  const occupied: boolean[][] = Array.from({ length: rows.length }, () => []);
+
+  for (let r = 0; r < rows.length; r++) {
+    const row = rows[r]!;
+    const cells = [...row.children].filter((c) => {
+      const tag = c.tagName.toUpperCase();
+      return tag === "TD" || tag === "TH";
+    });
+    let col = 0;
+    for (const cell of cells) {
+      while (occupied[r]![col]) {
+        col++;
+      }
+      const text = extractSpacedText(cell);
+      const colSpan = parseTableSpan(cell, "colspan");
+      const rowSpan = parseTableSpan(cell, "rowspan");
+      const maxRow = Math.min(rows.length, r + rowSpan);
+      for (let rr = r; rr < maxRow; rr++) {
+        for (let cc = col; cc < col + colSpan; cc++) {
+          occupied[rr]![cc] = true;
+          grid[rr]![cc] = text;
+        }
+      }
+      col += colSpan;
+    }
+  }
+
+  for (const rowCells of grid) {
+    if (rowCells.length === 0) {
+      continue;
+    }
+    const normalized = Array.from({ length: rowCells.length }, (_, idx) => rowCells[idx] ?? "");
+    if (normalized.some((c) => c.length > 0)) {
+      lines.push(normalized.join(" | ").replace(/\s{2,}/g, " ").trim());
     }
   }
   return lines.join("\n");
 }
 
-function extractSpacedText(root: Element): string {
+function collectSpacedTextRaw(root: Element): string {
   const parts: string[] = [];
   const visit = (node: Node): void => {
     if (node.nodeType === 3) {
@@ -673,14 +942,18 @@ function extractSpacedText(root: Element): string {
   for (const child of root.childNodes) {
     visit(child);
   }
-  return collapseWhitespace(parts.join(""));
+  return parts.join("");
+}
+
+function extractSpacedText(root: Element): string {
+  return collapseWhitespace(collectSpacedTextRaw(root));
 }
 
 function isProseDiv(el: Element, title: string): boolean {
   if (el.querySelector(CONTAINER_OR_BLOCK_SELECTOR)) {
     return false;
   }
-  const text = collapseWhitespace(el.textContent ?? "");
+  const text = extractSpacedText(el);
   if (text.length === 0 || text === title) {
     return false;
   }
@@ -710,14 +983,23 @@ function isLinkDominated(el: Element, fullText: string): boolean {
   return linkChars / fullText.length > 0.6 && nonLinkChars < MAX_LINK_DOMINATED_NON_LINK_CHARS;
 }
 
-function pickTitle(doc: Document, root: Element): string {
+function pickTitle(doc: Document, cleanRoot: Element, junkSelector: string): string {
   const og = doc.querySelector('meta[property="og:title"]')?.getAttribute("content");
   if (og && og.trim().length > 0) {
     return collapseWhitespace(og);
   }
-  const h1 = root.querySelector("h1")?.textContent ?? doc.querySelector("h1")?.textContent;
-  if (h1 && h1.trim().length > 0) {
-    return collapseWhitespace(h1);
+  const rootH1 = cleanRoot.querySelector("h1")?.textContent;
+  if (rootH1 && rootH1.trim().length > 0) {
+    return collapseWhitespace(rootH1);
+  }
+  for (const h1 of doc.querySelectorAll("h1")) {
+    if (h1.matches(junkSelector) || h1.parentElement?.closest(junkSelector)) {
+      continue;
+    }
+    const text = h1.textContent;
+    if (text && text.trim().length > 0) {
+      return collapseWhitespace(text);
+    }
   }
   return collapseWhitespace(doc.title ?? "");
 }
