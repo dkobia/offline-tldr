@@ -142,11 +142,43 @@ export interface SelectionLengthResponse {
 
 export interface ExtractArticleRequest {
   type: "extract-article";
+  /**
+   * Set when the reader asked (Summarize, the menu's "Summarize page", or a
+   * question): only then may the content script fetch anything, a video's
+   * caption track or a PDF's bytes, from the page's own origin. Without it a
+   * video or PDF answers "needs-reader" and nothing is fetched.
+   */
+  reader?: boolean;
 }
 
+/** Pages that are read by fetching from their own origin rather than from the DOM. */
+export type MediaKind = "video" | "pdf";
+
+/**
+ * Why a video or PDF gave no article: the reader has not asked yet (auto
+ * mode), the video has no captions, YouTube refused the track and the
+ * transcript panel is not open (or shows lines that may be another
+ * video's), the PDF is over MAX_PDF_BYTES, or its bytes could not be
+ * fetched again (or are not a PDF's).
+ */
+export type MediaError = "needs-reader" | "no-captions" | "transcript-refused" | "transcript-stale" | "too-large" | "fetch-failed" | "not-pdf";
+
 export type ExtractArticleResponse =
-  | { ok: true; article: ExtractedArticle }
-  | { ok: false; error: "no-content" };
+  /** `media` is set for a video's transcript, which a question reuses instead of fetching again. */
+  | { ok: true; article: ExtractedArticle; media?: "video" }
+  /**
+   * A PDF's bytes (base64: extension messaging carries JSON only), for the
+   * background to have read in an extension document, never in the page.
+   */
+  | { ok: true; pdf: { data: string } }
+  /**
+   * A PDF open from this computer (a file:// URL, the page's own): a web
+   * page's content script may not fetch it, so the background loads it from
+   * there, on the reader's click, with the same cap.
+   */
+  | { ok: true; localPdf: { url: string } }
+  | { ok: false; error: "no-content" }
+  | { ok: false; error: MediaError; media: MediaKind };
 
 export interface GetPageUrlRequest {
   type: "get-page-url";
@@ -243,6 +275,8 @@ export interface TabSummaryState {
     | { kind: "error"; code: SummarizeErrorCode; message: string };
   title: string;
   truncated: boolean;
+  /** A note on what was read, shown with the summary (a PDF longer than the pages read). */
+  note?: string;
   /** Summary markdown accumulated so far (complete once status is done). */
   markdown: string;
   /** Whether an auto run produced it; auto runs render expected errors quietly. */
@@ -299,6 +333,12 @@ export type SummarizeErrorCode =
   | "empty-summary"
   /** A selection run found no selection, or one shorter than MIN_SELECTION_CHARS. */
   | "selection-too-short"
+  /** An auto run reached a video or a PDF, which is read only when the reader clicks: a quiet note, not a failure. */
+  | "needs-click"
+  /** A video with no captions, or whose transcript YouTube refused (the message says to open the transcript panel). */
+  | "transcript-unavailable"
+  /** A PDF that could not be read: too large, scanned, password-protected, not fetched again, or no reader in this browser. */
+  | "pdf-unreadable"
   | "engine-error";
 
 export type SummarizeEvent =
@@ -306,7 +346,7 @@ export type SummarizeEvent =
   | { type: "phase"; phase: "extracting"; auto: boolean; source?: "selection" }
   /** Repeated with progress for each pass of a long page: each part's notes, then combining them. */
   | { type: "phase"; phase: "summarizing"; progress?: SummarizeProgress }
-  | { type: "article"; title: string; truncated: boolean }
+  | { type: "article"; title: string; truncated: boolean; note?: string }
   | { type: "chunk"; text: string }
   | { type: "done" }
   | { type: "error"; code: SummarizeErrorCode; message: string }

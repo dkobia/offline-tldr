@@ -1,14 +1,19 @@
-// What a correct extraction of each page in evals/fixtures/pages contains.
+// What a correct extraction of each page in evals/fixtures/pages contains, and
+// of each video (evals/fixtures/videos) and PDF (evals/fixtures/pdfs) as the
+// reader's click reads it.
 // Written from the page's point of view (what a reader would call the content),
 // not from what the extractor happens to do today: a miss here is a product
 // finding, and the suite's gates hold the current level so it cannot regress.
 
 import type { EvalCase } from "offline-evals";
+import type { MediaSource } from "../lib/media";
 
-export interface ExtractionInput {
-  /** File name under evals/fixtures/pages. */
-  readonly page: string;
-}
+export type ExtractionInput =
+  | {
+      /** File name under evals/fixtures/pages. */
+      readonly page: string;
+    }
+  | MediaSource;
 
 export interface ExtractionExpected {
   /** Whether the page has an article worth summarizing (false: extractArticle should return null). */
@@ -207,6 +212,100 @@ export const extractionCases: readonly ExtractionCase[] = [
       title: "The Last Ropewalk",
       lang: "en",
       include: ["three hundred metres long and barely six wide", "twisted together on the travelling jack", "all of it backwards", "bell towers that need new ropes"],
+    },
+  },
+  {
+    id: "video-captions",
+    description: "A talk's watch page: the written English captions fetched from the page's origin, as timestamped paragraphs under the channel and the description's lead; none of the page's chrome, comments, or the description's links and hashtags.",
+    tags: ["media", "video"],
+    input: { video: "streetlights-watch.html", id: "Elsby2026Lt", captions: "streetlights-captions.json3.json" },
+    expected: {
+      article: true,
+      title: "Turning down the lights: what Elsby learned from dimming its streets",
+      lang: "en",
+      include: [
+        "A video by Northfield Civic Talks.",
+        "From the description: Elsby's energy officer, Ilse Varga, on four years of LED streetlights",
+        "[0:01] Good evening, everyone, and thank you for coming out on a cold night.",
+        "the energy the lights use by a little under half",
+        "the consultation opens on the first of April",
+      ],
+      exclude: ["#streetlights", "example.org/slides", "0:40 The problem", "142 Comments", "Great talk, our town should do this", "Ten ways to cut a council's energy bill"],
+    },
+  },
+  {
+    id: "video-transcript-panel",
+    description: "The same talk when YouTube answers the caption track with nothing (it wants a token the page holds): the open transcript panel is read instead, giving the same paragraphs. The panel is drawn in YouTube's newer layout (an open panel with no transcript target-id, segments with a spoken-time label): the label and the chapter heading are not lines.",
+    tags: ["media", "video"],
+    input: { video: "streetlights-watch-transcript-panel.html", id: "Elsby2026Lt" },
+    expected: {
+      article: true,
+      title: "Turning down the lights: what Elsby learned from dimming its streets",
+      lang: "en",
+      include: [
+        "A video by Northfield Civic Talks.",
+        "[0:01] Good evening, everyone, and thank you for coming out on a cold night.",
+        "the energy the lights use by a little under half",
+        "the consultation opens on the first of April",
+      ],
+      exclude: ["Introduction Good evening", "second Good evening", "seconds out on a cold night", "142 Comments", "Ten ways to cut a council's energy bill"],
+    },
+  },
+  {
+    id: "video-long-talk",
+    description: "A long talk's watch page with questions at the end: one written English track (preferred over the generated one), every paragraph timestamped through to the last answer; none of the page's chrome or the description's links.",
+    tags: ["media", "video"],
+    input: { video: "wendle-watch.html", id: "Wendle2026R", captions: "wendle-captions.json3.json" },
+    expected: {
+      article: true,
+      title: "Bringing back the Wendle: ten years of restoring Askerby's river",
+      lang: "en",
+      include: [
+        "A video by Fenmoor Field Talks.",
+        "[0:01] Good evening, and thank you all for coming out on a Thursday.",
+        "The whole scheme cost 4.2 million pounds",
+        "brown trout spawned below the old mill",
+        "for everything you have done for the Wendle.",
+      ],
+      exclude: ["#rivers", "example.org/askerby-rivers", "20:00 Questions", "87 Comments", "I walk past Mill Meadows every day", "Five rivers that came back to life"],
+    },
+  },
+  {
+    id: "pdf-short-plan",
+    description: "A two-page PDF plan, fetched from the tab's own address and read with pdf.js: its metadata title, headings as paragraphs, a word the layout hyphenated whole again, and no running header or page footers.",
+    tags: ["media", "pdf"],
+    input: { pdf: "pool-reopening-plan.pdf" },
+    expected: {
+      article: true,
+      title: "Ashcombe Lido: Reopening Plan",
+      include: [
+        "The open-air pool on Mill Lane closed in September 2024",
+        "The filtration plant will be replaced with a modern system that uses about a third less energy",
+        "the committee will decide whether to delay the solar panels rather than borrow more.",
+        "Opening hours and prices",
+        "held in the Corn Exchange on 14 November",
+      ],
+      exclude: ["Ashcombe Town Council · Leisure Committee", "Page 1 of 2", "Page 2 of 2", "repla- ced"],
+    },
+  },
+  {
+    id: "pdf-long-report",
+    description: "A five-page annual report in PDF: paragraphs that run on across page breaks joined, hyphenated words whole, numbered headings kept, and the running header and page footers dropped from every page.",
+    tags: ["media", "pdf", "long"],
+    input: { pdf: "ferry-trust-annual-report.pdf" },
+    expected: {
+      article: true,
+      title: "Kestle Harbour Ferry Trust: Annual Report 2025",
+      include: [
+        "1. Foreword from the chair",
+        "an increase of just under seven percent",
+        "and overnight at the depot",
+        "a tide guide on the boards at both landings and in the quay office, showing the times each day",
+        "the late summer sailings will run on Fridays and Saturdays only",
+        "a sailing at half past nine on weekday evenings throughout the year",
+        "annual open meeting in the Assembly Rooms on 18 March.",
+      ],
+      exclude: ["Kestle Harbour Ferry Trust · Annual Report 2025", "Page 1 of 5", "Page 3 of 5", "Page 5 of 5", "incr- ease"],
     },
   },
 ];

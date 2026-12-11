@@ -1,0 +1,89 @@
+%PDF-1.4
+% Authored fixture: a three-page notice with a metadata title, a running header,
+% "Page N of M" footers, headings, and words hyphenated at line ends.
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [7 0 R 9 0 R 11 0 R] /Count 3 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Title (Millbrook Allotments: Water and Plot Rules 2026) /Producer (offline-tldr fixture writer) >>
+endobj
+6 0 obj
+<< /Length 1089 >>
+stream
+BT /F1 8 Tf 72.00 805.00 Td (Millbrook Allotment Association \267 Members' notice) Tj ET
+BT /F2 20 Tf 72.00 744.00 Td (Water and Plot Rules for 2026) Tj ET
+BT /F1 10.5 Tf 72.00 720.00 Td (This notice sets out the changes the committee agreed at the autumn meeting, which take effect) Tj ET
+BT /F1 10.5 Tf 72.00 706.00 Td (from the first of March. Every plot holder should read it before the new season begins, because) Tj ET
+BT /F1 10.5 Tf 72.00 692.00 Td (two of the changes affect how water is shared across the site during dry spells.) Tj ET
+BT /F2 13 Tf 72.00 667.00 Td (Water) Tj ET
+BT /F1 10.5 Tf 72.00 649.00 Td (The site has four standpipes, and in the last two summers the pressure at the far end dropped to) Tj ET
+BT /F1 10.5 Tf 72.00 635.00 Td (almost nothing on weekend evenings. From March, hoses may only be used before nine in the) Tj ET
+BT /F1 10.5 Tf 72.00 621.00 Td (morning or after seven in the evening, and never on the communal paths. Watering cans may be) Tj ET
+BT /F1 10.5 Tf 72.00 607.00 Td (used at any time.) Tj ET
+BT /F1 8 Tf 277.04 40.00 Td (Page 1 of 3) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+8 0 obj
+<< /Length 966 >>
+stream
+BT /F1 8 Tf 72.00 805.00 Td (Millbrook Allotment Association \267 Members' notice) Tj ET
+BT /F2 13 Tf 72.00 752.00 Td (Water butts) Tj ET
+BT /F1 10.5 Tf 72.00 734.00 Td (Each plot may keep up to three water butts, provided they are fitted with lids. Uncovered contain-) Tj ET
+BT /F1 10.5 Tf 72.00 720.00 Td (ers will be emptied by the committee, because standing water has encouraged mosquitoes near) Tj ET
+BT /F1 10.5 Tf 72.00 706.00 Td (the pond. Butts should sit on firm, level bases so they cannot tip when full.) Tj ET
+BT /F2 13 Tf 72.00 681.00 Td (Inspections) Tj ET
+BT /F1 10.5 Tf 72.00 663.00 Td (Plots will be walked in May, July, and September. A plot that is more than half uncultivated at two) Tj ET
+BT /F1 10.5 Tf 72.00 649.00 Td (consecutive inspections will receive a written reminder, and after a third the committee may offer) Tj ET
+BT /F1 10.5 Tf 72.00 635.00 Td (the plot to the waiting list.) Tj ET
+BT /F1 8 Tf 277.04 40.00 Td (Page 2 of 3) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 8 0 R >>
+endobj
+10 0 obj
+<< /Length 671 >>
+stream
+BT /F1 8 Tf 72.00 805.00 Td (Millbrook Allotment Association \267 Members' notice) Tj ET
+BT /F2 13 Tf 72.00 752.00 Td (Sheds and paths) Tj ET
+BT /F1 10.5 Tf 72.00 734.00 Td (Sheds must not exceed two metres by one and a half metres, and must stand at least half a) Tj ET
+BT /F1 10.5 Tf 72.00 720.00 Td (metre from a neighbouring boundary. Paths between plots belong to everyone: keep them clear) Tj ET
+BT /F1 10.5 Tf 72.00 706.00 Td (of tools, netting, and overhanging canes.) Tj ET
+BT /F1 10.5 Tf 72.00 685.00 Td (The next general meeting is on the twelfth of April in the village hall, starting at half past seven.) Tj ET
+BT /F1 8 Tf 277.04 40.00 Td (Page 3 of 3) Tj ET
+endstream
+endobj
+11 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 10 0 R >>
+endobj
+xref
+0 12
+0000000000 65535 f 
+0000000160 00000 n 
+0000000209 00000 n 
+0000000279 00000 n 
+0000000376 00000 n 
+0000000478 00000 n 
+0000000596 00000 n 
+0000001737 00000 n 
+0000001873 00000 n 
+0000002890 00000 n 
+0000003026 00000 n 
+0000003749 00000 n 
+trailer
+<< /Size 12 /Root 1 0 R /Info 5 0 R >>
+startxref
+3887
+%%EOF

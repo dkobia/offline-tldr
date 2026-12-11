@@ -60,6 +60,7 @@ import {
   type DraftPlace,
 } from "./chat-view";
 import { describeStatusShort, effectiveStatus, statusView, type DownloadState } from "./status-view";
+import { runErrorView } from "./run-error-view";
 import { SELECTION_LABEL, createSelectionTracker, selectionOffered, truncatedNote } from "./selection-view";
 import {
   EXAMPLE_PRESETS,
@@ -178,6 +179,22 @@ let draftPlace: DraftPlace | null = null;
  */
 let stopRequested: string | null = null;
 
+/**
+ * Whether file:// pages may be read (Chrome's "Allow access to file URLs"),
+ * for the words an unreadable page gets. Turning it on reloads the
+ * extension, and this panel with it, so it is asked once.
+ */
+let fileAccess: boolean | undefined;
+
+/** The watched tab's address, when known: an unreachable page that looks like a PDF is worded as one. */
+let activeTabUrl: string | undefined;
+void platform.fileSchemeAccess().then(
+  (allowed) => {
+    fileAccess = allowed;
+  },
+  () => {},
+);
+
 // Auto-summarize policy lives in auto.ts (pure, tested); this only wires its
 // effects to the panel: page and stored-state lookups via the background,
 // and starting a run pinned to the qualified tab.
@@ -277,12 +294,17 @@ async function activate(): Promise<void> {
   const seq = ++activationSeq;
   const pageInfo = activePage(await platform.sendMessage({ type: "get-active-page" }));
   let tabId = pageInfo?.tabId;
+  let tabUrl = pageInfo?.url;
   if (tabId === undefined) {
-    tabId = (await platform.getActiveTab())?.id;
+    // No content script answered: the browser's address for the tab, when it shows it.
+    const tab = await platform.getActiveTab();
+    tabId = tab?.id;
+    tabUrl = tab?.url;
   }
   if (seq !== activationSeq) {
     return;
   }
+  activeTabUrl = tabUrl;
   // Each tab keeps its own draft: a question typed about one page never
   // follows the panel to another tab or another page.
   const page = pageInfo ? (pageKey(pageInfo.url) ?? pageInfo.url) : null;
@@ -1234,6 +1256,12 @@ function renderSummary(): void {
     note.textContent = truncatedNote(view.selection);
     el.summaryOutput.append(note);
   }
+  if (view.note) {
+    const note = document.createElement("p");
+    note.className = "truncated-note";
+    note.textContent = view.note;
+    el.summaryOutput.append(note);
+  }
   // Until the first words stream, the working glyph stays under the title;
   // finishRunUi swaps it for the resting placeholder if the run ends empty.
   el.summaryOutput.append(awaitingSummary(view) ? emptyState(true) : renderMarkdown(view.markdown, document));
@@ -1268,37 +1296,22 @@ function setRunStatus(text: string, { error = false } = {}): void {
 }
 
 function renderRunError(code: SummarizeErrorCode, message: string, auto: boolean): void {
-  // Auto mode visits pages the user never asked to summarize (index pages,
-  // browser-internal pages); an unsummarizable page is expected there, so it
-  // gets the quiet resting glyph instead of red error copy. Engine failures
-  // stay loud in both modes.
-  if (auto && (code === "no-content" || code === "page-unsupported")) {
+  const shown = runErrorView(code, message, { auto, platform: platform.name, fileAccess, url: activeTabUrl });
+  if (shown.quiet) {
     const resting = emptyState(false);
     const note = resting.querySelector("p");
     if (note) {
-      note.textContent = "Nothing to summarize on this page.";
+      note.textContent = shown.text;
     }
     el.summaryOutput.replaceChildren(resting);
     return;
   }
-  const friendly: Record<SummarizeErrorCode, string> = {
-    "page-unsupported": "This page can’t be summarized (browser-internal pages and some restricted sites don’t allow it). If this is a normal website, reload the tab and try again.",
-    "no-content": "No readable article text was found on this page.",
-    "engine-unreachable": "The local model server isn’t reachable. Check the status above.",
-    "origin-forbidden": "The model server rejected the extension (set OLLAMA_ORIGINS and restart Ollama).",
-    unauthorized: "The model server wants an API key, or rejected the one in settings. Check the status above.",
-    "model-missing": `The selected model isn’t available on the server: ${message}`,
-    "model-unavailable": `${message}. Check the status above.`,
-    "empty-summary": "The model finished without writing a summary (thinking models sometimes spend their whole output budget reasoning). Try again, or pick a different model in settings.",
-    "selection-too-short": "Select a longer passage to summarize.",
-    "engine-error": `The model server reported an error: ${message}`,
-  };
   const p = document.createElement("p");
   p.className = "error";
-  p.textContent = friendly[code] ?? message;
+  p.textContent = shown.text;
   el.summaryOutput.querySelector(".summary-empty")?.remove();
   el.summaryOutput.append(p);
-  if (reprobesEngine(code)) {
+  if (shown.reprobe) {
     void probeAndRender();
   }
 }

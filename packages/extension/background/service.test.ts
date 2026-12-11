@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { MAX_PARTS, outputTokenCap, type SummaryRequest } from "@offline-tldr/core";
+import { MAX_PARTS, outputTokenCap, timestampPromptChars, type SummaryRequest } from "@offline-tldr/core";
 import type {
   ChatTurn,
   EngineStatus,
@@ -8,7 +8,7 @@ import type {
   SummarizePortEvent,
   TabSummaryState,
 } from "@offline-tldr/shared";
-import type { ActiveTab, BuiltInModel, ContextMenuClick, ContextMenuItem, MessageHandler, Platform, PlatformPort } from "../platform/types";
+import type { ActiveTab, BuiltInModel, ContextMenuClick, ContextMenuItem, MessageHandler, PdfReader, Platform, PlatformPort } from "../platform/types";
 import { DEFAULT_SETTINGS } from "../lib/settings";
 import type { EngineClient } from "./engines";
 import { EngineError } from "./engines";
@@ -64,11 +64,14 @@ interface FakePlatformOptions {
   builtInModel?: BuiltInModel;
   /** Answers tab messages by content instead of from the queue (an Error rejects). */
   respond?: (message: { type?: string }, frameId: number | undefined) => unknown;
+  /** The browser's PDF reader, when this fake browser has one. */
+  pdfReader?: PdfReader;
 }
 
 class FakePlatform implements Platform {
   readonly name = "chrome";
   readonly builtInModel: BuiltInModel | undefined;
+  readonly pdfReader: PdfReader | undefined;
   readonly storage = new Map<string, unknown>();
   readonly session = new Map<string, unknown>();
   readonly injectedTabs: number[] = [];
@@ -96,6 +99,7 @@ class FakePlatform implements Platform {
   constructor(options: FakePlatformOptions = {}) {
     this.activeTabId = "activeTabId" in options ? options.activeTabId : 1;
     this.builtInModel = options.builtInModel;
+    this.pdfReader = options.pdfReader;
     this.tabResponses = options.tabResponses ?? [];
     this.respond = options.respond;
     this.sessionGateOpen = !options.gateSessionWrites;
@@ -104,6 +108,9 @@ class FakePlatform implements Platform {
     }
   }
 
+  async fileSchemeAccess(): Promise<boolean | undefined> {
+    return true;
+  }
   async getSetting<T>(key: string, fallback: T): Promise<T> {
     return (this.storage.get(key) as T | undefined) ?? fallback;
   }
@@ -260,10 +267,16 @@ const PAGE_URL = "https://example.com/article";
 const URL_RESPONSE = { url: PAGE_URL };
 const ARTICLE = { ok: true, article: { title: "T", text: "Body. ".repeat(50).trim() } };
 
-function start(platform: FakePlatform, engine: EngineClient, keepAliveMs?: number): { engineSettings: Settings[] } {
+function start(
+  platform: FakePlatform,
+  engine: EngineClient,
+  keepAliveMs?: number,
+  fetchFile?: (url: string, init: { signal?: AbortSignal }) => Promise<Response>,
+): { engineSettings: Settings[] } {
   const engineSettings: Settings[] = [];
   startBackground({
     ...(keepAliveMs === undefined ? {} : { keepAliveMs }),
+    ...(fetchFile === undefined ? {} : { fetchFile }),
     platform,
     createEngine: (settings) => {
       engineSettings.push(settings);
@@ -487,6 +500,19 @@ describe("input budget", () => {
     expect(engine.requests.map((request) => request.pass?.kind)).toEqual(["notes", "notes", "combine"]);
     expect(engine.requests.slice(0, 2).map((request) => request.article.text.length)).toEqual([20_000, 10_000]);
     expect(platform.persistedStates()["1"]?.truncated).toBe(false);
+  });
+
+  it("plans a long transcript's parts with room for the line asking its notes to keep their times", async () => {
+    const partsOf = async (article: { title: string; text: string; timestamped?: boolean }) => {
+      const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, { ok: true, article }] });
+      const engine = new FakeEngine(["ok"]);
+      start(platform, engine);
+      await summarizeAndWait(platform);
+      return engine.requests.filter((request) => request.pass?.kind === "notes").map((request) => request.article.text.length);
+    };
+    const page = await partsOf({ title: "T", text: "x".repeat(30_000) });
+    const transcript = await partsOf({ title: "T", text: "x".repeat(30_000), timestamped: true });
+    expect(transcript[0]).toBe((page[0] ?? 0) - timestampPromptChars());
   });
 
   it("sends the whole article when the loaded model's context has room for it", async () => {
@@ -1076,8 +1102,8 @@ describe("questions about the page", () => {
     const request = engine.requests.at(-1);
     expect(request?.pass).toEqual({ kind: "answer", question: "When was it lit?", history: [], excerpted: false });
     expect(request?.article.text).toBe(ARTICLE.article.text);
-    // The page was read again for the question, after its URL was checked.
-    expect(platform.tabMessages.slice(2)).toEqual([{ type: "get-page-url" }, { type: "extract-article" }]);
+    // The page was read again for the question, after its URL was checked. A question is the reader's own request: a video or PDF may be fetched for it.
+    expect(platform.tabMessages.slice(2)).toEqual([{ type: "get-page-url" }, { type: "extract-article", reader: true }]);
     const stored = platform.persistedStates()["1"];
     expect(stored?.markdown).toBe("Lit in 1871.");
     expect(stored?.status).toEqual({ kind: "done" });
@@ -1607,7 +1633,7 @@ describe("selection summaries and the right-click menu", () => {
     expect(platform.openedPanels).toEqual([{ tabId: 1, windowId: 7 }]);
     expect(platform.tabMessages).toEqual([]);
     await waitForSettled(port);
-    expect(platform.tabMessages).toEqual([{ type: "get-page-url" }, { type: "extract-article" }]);
+    expect(platform.tabMessages).toEqual([{ type: "get-page-url" }, { type: "extract-article", reader: true }]);
     expect(engine.requests[0]).not.toHaveProperty("source");
     expect(platform.persistedStates()["1"]).toMatchObject({ status: { kind: "done" }, markdown: "Page summary.", auto: false });
     expect(platform.persistedStates()["1"]).not.toHaveProperty("source");
@@ -1820,7 +1846,7 @@ describe("selection summaries and the right-click menu", () => {
     const port = watch(platform);
     port.send({ type: "start", tabId: 1, auto: true, source: "selection" });
     await waitForSettled(port);
-    expect(platform.tabMessages).toEqual([{ type: "get-page-url" }, { type: "extract-article" }]);
+    expect(platform.tabMessages).toEqual([{ type: "get-page-url" }, { type: "extract-article", reader: false }]);
     expect(engine.requests[0]).not.toHaveProperty("source");
   });
 
@@ -1957,5 +1983,271 @@ describe("selection summaries and the right-click menu", () => {
     platform.clickMenu({ menuItemId: "summarize-page", tabId: undefined });
     platform.clickMenu({ menuItemId: "something-else" });
     expect(platform.openedPanels).toEqual([]);
+  });
+});
+
+describe("videos and PDFs", () => {
+  const PDF_URL = "https://example.org/files/notice.pdf";
+  const PDF_CONTENT = {
+    pages: [[{ text: "Hoses may be used before nine in the morning or after seven in the evening.", x: 72, end: 500, y: 700, size: 10 }]],
+    numPages: 412,
+    title: "Water rules",
+  };
+
+  /** A tab showing a PDF in the viewer: it hands over bytes only when the reader asked, and says which click is needed otherwise. */
+  function pdfTab(): NonNullable<FakePlatformOptions["respond"]> {
+    return (message) => {
+      switch (message.type) {
+        case "get-page-url":
+          return { url: PDF_URL };
+        case "extract-article":
+          return (message as { reader?: boolean }).reader === true ? { ok: true, pdf: { data: "JVBERi0xLjQK" } } : { ok: false, error: "needs-reader", media: "pdf" };
+        default:
+          return new Error(`unexpected ${message.type}`);
+      }
+    };
+  }
+
+  function fakeReader(read: PdfReader["read"] = async () => ({ ok: true, content: PDF_CONTENT })): PdfReader & { reads: string[] } {
+    const reads: string[] = [];
+    return {
+      reads,
+      read: (data, options) => {
+        reads.push(data);
+        return read(data, options);
+      },
+    };
+  }
+
+  function extractRequests(platform: FakePlatform): unknown[] {
+    return platform.tabMessages.filter((message) => (message as { type?: string }).type === "extract-article");
+  }
+
+  it("never fetches for an auto run: it stores a quiet note asking for a click, so auto mode does not try again", async () => {
+    const reader = fakeReader();
+    const platform = new FakePlatform({ respond: pdfTab(), pdfReader: reader });
+    const engine = new FakeEngine(["never"]);
+    start(platform, engine);
+    const port = platform.openPort();
+    port.send({ type: "watch", tabId: 1, url: PDF_URL, watchId: 1 });
+    port.send({ type: "start", tabId: 1, auto: true });
+    await waitForSettled(port);
+    expect(extractRequests(platform)).toEqual([{ type: "extract-article", reader: false }]);
+    expect(reader.reads).toEqual([]);
+    expect(engine.requests).toEqual([]);
+    expect(port.runEvents().at(-1)).toEqual({ type: "error", code: "needs-click", message: "Click Summarize to read this PDF." });
+    const stored = platform.persistedStates()["1"];
+    expect(stored?.auto).toBe(true);
+    expect(stored?.status).toEqual({ kind: "error", code: "needs-click", message: "Click Summarize to read this PDF." });
+    // The panel's auto mode asks whether the page is settled before it runs: it is.
+    expect(await platform.dispatch({ type: "get-tab-state", tabId: 1, url: PDF_URL })).toMatchObject({ state: { status: { kind: "error", code: "needs-click" } } });
+  });
+
+  it("loads a PDF open from this computer itself, on the reader's click, since the page may not", async () => {
+    const FILE_URL = "file:///Users/someone/water.pdf";
+    const reader = fakeReader();
+    const platform = new FakePlatform({
+      respond: (message) => {
+        switch (message.type) {
+          case "get-page-url":
+            return { url: FILE_URL };
+          case "extract-article":
+            return (message as { reader?: boolean }).reader === true ? { ok: true, localPdf: { url: FILE_URL } } : { ok: false, error: "needs-reader", media: "pdf" };
+          default:
+            return new Error(`unexpected ${message.type}`);
+        }
+      },
+      pdfReader: reader,
+    });
+    const loaded: string[] = [];
+    start(platform, new FakeEngine(["Hoses before nine."]), undefined, async (url) => {
+      loaded.push(url);
+      return new Response(new TextEncoder().encode("%PDF-1.4\n"));
+    });
+    const port = platform.openPort();
+    port.send({ type: "watch", tabId: 1, url: FILE_URL, watchId: 1 });
+    port.send({ type: "start", tabId: 1, auto: true });
+    await waitForSettled(port);
+    expect(loaded).toEqual([]);
+    port.send({ type: "start", tabId: 1, auto: false });
+    await waitFor(() => port.runEvents().some((event) => event.type === "done"));
+    expect(loaded).toEqual([FILE_URL]);
+    expect(reader.reads).toEqual(["JVBERi0xLjQK"]);
+  });
+
+  it("reads a PDF on the reader's click through the platform's reader, noting the pages it covers", async () => {
+    const reader = fakeReader();
+    const platform = new FakePlatform({ respond: pdfTab(), pdfReader: reader });
+    const engine = new FakeEngine(["Hoses before nine."]);
+    start(platform, engine);
+    const port = platform.openPort();
+    port.send({ type: "watch", tabId: 1, url: PDF_URL, watchId: 1 });
+    port.send({ type: "start", tabId: 1, auto: false });
+    await waitForSettled(port);
+    expect(extractRequests(platform)).toEqual([{ type: "extract-article", reader: true }]);
+    expect(reader.reads).toEqual(["JVBERi0xLjQK"]);
+    expect(engine.requests[0]?.article).toEqual({ title: "Water rules", text: "Hoses may be used before nine in the morning or after seven in the evening." });
+    const note = "This PDF has 412 pages; only the first 1 were read.";
+    expect(port.runEvents()).toContainEqual({ type: "article", title: "Water rules", truncated: false, note });
+    expect(platform.persistedStates()["1"]).toMatchObject({ status: { kind: "done" }, note, markdown: "Hoses before nine." });
+  });
+
+  it("answers questions from the PDF the summary read, without fetching it again; after a restart it is read again", async () => {
+    const reader = fakeReader();
+    const platform = new FakePlatform({ respond: pdfTab(), pdfReader: reader });
+    const engine = new FakeEngine(["Before nine."]);
+    start(platform, engine);
+    const port = platform.openPort();
+    port.send({ type: "watch", tabId: 1, url: PDF_URL, watchId: 1 });
+    port.send({ type: "start", tabId: 1, auto: false });
+    await waitForSettled(port);
+    port.send({ type: "ask", tabId: 1, question: "When can hoses be used?" });
+    await waitFor(() => port.runEvents().some((event) => event.type === "answer-done"));
+    port.send({ type: "ask", tabId: 1, question: "And watering cans?" });
+    await waitFor(() => port.runEvents().filter((event) => event.type === "answer-done").length === 2);
+    expect(extractRequests(platform)).toHaveLength(1);
+    expect(reader.reads).toHaveLength(1);
+    expect(engine.requests[1]?.article.text).toBe("Hoses may be used before nine in the morning or after seven in the evening.");
+
+    // A restart forgets the fetched text; the reader's next question reads the PDF again.
+    const restarted = new FakePlatform({ respond: pdfTab(), pdfReader: reader, session: Object.fromEntries(platform.session) });
+    const after = new FakeEngine(["Any time."]);
+    start(restarted, after);
+    const again = restarted.openPort();
+    again.send({ type: "watch", tabId: 1, url: PDF_URL, watchId: 1 });
+    again.send({ type: "ask", tabId: 1, question: "And watering cans?" });
+    await waitFor(() => again.runEvents().some((event) => event.type === "answer-done"));
+    expect(extractRequests(restarted)).toEqual([{ type: "extract-article", reader: true }]);
+    expect(reader.reads).toHaveLength(2);
+  });
+
+  /**
+   * Summarizes the PDF on each tab in turn (each keeps its fetched text, at
+   * most three tabs' worth), then lets `between` close or move a tab, then
+   * summarizes on tab 5 and asks a question on tab 3: the question reuses
+   * tab 3's text only if a slot was freed for tab 5 without pushing tab 3's out.
+   */
+  async function questionAfter(between: (platform: FakePlatform, setUrl: (url: string) => void) => Promise<void>): Promise<number[]> {
+    let url = PDF_URL;
+    const reader = fakeReader();
+    const platform = new FakePlatform({
+      respond: (message, tabId) => (message.type === "get-page-url" ? { url } : pdfTab()(message, tabId)),
+      pdfReader: reader,
+    });
+    start(platform, new FakeEngine(["Ok."]));
+    const summarize = async (tabId: number) => {
+      const port = platform.openPort();
+      port.send({ type: "watch", tabId, url: PDF_URL, watchId: tabId });
+      port.send({ type: "start", tabId, auto: false });
+      await waitForSettled(port);
+      return port;
+    };
+    for (const tabId of [2, 3, 4, 1]) {
+      await summarize(tabId);
+    }
+    await between(platform, (next) => {
+      url = next;
+    });
+    url = PDF_URL;
+    await summarize(5);
+    const asked = platform.tabMessageTargets.length;
+    const port = platform.openPort();
+    port.send({ type: "watch", tabId: 3, url: PDF_URL, watchId: 9 });
+    port.send({ type: "ask", tabId: 3, question: "When can hoses be used?" });
+    await waitFor(() => port.runEvents().some((event) => event.type === "answer-done" || event.type === "answer-error"));
+    return platform.tabMessages
+      .map((message, i) => ({ message, tab: platform.tabMessageTargets[i] }))
+      .slice(asked)
+      .filter(({ message }) => (message as { type?: string }).type === "extract-article")
+      .map(({ tab }) => tab ?? -1);
+  }
+
+  it("frees a closed tab's fetched text, so it never pushes out an open tab's", async () => {
+    const extracts = await questionAfter(async (platform) => {
+      platform.removeTab(1);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(extracts).toEqual([]);
+  });
+
+  it("frees the fetched text of a tab found showing another page", async () => {
+    const extracts = await questionAfter(async (platform, setUrl) => {
+      setUrl("https://example.org/elsewhere");
+      const port = platform.openPort();
+      port.send({ type: "watch", tabId: 1, url: "https://example.org/elsewhere", watchId: 7 });
+      await waitFor(() => platform.persistedStates()["1"] === undefined);
+    });
+    expect(extracts).toEqual([]);
+  });
+
+  it("reads a tab's PDF again for a question once its text was pushed out by three other tabs'", async () => {
+    // The control for the two above: with no slot freed, tab 3's text goes when tab 5's comes.
+    const extracts = await questionAfter(async () => {});
+    expect(extracts).toEqual([3]);
+  });
+
+  it("reports a PDF it cannot read in plain words, and a stopped read not at all", async () => {
+    const scanned = fakeReader(async () => ({ ok: true, content: { pages: [[], []], numPages: 2 } }));
+    const platform = new FakePlatform({ respond: pdfTab(), pdfReader: scanned });
+    const engine = new FakeEngine(["never"]);
+    start(platform, engine);
+    const port = platform.openPort();
+    port.send({ type: "watch", tabId: 1, url: PDF_URL, watchId: 1 });
+    port.send({ type: "start", tabId: 1, auto: false });
+    await waitForSettled(port);
+    expect(port.runEvents().at(-1)).toEqual({ type: "error", code: "pdf-unreadable", message: "This PDF has no text to read (it may be scanned images)." });
+    expect(engine.requests).toEqual([]);
+
+    let release: (() => void) | undefined;
+    const slow = fakeReader(
+      (_data, { signal }) =>
+        new Promise((_resolve, reject) => {
+          release = () => reject(signal?.reason ?? new Error("aborted"));
+          signal?.addEventListener("abort", () => release?.());
+        }),
+    );
+    const stopping = new FakePlatform({ respond: pdfTab(), pdfReader: slow });
+    start(stopping, new FakeEngine(["never"]));
+    const watcher = stopping.openPort();
+    watcher.send({ type: "watch", tabId: 1, url: PDF_URL, watchId: 1 });
+    watcher.send({ type: "start", tabId: 1, auto: false });
+    await waitFor(() => slow.reads.length === 1);
+    watcher.send({ type: "cancel", tabId: 1 });
+    await waitFor(() => stopping.persistedStates()["1"] === undefined);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(watcher.runEvents().some((event) => event.type === "error")).toBe(false);
+  });
+
+  it("asks for a click on a video in auto mode, and fetches its transcript when the reader asks", async () => {
+    const VIDEO = "https://www.youtube.com/watch?v=Orchard0001";
+    const transcript = { title: "Pruning", text: "A video by Hedgerow Orchard Club.\n\nTranscript\n\n[0:02] This tree has not been pruned." };
+    const platform = new FakePlatform({
+      respond: (message) => {
+        switch (message.type) {
+          case "get-page-url":
+            return { url: VIDEO };
+          case "extract-article":
+            return (message as { reader?: boolean }).reader === true ? { ok: true, article: transcript, media: "video" } : { ok: false, error: "needs-reader", media: "video" };
+          default:
+            return new Error(`unexpected ${message.type}`);
+        }
+      },
+    });
+    const engine = new FakeEngine(["Pruned at last."]);
+    start(platform, engine);
+    const port = platform.openPort();
+    port.send({ type: "watch", tabId: 1, url: VIDEO, watchId: 1 });
+    port.send({ type: "start", tabId: 1, auto: true });
+    await waitForSettled(port);
+    expect(port.runEvents().at(-1)).toEqual({ type: "error", code: "needs-click", message: "Click Summarize to read this video’s transcript." });
+    port.send({ type: "start", tabId: 1, auto: false });
+    await waitFor(() => port.runEvents().some((event) => event.type === "done"));
+    expect(engine.requests[0]?.article).toEqual(transcript);
+    port.send({ type: "ask", tabId: 1, question: "How old is the tree?" });
+    await waitFor(() => port.runEvents().some((event) => event.type === "answer-done"));
+    expect(extractRequests(platform)).toEqual([
+      { type: "extract-article", reader: false },
+      { type: "extract-article", reader: true },
+    ]);
   });
 });

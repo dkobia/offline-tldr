@@ -5,7 +5,8 @@
   "type": "module",
   "dependencies": {
     "@offline-tldr/core": "workspace:*",
-    "@offline-tldr/shared": "workspace:*"
+    "@offline-tldr/shared": "workspace:*",
+    "pdfjs-dist": "6.5.438"
   },
   "devDependencies": {
     "@types/chrome": "^0.2.7",

@@ -171,6 +171,36 @@
         }
       ]
     },
+    "ferry-pdf/bullets": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-e4b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":131072,\"loaded_context_length\":8192,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions ac5e0f107318f2ff": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-h1yamh742wgjpf87vzhego\",\"object\":\"chat.completion.chunk\",\"created\":1797007401,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"*   The 2025 year saw the launch of the electric ferry, *Marguerite*, and a total of 412,000 passenger journeys.\\n*   The Trust operated with a 98.1% reliability and 91% punctuality rate, despite incurring an £86,000 deficit.\\n*   Key operational improvements included installing a non-slip gangway and achieving a 31% reduction in diesel use.\\n*   The trustees approved replacing the *Kittiwake* with a second electric ferry, to be ordered in 2026.\\n*   Services included free child journeys and significant income from charters (£96,000) and the Quay Road café.\\n*   Governance review recommended publishing minutes and clarifying complaint processes.\\n*   Future priorities for 2026 include ordering the second ferry and undertaking a Westgate pontoon/shelter build (£640,000).\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-h1yamh742wgjpf87vzhego\",\"object\":\"chat.completion.chunk\",\"created\":1797007401,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ],
+      "POST /v1/chat/completions bb33e91d0a475d94": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-a5fkdf5z3gmnm7rdpizs5l\",\"object\":\"chat.completion.chunk\",\"created\":1797007390,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"*   The year was eventful with the first electric ferry, *Marguerite*, beginning service in June.\\n*   The year ended with a small deficit, accepted by the trustees amidst large changes.\\n*   2025 saw 412,000 passenger journeys, up from 386,000 the previous year.\\n*   Free child journeys (under twelve) started in March and proved beneficial, costing less than they brought in.\\n*   The fleet includes the three ferries: *Kittiwake*, *Shearwater*, and *Tern* (reserve), with the new *Marguerite*.\\n*   The trustees agreed in principle to replace the *Kittiwake* with a second electric ferry, aiming to order in 2026 for 2028 delivery.\\n*   Reliability was 98.1% overall, with cancellations in February and March due to storms.\\n*   The Trust ran at 91% punctuality, improving to 96% in summer with added resources.\\n*   The Trust incurred a deficit of £86,000 in 2025, covered by reserves.\\n*   A five percent fare rise and a three percent season ticket rise are agreed upon for April 2026.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-a5fkdf5z3gmnm7rdpizs5l\",\"object\":\"chat.completion.chunk\",\"created\":1797007390,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ],
+      "POST /v1/chat/completions c8c9f4c3e935fb78": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-clgjkry7ndu840cs28c1\",\"object\":\"chat.completion.chunk\",\"created\":1797007395,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"*   **Safety Incidents (2025):**\\n    *   May: Passenger slipped on wet gangway at Westgate; fitted new non-slip surface.\\n    *   September: Kittiwake touched harbour wall during berthing; minor fender damage.\\n*   **Training/Exercises:** Full evacuation exercise held in November with coastguard; procedures for limited mobility passengers rewritten.\\n*   **Staff/Volunteers:** 46 staff employed; 23 volunteers gave 4,100 hours.\\n*   **Services:** Carried 1,900 pupils on free school trips; ran four open days and a festival trip raising £7,400.\\n*   **Landings/Access:** Quay Road charging kiosk installed; Westgate timber steps rebuilt in stone.\\n*   **Accessibility Issue:** Westgate landing tide dependence remains a barrier for wheelchairs; tide guide published.\\n*   **Charters/Café:** Charters brought in £96,000; Quay Road café earned £141,000 with a £23,000 profit.\\n*   **Governance Review:** Independent review found the Trust well run but recommended publishing minutes, recruiting a building projects expert, and clarifying complaint processes.\\n*   **Environmental:** Diesel use and carbon emissions fell by 31% in 2025.\\n*   **Plans for 2026:** Priorities include ordering a second electric ferry and building a new pontoon/shelter at Westgate (£640,000).\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-clgjkry7ndu840cs28c1\",\"object\":\"chat.completion.chunk\",\"created\":1797007395,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
     "greenhouse/bullets": {
       "GET /api/v0/models": [
         {
@@ -459,6 +489,22 @@
         }
       ]
     },
+    "pool-pdf/bullets": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-e4b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":131072,\"loaded_context_length\":8192,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 0880384cbfd107e9": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-bdbt24bozd2ulhbn4dy8c\",\"object\":\"chat.completion.chunk\",\"created\":1797007387,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"*   The Lido closed in September 2024 due to a cracked main tank and failing filtration.\\n*   The reopening is planned for the summer of 2026.\\n*   Major works include relining the tank with stainless steel and installing a modern, energy-efficient filtration plant.\\n*   The total estimated cost is £1.8 million.\\n*   Funding sources include council reserves, a regional grant, and contributions from Friends of Ashcombe Lido.\\n*   The pool will operate from late May to mid-September, with adult entry at £5.\\n*   The council proposes leasing the Lido operation to the Friends of Ashcombe Lido.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-bdbt24bozd2ulhbn4dy8c\",\"object\":\"chat.completion.chunk\",\"created\":1797007387,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
     "river/bullets": {
       "GET /api/v0/models": [
         {
@@ -737,6 +783,38 @@
           "status": 200,
           "contentType": "text/event-stream",
           "body": "data: {\"id\":\"chatcmpl-fv732xlqd1aw64ou9ulqyl\",\"object\":\"chat.completion.chunk\",\"created\":1796901143,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"A sourdough starter, a living culture, requires regular feeding with equal weights of flour and water; room temperature needs daily feedings, while fridge storage allows weekly maintenance.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-fv732xlqd1aw64ou9ulqyl\",\"object\":\"chat.completion.chunk\",\"created\":1796901143,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "streetlights-video/bullets": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-e4b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":131072,\"loaded_context_length\":8192,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions ba50f6a0897acffa": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-9w12foqjh1bx635blj82l\",\"object\":\"chat.completion.chunk\",\"created\":1797007379,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"*   Elsby replaced old sodium lamps with LEDs and introduced dimming schedules to reduce high lighting costs.\\n*   The initial schedule involved full brightness until 10 PM, 70% until midnight, and 30% thereafter for residential streets.\\n*   This combination resulted in a 54% drop in energy use during the first year.\\n*   Resident feedback was mixed; while many were unaware of changes, some complained about dark patches at low brightness.\\n*   Complaints led to keeping certain narrow streets at 70% brightness all night.\\n*   The dimming also coincided with increased bat activity along the river path.\\n*   Motion sensors proved unreliable due to false triggers (e.g., animals, wind) and poor user experience for cyclists.\\n*   Key lessons included the effectiveness of dimming, valuing resident feedback, and needing flexibility in settings.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-9w12foqjh1bx635blj82l\",\"object\":\"chat.completion.chunk\",\"created\":1797007379,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "streetlights-video/key-moments": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-e4b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":131072,\"loaded_context_length\":8192,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions dc4b58b8c162e8ad": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-u1s722aicyr0cs6z3k3p\",\"object\":\"chat.completion.chunk\",\"created\":1797012358,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* [0:01] Ilse Varga introduces her experience as Elsby's energy officer regarding dimming streetlights.\\n* [0:51] After replacing sodium lamps with LEDs, the town introduced dimming schedules.\\n* [1:45] The schedule involved full brightness until 10 PM, 70% until midnight, and 30% thereafter.\\n* [2:37] Energy use fell by 54%, and the yearly bill dropped by around one hundred and eighty thousand.\\n* [3:33] A survey showed 71% of residents noticed no difference, while some complained about dark patches.\\n* [4:25] Harbour Street and surrounding lanes were kept at 70% brightness all night due to resident feedback.\\n* [4:25] Bats recorded nearly twice as many passes along the dimmed river path compared to the bright station area.\\n* [5:20] Motion sensors proved unreliable due to false triggers from foxes, wind, and herons.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-u1s722aicyr0cs6z3k3p\",\"object\":\"chat.completion.chunk\",\"created\":1797012358,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
         }
       ]
     },
@@ -1098,6 +1176,66 @@
           "status": 200,
           "contentType": "text/event-stream",
           "body": "data: {\"id\":\"chatcmpl-3iws8bgv1cqmif261e4u5\",\"object\":\"chat.completion.chunk\",\"created\":1796991781,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"*   Signal crayfish spread 4 km upstream in Kell; native white-clawed crayfish absent.\\n*   Beavers' 5 dams hold more invertebrates/young fish than downstream stretches.\\n*   Plastic pellets found in gravel at every site downstream of Tully Bridge drain (up to 40).\\n*   Sea trout returned to spawn in upper Senn this autumn for the first time since 1990 following fish pass installation.\\n*   Recommendation: Shared monitoring network of 30 automatic sensors across eight rivers (€600,000 over five years).\\n*   The plan will be presented to the regional water board in March.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-3iws8bgv1cqmif261e4u5\",\"object\":\"chat.completion.chunk\",\"created\":1796991781,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "wendle-video/bullets": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-e4b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":131072,\"loaded_context_length\":8192,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 104a23b9fbea8467": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-f8icl9ygcrrqduf9pk73js\",\"object\":\"chat.completion.chunk\",\"created\":1797011506,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* [0:52] In 1968, the council put the Wendle into a concrete channel to manage floods.\\n* [1:42] The straight concrete channel sped up water flow and was biologically barren.\\n* [2:34] The December 2015 flood showed the channel moved water fast but overwhelmed the culvert.\\n* [3:28] Two camps emerged after 2015: reinforce the concrete or slow the water down.\\n* [4:16] The Trust removed 1.6 km of concrete, restoring bends and planting along the banks.\\n* [5:14] Mill Meadows was converted into a 9-hectare washland to hold flood volumes.\\n* [6:06] The scheme cost £4.2 million over six years; enlarging the culvert alternative was >£6 million and offered no ecological benefit.\\n* [7:47] An initial design flaw required redoing about 200 metres of digging in the summer.\\n* [8:41] Beavers arrived in 2021 and built a dam at Mill Meadows, which modeling showed helped hold back water.\\n* [10:26] In winter 2023, the river rose higher than in 2015, but no houses flooded.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-f8icl9ygcrrqduf9pk73js\",\"object\":\"chat.completion.chunk\",\"created\":1797011506,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ],
+      "POST /v1/chat/completions 1c5b2e7598ec980a": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-d64xm98t7kcbey85uy1u45\",\"object\":\"chat.completion.chunk\",\"created\":1797011520,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* In 1968, the Wendle was channeled in concrete for flood management, leading to a biologically barren flow.\\n* Following the 2015 flood, the Trust replaced 1.6 km of concrete with natural bends and a 9-hectare washland at Mill Meadows.\\n* This restoration cost £4.2 million over six years, proving more beneficial than enlarging the culvert.\\n* Beavers arrived in 2021, building a dam that aided in holding back water during high flows.\\n* Ecological indicators have improved significantly, with brown trout spawning and increased insect diversity observed in 2022/2023.\\n* The river restoration has also provided flood cover for 43 households since the 2024 map redraw.\\n* Future work includes making the Tanner's Lane footbridge a proper bridge and starting Phase Two in May 2027.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-d64xm98t7kcbey85uy1u45\",\"object\":\"chat.completion.chunk\",\"created\":1797011520,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ],
+      "POST /v1/chat/completions e850db2e486a5397": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-s64tev285zdchnzcxtt1p\",\"object\":\"chat.completion.chunk\",\"created\":1797011511,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* [12:06] Brown trout spawned below the old mill in autumn 2022, after a gap of over sixty years since the last record.\\n* [12:54] Insect samples show about three times more mayfly and caddis kinds than 2014 concrete samples.\\n* [12:54] Kingfishers nest below Tanner's Lane, and otters have been seen twice on trail camera.\\n* [13:44] The footbridge at Tanner's Lane needed to become a proper bridge due to the new river being wider with a floodplain.\\n* [13:44] The county agreed to rebuild the east side ramp to a gentler slope next year following resident complaints.\\n* [14:34] The Trust pays for one full-time river ranger, but this funding ends at the end of 2026.\\n* [14:34] Phase two, upstream through Holme Farm, starts in May 2027.\\n* [15:33] Phase two will include removing the weir at the old paper mill, which is the last big barrier.\\n* [16:24] The weir removal proposal keeps stone abutments and an interpretation board.\\n* [18:04] Since the flood maps were redrawn in 2024, 43 households have regained flood cover.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-s64tev285zdchnzcxtt1p\",\"object\":\"chat.completion.chunk\",\"created\":1797011511,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "wendle-video/key-moments": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-e4b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":131072,\"loaded_context_length\":8192,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 104a23b9fbea8467": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-l7ccaw5nuekbk6h58z9tl\",\"object\":\"chat.completion.chunk\",\"created\":1797012362,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* [0:01] Petra Halloran has led the river work at Askerby Rivers Trust for ten years, discussing restoring the Wendle from its concrete channel.\\n* [0:52] In 1968, the council encased the Wendle in a concrete channel to stop floods.\\n* [1:42] The straight concrete channel sped up water flow and created a barren environment, with no trout found in the 2014 survey.\\n* [2:34] The December 2015 flood inundated 212 homes, showing the culvert could not handle the fast-moving water.\\n* [3:28] Post-2015, two views emerged: reinforce the concrete or slow the water using natural flood management.\\n* [4:16] The restoration involved removing 1.6 km of concrete, restoring bends based on 1890s maps, and planting vegetation.\\n* [5:14] A 9-hectare washland at Mill Meadows was created to hold floodwater, estimated to equal eighty Olympic swimming pools.\\n* [6:06] The scheme cost £4.2 million over six years; the alternative (raising walls) was quoted at just over £6 million.\\n* [7:47] An initial mistake involved digging too tight bends, requiring summer rework in 2019.\\n* [8:41] Beavers arrived in 2021 and built a dam at Mill Meadows, which engineers found aided the flood management.\\n* [9:36] Volunteers contributed over 11,000 hours, planting trees and conducting monitoring.\\n* [10:26] The honest answer is no scheme stops all floods, but the winter 2023 event saw no flooding in Askerby despite a high river level.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-l7ccaw5nuekbk6h58z9tl\",\"object\":\"chat.completion.chunk\",\"created\":1797012362,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ],
+      "POST /v1/chat/completions 72370377f7fbcb34": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-bqt4glge1vc6e0vbf4zfs8\",\"object\":\"chat.completion.chunk\",\"created\":1797012376,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* [0:01] Petra Halloran has led the river work at Askerby Rivers Trust for ten years.\\n* [0:52] In 1968, the council encased the Wendle in a concrete channel to stop floods.\\n* [1:42] The straight concrete channel sped up water flow and created a barren environment.\\n* [2:34] The December 2015 flood inundated 212 homes.\\n* [3:28] Post-2015, two views emerged: reinforce the concrete or slow the water using natural flood management.\\n* [4:16] The restoration involved removing 1.6 km of concrete, restoring bends based on 1890s maps, and planting vegetation.\\n* [5:14] A 9-hectare washland at Mill Meadows was created to hold floodwater.\\n* [10:26] The winter 2023 event saw no flooding in Askerby despite a high river level.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-bqt4glge1vc6e0vbf4zfs8\",\"object\":\"chat.completion.chunk\",\"created\":1797012376,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ],
+      "POST /v1/chat/completions e850db2e486a5397": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-e3x7rqk630r2nqvl0xn3r3\",\"object\":\"chat.completion.chunk\",\"created\":1797012370,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* [12:06] Brown trout spawned below the old mill in autumn 2022, following a sixty-year gap since the last recorded breeding.\\n* [12:54] Insect samples show about three times more mayfly and caddis kinds than in 2014; kingfishers nest below Tanner's Lane.\\n* [13:44] The footbridge at Tanner's Lane needed to become a proper bridge due to the new river's wider, floodplain design.\\n* [14:34] The Trust pays for one full-time river ranger until the end of 2026, and a long-term maintenance agreement is being discussed.\\n* [14:34] Phase two, upstream through Holme Farm, starts in May 2027 to reconnect the river to formerly drained fields.\\n* [15:33] Phase two will also involve removing the weir at the old paper mill, which is the last major barrier to fish passage.\\n* [16:24] The weir removal proposal keeps the stone abutments and an interpretation board while removing the fish-blocking sill.\\n* [18:04] Following map redrawing in 2024, 43 households have regained the ability to get flood cover.\\n* [19:41] The culvert under the market square remains a weak point during extreme storms, belonging to the highways authority.\\n* [20:40] Beaver dams on the Wendle are currently in washland/woodland and engineers view them as slowing water down.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-e3x7rqk630r2nqvl0xn3r3\",\"object\":\"chat.completion.chunk\",\"created\":1797012370,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
         }
       ]
     }

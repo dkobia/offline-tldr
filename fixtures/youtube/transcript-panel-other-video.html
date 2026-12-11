@@ -1,0 +1,43 @@
+<!doctype html>
+<!--
+  Authored fixture: the reader had the transcript open on one video, then
+  moved to another inside YouTube, which has no captions. YouTube kept the
+  panel, open, still showing the first video's lines; nothing in its DOM
+  says which video they belong to. The player data is the second video's.
+  Everything here is made up.
+-->
+<html lang="en">
+<head><meta charset="utf-8"><title>Grafting in spring - YouTube</title></head>
+<body>
+<ytd-app><h1>Grafting in spring</h1></ytd-app>
+<script>var ytInitialPlayerResponse = {"playabilityStatus":{"status":"OK"},"videoDetails":{"videoId":"Orchard0002","title":"Grafting in spring","author":"Hedgerow Orchard Club","shortDescription":"Whip-and-tongue grafts on apple rootstock, step by step."}};</script>
+<ytd-engagement-panel-section-list-renderer target-id="engagement-panel-searchable-transcript" visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED">
+  <div id="header"><yt-formatted-string>Transcript</yt-formatted-string></div>
+  <ytd-transcript-segment-list-renderer>
+    <ytd-transcript-section-header-renderer><div class="segment-header"><yt-formatted-string>Why three winters</yt-formatted-string></div></ytd-transcript-section-header-renderer>
+    <ytd-transcript-segment-renderer>
+      <div class="segment" role="button" aria-label="2 seconds This tree has not been pruned">
+        <div class="segment-start-offset"><div class="segment-timestamp">0:02</div></div>
+        <yt-formatted-string class="segment-text">This tree has not been pruned</yt-formatted-string>
+      </div>
+    </ytd-transcript-segment-renderer>
+    <ytd-transcript-segment-renderer>
+      <div class="segment" role="button">
+        <div class="segment-start-offset"><div class="segment-timestamp">0:05</div></div>
+        <yt-formatted-string class="segment-text">for at least <span>twenty</span> years.</yt-formatted-string>
+      </div>
+    </ytd-transcript-segment-renderer>
+    <transcript-segment-view-model class="ytwTranscriptSegmentViewModelHost">
+      <div class="ytwTranscriptSegmentViewModelTimestamp" aria-hidden="true">1:02:03</div>
+      <div class="ytwTranscriptSegmentViewModelTimestampA11yLabel">1 hour, 2 minutes, 3 seconds</div>
+      <span class="yt-core-attributed-string" role="text"><span>Take out the dead wood first.</span></span>
+    </transcript-segment-view-model>
+    <transcript-segment-view-model class="ytwTranscriptSegmentViewModelHost">
+      <div class="ytwTranscriptSegmentViewModelTimestamp" aria-hidden="true">1:02:09</div>
+      <div class="ytwTranscriptSegmentViewModelTimestampA11yLabel">1 hour, 2 minutes, 9 seconds</div>
+      <span class="yt-core-attributed-string" role="text"></span>
+    </transcript-segment-view-model>
+  </ytd-transcript-segment-list-renderer>
+</ytd-engagement-panel-section-list-renderer>
+</body>
+</html>

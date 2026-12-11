@@ -27,6 +27,7 @@ import {
   SUMMARIZE_PORT,
   type BackgroundRequest,
   type ChatTurn,
+  type ExtractArticleRequest,
   type ExtractArticleResponse,
   type GetActivePageResponse,
   type GetPageUrlResponse,
@@ -46,6 +47,7 @@ import {
 import { defaultSettings, normalizeSettings, resolveFormat, resolveLanguage } from "../lib/settings";
 import { EngineError, type EngineClient } from "./engines";
 import { MENU_ITEMS, menuAction, type SelectionSource } from "./context-menu";
+import { articleFrom, type ArticleOutcome, type LocalFiles } from "./media";
 
 const SETTINGS_KEY = "settings";
 const TAB_STATE_KEY = "tab-state";
@@ -70,6 +72,13 @@ const SELECTION_TOO_SHORT = { type: "error", code: "selection-too-short", messag
 /** How long after a too-short reason is told an auto run refused for it still repeats it (the opening panel's own auto run). */
 const NOTICE_FRESH_MS = 5_000;
 
+/**
+ * How many tabs keep the text fetched for their video or PDF, so a question
+ * reuses it instead of fetching again; in memory only, so after a restart a
+ * question fetches once more (at the reader's request, as it is).
+ */
+const MEDIA_TEXT_TABS = 3;
+
 /** Page identity for invalidation; raw URL for the rare non-http(s) page (file://). */
 function urlKey(url: string): string {
   return pageKey(url) ?? url;
@@ -88,10 +97,18 @@ export interface BackgroundDeps {
   createEngine: (settings: Settings) => EngineClient;
   /** Heartbeat interval while a run is active; tests shorten it. */
   keepAliveMs?: number;
+  /**
+   * How a PDF open from this computer is loaded: the background's own fetch
+   * (a web page's content script may not fetch file:// URLs); tests serve files.
+   */
+  fetchFile?: (url: string, init: { signal?: AbortSignal }) => Promise<Response>;
 }
 
-export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALIVE_MS }: BackgroundDeps): void {
+export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALIVE_MS, fetchFile = (url, init) => fetch(url, init) }: BackgroundDeps): void {
   platform.initPanelBehavior();
+
+  /** A local PDF is loaded here, on the reader's click only; the switch is asked only when that fails. */
+  const localFiles: LocalFiles = { fetch: fetchFile, fileSchemeAccess: () => platform.fileSchemeAccess() };
 
   /** A fresh install uses the browser's built-in model where there is one; a saved choice is kept as saved. */
   const defaults = defaultSettings(platform.builtInModel !== undefined);
@@ -125,10 +142,17 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
   const selectionNotices = new Map<number, { page: string; toldAt: number | null }>();
   /** Tabs whose reader's selection is being read, before its run takes the slot. */
   const readingSelection = new Set<number>();
+  /**
+   * Per tab, the article a summary fetched for its video or PDF, and the
+   * page it is of: a question about that page reads it from here. Dropped
+   * with the tab's entry; at most MEDIA_TEXT_TABS tabs, the oldest going first.
+   */
+  const mediaArticles = new Map<number, { url: string; article: ExtractedArticle }>();
   const ready = restore();
 
   platform.onTabRemoved((tabId) => {
     selectionNotices.delete(tabId);
+    mediaArticles.delete(tabId);
     void ready.then(() => dropTabState(tabId));
   });
 
@@ -281,6 +305,7 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
   }
 
   function dropTabState(tabId: number): void {
+    mediaArticles.delete(tabId);
     if (activeRun?.tabId === tabId) {
       activeRun.abort.abort();
       activeRun = null;
@@ -439,8 +464,36 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
     }
   }
 
-  async function extractFromTab(tabId: number): Promise<ExtractArticleResponse> {
-    return (await askTab(tabId, { type: "extract-article" })) as ExtractArticleResponse;
+  /**
+   * The tab's article. `reader` says the reader asked (a run that is not
+   * auto, or a question): only then may a video's transcript or a PDF be
+   * fetched; an auto run gets "needs-click" for them instead. A PDF's bytes
+   * are read here, through the platform's reader, never in the page.
+   */
+  async function extractFromTab(tabId: number, url: string, reader: boolean, signal: AbortSignal): Promise<ArticleOutcome> {
+    const request: ExtractArticleRequest = { type: "extract-article", reader };
+    let response: ExtractArticleResponse;
+    try {
+      response = (await askTab(tabId, request)) as ExtractArticleResponse;
+    } catch {
+      return { ok: false, code: "page-unsupported", message: "This page cannot be read." };
+    }
+    if (signal.aborted) {
+      return { ok: false, code: "page-unsupported", message: "This page cannot be read." };
+    }
+    return articleFrom(response, { url, asked: reader, reader: platform.pdfReader, files: localFiles, signal });
+  }
+
+  /** Keeps a video's or PDF's article for questions about the same page. */
+  function keepMediaArticle(tabId: number, url: string, article: ExtractedArticle): void {
+    mediaArticles.delete(tabId);
+    mediaArticles.set(tabId, { url, article });
+    for (const oldest of mediaArticles.keys()) {
+      if (mediaArticles.size <= MEDIA_TEXT_TABS) {
+        break;
+      }
+      mediaArticles.delete(oldest);
+    }
   }
 
   /**
@@ -668,6 +721,9 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
       // A selection run's text was read (and found long enough) in startRun.
       let article: ExtractedArticle | undefined = selection ? selected : undefined;
 
+      if (!samePage) {
+        mediaArticles.delete(tabId);
+      }
       const chat = samePage ? (previous.chat ?? []).filter((turn) => turn.status === "done") : [];
       if (samePage && previous.status.kind === "done") {
         // Stopping this run, or a restart during it, puts the finished summary and its thread back.
@@ -687,19 +743,22 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
       }
       post(selection ? { type: "phase", phase: "extracting", auto, source: "selection" } : { type: "phase", phase: "extracting", auto });
 
+      let note: string | undefined;
       if (!article) {
-        let extracted: ExtractArticleResponse;
-        try {
-          extracted = await extractFromTab(tabId);
-        } catch {
-          fail("page-unsupported", "This page cannot be read.");
+        // Only a run the reader asked for fetches a video's transcript or a PDF.
+        const extracted = await extractFromTab(tabId, url, !auto, signal);
+        if (signal.aborted) {
           return;
         }
-        if (!extracted?.ok) {
-          fail("no-content", "No readable article text found on this page.");
+        if (!extracted.ok) {
+          fail(extracted.code, extracted.message);
           return;
         }
         article = extracted.article;
+        note = extracted.note;
+        if (extracted.media) {
+          keepMediaArticle(tabId, url, article);
+        }
       }
 
       const engine = createEngine(settings);
@@ -733,11 +792,15 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
         ...(style.instructions === undefined ? {} : { instructions: style.instructions }),
         ...(style.language === undefined ? {} : { language: style.language }),
         ...(selection ? { source: "selection" as const } : {}),
+        ...(article.timestamped === true ? { timestamped: true } : {}),
       });
       write((entry) => {
         entry.truncated = plan.truncated;
+        if (note !== undefined) {
+          entry.note = note;
+        }
       });
-      post({ type: "article", title: article.title, truncated: plan.truncated });
+      post(note === undefined ? { type: "article", title: article.title, truncated: plan.truncated } : { type: "article", title: article.title, truncated: plan.truncated, note });
 
       const stream = runSummary(
         engine,
@@ -796,7 +859,9 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
   /**
    * Asks a question about a tab's page, once its summary is done. The page is
    * read again for every question (cheap, and current), so the stored state
-   * stays small and an answer is grounded in what the page shows now.
+   * stays small and an answer is grounded in what the page shows now; a
+   * video's transcript or a PDF the summary fetched is reused instead, and
+   * fetched again only when it is gone (a restart), the reader having asked.
    */
   async function startAsk(tabId: number, rawQuestion: string): Promise<void> {
     await ready;
@@ -854,21 +919,24 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
 
     try {
       const settings = await loadSettings();
-      let extracted: ExtractArticleResponse;
-      try {
-        extracted = await extractFromTab(tabId);
-      } catch {
-        fail("page-unsupported", "This page cannot be read.");
-        return;
+      const kept = mediaArticles.get(tabId);
+      let article: ExtractedArticle;
+      if (kept !== undefined && urlKey(kept.url) === urlKey(entry.url)) {
+        article = kept.article;
+      } else {
+        const extracted = await extractFromTab(tabId, entry.url, true, signal);
+        if (signal.aborted) {
+          return;
+        }
+        if (!extracted.ok) {
+          fail(extracted.code, extracted.message);
+          return;
+        }
+        article = extracted.article;
+        if (extracted.media) {
+          keepMediaArticle(tabId, entry.url, article);
+        }
       }
-      if (signal.aborted) {
-        return;
-      }
-      if (!extracted?.ok) {
-        fail("no-content", "No readable article text found on this page.");
-        return;
-      }
-      const article = extracted.article;
       const engine = createEngine(settings);
       // Planned like a summary, against what the loaded model can take: the
       // whole page when it fits, otherwise the summary and the passages that

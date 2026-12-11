@@ -7,5 +7,5 @@
   "side_panel": {
     "default_path": "panel.html"
   },
-  "permissions": ["sidePanel"]
+  "permissions": ["sidePanel", "offscreen"]
 }

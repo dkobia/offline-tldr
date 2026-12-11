@@ -50,11 +50,18 @@ describe("examples", () => {
     expect(examplesVisible([draft("a")])).toBe(false);
   });
 
-  it("are three valid presets that settings would keep", () => {
-    expect(EXAMPLE_PRESETS.map((example) => example.name)).toEqual(["Explain simply", "Technical takeaways", "3 bullets for Slack"]);
+  it("are four valid presets that settings would keep", () => {
+    expect(EXAMPLE_PRESETS.map((example) => example.name)).toEqual(["Explain simply", "Technical takeaways", "3 bullets for Slack", "Key moments"]);
     const added = EXAMPLE_PRESETS.reduce<PresetDraft[]>((drafts, example, i) => addPreset(drafts, `e${i}`, example), []);
     expect(hasPresetErrors(presetErrors(added))).toBe(false);
     expect(normalizePresets(presetsToSave(added))).toEqual(added);
+  });
+
+  it("bound Key moments to a few moments, each opening with a time the text gives", () => {
+    const keyMoments = EXAMPLE_PRESETS.find((example) => example.name === "Key moments")?.instructions ?? "";
+    expect(keyMoments).toMatch(/^At most 8 key moments, the most important ones, in the order they happen, as a bulleted list/);
+    expect(keyMoments).toContain("start each bullet with the time it happens, like [4:05]");
+    expect(keyMoments).toContain("Use only times the text gives, copied exactly.");
   });
 });
 

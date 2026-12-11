@@ -76,11 +76,11 @@ export function buildPrompt(request: SummaryRequest): PromptParts {
       parts.push(...readerInstructions(request));
       break;
     case "notes":
-      parts.push(notesInstruction(pass.part, pass.parts, pass.words, words.noun));
+      parts.push(notesInstruction(pass.part, pass.parts, pass.words, words.noun, article.timestamped === true));
       label = `${words.label} part ${pass.part} of ${pass.parts}`;
       break;
     case "condense":
-      parts.push(condenseInstruction(pass.first, pass.last, pass.parts, pass.words, words.noun));
+      parts.push(condenseInstruction(pass.first, pass.last, pass.parts, pass.words, words.noun, article.timestamped === true));
       label = "Notes";
       break;
     case "combine":
@@ -115,8 +115,25 @@ const SOURCE_WORDS: Readonly<Record<SummarySource, { subject: string; label: str
  * words (so numbers and names survive into the final summary), and only on
  * this part (so the combining pass sees no repeated or invented overview).
  */
-function notesInstruction(part: number, parts: number, words: number, noun: string): string {
-  return `This is part ${part} of ${parts} of a long ${noun}. Write notes on this part only: at most ${noteBullets(words)} Markdown bullet points, in the order the text gives them, using at most ${words} words in all. ${notesFocus("text")} Write only the notes.`;
+function notesInstruction(part: number, parts: number, words: number, noun: string, timestamped: boolean): string {
+  return `This is part ${part} of ${parts} of a long ${noun}. Write notes on this part only: at most ${noteBullets(words)} Markdown bullet points, in the order the text gives them, using at most ${words} words in all. ${notesFocus("text")} ${timestamped ? `${TIMESTAMPED_NOTES} ` : ""}Write only the notes.`;
+}
+
+/**
+ * A transcript's notes keep its times. Without this, notes drop the
+ * paragraphs' "[m:ss]" markers, and a summary that should say when (the
+ * "Key moments" preset) has no times left to give. Sent only for a
+ * timestamped article, so every page's and PDF's request is unchanged.
+ */
+const TIMESTAMPED_NOTES =
+  "Each paragraph of this transcript opens with the time it starts, in square brackets, such as [12:30]. Start each note with the time that opens the paragraph it comes from, copied exactly; never write any other time.";
+/** The same for condensing a transcript's notes, which already open with their times. */
+const TIMESTAMPED_CONDENSE =
+  "Each note opens with a time in square brackets, such as [12:30]. Start each shorter note with the time of the first note it draws on, copied exactly; never write any other time.";
+
+/** Characters a timestamped article's notes or condensing pass adds to its prompt: planSummary keeps room for them. */
+export function timestampPromptChars(): number {
+  return Math.max(TIMESTAMPED_NOTES.length, TIMESTAMPED_CONDENSE.length) + 1;
 }
 
 /**
@@ -142,8 +159,8 @@ const TABLE_ALLOWANCE =
  * Shorter notes from several parts' notes, when all of them would not fit
  * the combining pass: same order, same facts, fewer words, nothing new.
  */
-function condenseInstruction(first: number, last: number, parts: number, words: number, noun: string): string {
-  return `The notes below were taken from ${first === last ? `part ${first}` : `parts ${first} to ${last}`} of a long ${noun} of ${parts} parts, in order. Rewrite them as shorter notes: at most ${noteBullets(words)} Markdown bullet points, in the same order, using at most ${words} words in all. ${notesFocus("notes")} Write only the notes.`;
+function condenseInstruction(first: number, last: number, parts: number, words: number, noun: string, timestamped: boolean): string {
+  return `The notes below were taken from ${first === last ? `part ${first}` : `parts ${first} to ${last}`} of a long ${noun} of ${parts} parts, in order. Rewrite them as shorter notes: at most ${noteBullets(words)} Markdown bullet points, in the same order, using at most ${words} words in all. ${notesFocus("notes")} ${timestamped ? `${TIMESTAMPED_CONDENSE} ` : ""}Write only the notes.`;
 }
 
 /**

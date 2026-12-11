@@ -3,11 +3,14 @@
 // It also answers for the page URL - the tabs API scrubs tab.url without the
 // "tabs" permission, so location.href here is the only URL the extension sees.
 // The reader's selection is read only when a run of it is asked for; until
-// then the panel hears only how long it is.
+// then the panel hears only how long it is. A YouTube video or a PDF has no
+// article in its DOM: media.ts reads them, fetching from the page's own
+// origin, and only when the background says the reader asked.
 
 import { platform } from "@platform";
-import { extractArticle, normalizeSelection, readSelection, selectionBlocked, selectionNoticeDue } from "@offline-tldr/core";
+import { extractArticle, isYouTubeHost, normalizeSelection, readSelection, selectionBlocked, selectionNoticeDue } from "@offline-tldr/core";
 import type {
+  ExtractArticleRequest,
   ExtractArticleResponse,
   GetPageUrlResponse,
   GetSelectionResponse,
@@ -15,6 +18,8 @@ import type {
   SelectionChangedNotice,
   SelectionLengthResponse,
 } from "@offline-tldr/shared";
+import { readMedia } from "./media";
+import { watchTranscriptOwner, type TranscriptOwnerWatch } from "./transcript-owner";
 
 /** A selection being dragged changes many times a second; its length is told once it settles. */
 const SELECTION_NOTICE_DELAY_MS = 300;
@@ -30,12 +35,24 @@ if (!world[LOADED_FLAG]) {
   // The selection length the panel last heard of (a notice or its own ask); one
   // made before this script loaded counts as told, since the panel asks on watching.
   let announced = selectionLength();
+  // A request from the page, as the page would make it (same origin, its
+  // cookies). A local file is never fetched here: the background loads it.
+  const pageFetch = (url: string, init?: RequestInit) => fetch(url, init);
+  // On YouTube, which video the transcript panel's lines are for (the DOM
+  // does not say); told of every in-site navigation below.
+  const transcriptOwner: TranscriptOwnerWatch | null = isYouTubeHost(location.href) ? watchTranscriptOwner(document, () => location.href) : null;
+  const transcriptPanelFor = (videoId: string) => transcriptOwner?.ownedBy(videoId) ?? false;
   platform.onMessage((message) => {
     switch ((message as { type?: string })?.type) {
       case "extract-article": {
-        const article = extractArticle(document);
-        const response: ExtractArticleResponse = article ? { ok: true, article } : { ok: false, error: "no-content" };
-        return Promise.resolve(response);
+        const reader = (message as ExtractArticleRequest).reader === true;
+        return readMedia({ document, url: location.href, fetch: pageFetch, transcriptPanelFor }, reader).then((media): ExtractArticleResponse => {
+          if (media) {
+            return media;
+          }
+          const article = extractArticle(document);
+          return article ? { ok: true, article } : { ok: false, error: "no-content" };
+        });
       }
       case "get-page-url": {
         const response: GetPageUrlResponse = { url: location.href };
@@ -68,8 +85,18 @@ if (!world[LOADED_FLAG]) {
   // not available everywhere (Firefox); pages without it just miss SPA auto
   // runs.
   const navigation = (globalThis as { navigation?: EventTarget }).navigation;
-  const onNavigate = () => notify({ type: "page-changed" } satisfies PageChangedNotice);
+  const onNavigate = () => {
+    transcriptOwner?.navigated();
+    notify({ type: "page-changed" } satisfies PageChangedNotice);
+  };
   navigation?.addEventListener("currententrychange", onNavigate);
+  // YouTube announces its own in-site moves (and Firefox has no Navigation API).
+  const onYouTubeNavigate = () => transcriptOwner?.navigated();
+  if (transcriptOwner) {
+    document.addEventListener("yt-navigate-start", onYouTubeNavigate);
+    document.addEventListener("yt-navigate-finish", onYouTubeNavigate);
+    globalThis.addEventListener("popstate", onYouTubeNavigate);
+  }
 
   // The selection's length, for the panel's "Summarize selection": told when
   // it crosses the minimum or changes above it, never the text. Captured, so
@@ -104,6 +131,9 @@ if (!world[LOADED_FLAG]) {
     } catch {
       clearTimeout(pending);
       navigation?.removeEventListener("currententrychange", onNavigate);
+      document.removeEventListener("yt-navigate-start", onYouTubeNavigate);
+      document.removeEventListener("yt-navigate-finish", onYouTubeNavigate);
+      globalThis.removeEventListener("popstate", onYouTubeNavigate);
       for (const type of SELECTION_EVENTS) {
         document.removeEventListener(type, checkSelection, { capture: true });
       }

@@ -26,6 +26,13 @@
     - Zero telemetry: no analytics, no error reporting services, no update pings.
     - A reader's selection is read only when the reader asks for its summary (the right-click menu or the panel's button), never from a password field (nor the menu's own copy of the text when the page refused to read it); until then the content script reports only the selection's length, never its text.
       `contextMenus` is the only permission the menu needs, and its items read nothing until clicked.
+    - A YouTube video or a PDF is fetched only on the reader's click (Summarize, the menu's "Summarize page", or a question), never in auto mode, and only from the page's own origin: the caption track at `/api/timedtext` (and the current video's watch page when the page's player data is stale), or the tab's own PDF address.
+      Every one of those fetches asks for `mode: "same-origin"`, so a redirect to another host fails before reaching it.
+      A PDF open from `file://` is the one exception: a web page's content script may not fetch it, so the content script only reports its address, and the background loads exactly that address (a `file:` URL, the run's own page) with the same streamed 25 MB cap; it names "Allow access to file URLs" only when that load failed and `Platform.fileSchemeAccess()` says the switch is off.
+      The transcript panel is found by its segments in whichever engagement panel is open (`ENGAGEMENT_PANEL_VISIBILITY_EXPANDED`, every enclosing panel too), never by its target-id, which YouTube has moved; it is read only when its lines were filled while the reader was on this video (`content/transcript-owner.ts`), and a panel that may be another video's gets the reload message, never a summary.
+      A segment's caption is its `span[role=text]`, never the label that spells its time out for screen readers.
+      The request carries nothing of the extension's; a PDF is parsed with pdf.js in an extension document (Chrome's offscreen document, the `offscreen` permission in `manifests/chrome.json` only), never in the web page; player data is parsed as JSON, never run.
+      `PRIVACY.md` says what is fetched, from where, and when.
     - The built-in model needs no permission and no endpoint; the only network activity is Chrome's own model download, which starts only when the user clicks the panel's offer, never silently.
     - An API key for an OpenAI-compatible server is a credential: it lives in `Settings.apiKey` in extension-local storage, goes out only as the bearer token to the configured localhost endpoint, and is never logged, shown unmasked, put in an error message, or sent to an engine that does not take one (`acceptsApiKey`).
       Switching engines in the form clears it.
@@ -48,6 +55,7 @@
       `isServerEngine` is the one rule for which settings apply.
     - A long page is summarized in parts (`planSummary` and `runSummary` in `packages/core/src/summarize.ts`): at most `MAX_PARTS` notes passes, condensing passes only when the notes overflow the combining pass (at most one per part), then one combining pass, so every run is bounded and no part's notes are cut from the end unread.
     - An article that fits sends exactly the single-pass request it sent before, so its recordings stay valid.
+    - A transcript's notes and condensing passes ask to keep each note's `[m:ss]` time (`ExtractedArticle.timestamped`), and its parts leave room for that line; no page's or PDF's request changes.
     - A question about the page is answered only from the page's text, through the same local model and the same single run slot as a summary.
       `planAnswer` sends the whole page when it fits, and otherwise the summary plus the passages `selectPassages` ranks highest, with earlier turns within a fixed share of the budget, all within the same budget a summary gets; the answer pass has its own system prompt, so the summary prompt is unchanged.
       The thread lives in the tab's entry and goes where it goes: restored after a restart, carried over when the same page is summarized again, dropped when the tab closes or is next found showing another page; an unfinished answer never survives a stop, a superseding run, or a restart.
@@ -58,7 +66,7 @@
     - `packages/core` is pure logic: standard DOM types are fine; `chrome.*`, `browser.*`, and network calls never.
     - Browser-specific code lives only in `packages/extension/platform/`, behind the `Platform` interface, including the Prompt API (`platform/built-in-model.ts`, as `Platform.builtInModel`; Firefox has none).
       The engine client and the panel's download button reach the model only through that seam.
-    - `packages/extension/content/` stays thin: it hands the page `Document` to core's extractor.
+    - `packages/extension/content/` stays thin: it hands the page `Document` to core's extractor, or, on a click, fetches a video's captions or a PDF's bytes (`content/media.ts`); parsing either is core's.
     - `packages/shared/` holds protocol types only, with a type-only import of core.
     - Manifest changes go in `manifests/base.json` unless they are genuinely browser-specific.
     - Feature work does not bump the version; that happens only in a release PR.
@@ -67,7 +75,7 @@
     - Naming: "Offline TL;DR" in prose and UI, `offline-tldr` everywhere else, never mixed.
 
 6. **Panel and tab state**
-    - Panel logic that decides what to show lives in pure, DOM-free, unit-tested modules (`status-view.ts`, `auto.ts`, `tab-stream.ts`, `chat-view.ts`, `presets-view.ts`, `selection-view.ts`, `markdown.ts`); `main.ts` only renders and wires.
+    - Panel logic that decides what to show lives in pure, DOM-free, unit-tested modules (`status-view.ts`, `auto.ts`, `tab-stream.ts`, `chat-view.ts`, `presets-view.ts`, `selection-view.ts`, `run-error-view.ts`, `markdown.ts`); `main.ts` only renders and wires.
     - A selection summary goes through the same run slot, persistence, restore, and thread as a page summary: Summarize still summarizes the page, a stopped re-summarize puts the previous entry back whichever source either has, auto mode never replaces a run or an entry the reader asked for on the same page, and a selection too short to summarize leaves a running summary running and the tab's summary and thread as they were, tells a panel that opens later why, and keeps auto mode off that page until the reader runs.
     - A menu click opens the panel synchronously in the click handler, before any await, and the run goes on when the panel cannot open.
     - A summary is tied to the tab and page it came from: a tab switch, navigation, or a closed tab during a run must not show one page's summary under another, and auto-summarize triggers coalesce instead of racing.
@@ -80,7 +88,7 @@
 
 7. **Testing**
     - Behavior changes come with new or updated `*.test.ts` files colocated with the code.
-    - New extraction behavior has a fixture in `fixtures/*.html` (parsed with linkedom) and a test asserting the expected output.
+    - New extraction behavior has a fixture in `fixtures/*.html` (parsed with linkedom) and a test asserting the expected output; a video's pages are in `fixtures/youtube/`, and PDFs are generated from authored text (`fixtures/pdfs/*.txt`, `scripts/write-fixture-pdfs.mjs`).
     - Per-browser code is exercised through the `Platform` interface; `chrome.*` and `browser.*` are never mocked inline.
     - Tests cover the failure and race paths the change opens, not only the happy path.
 
@@ -91,6 +99,7 @@
     - Replay misses on purpose when the request changed; a recording or baseline updated without re-recording is a finding.
     - A metric that dropped below its baseline is explained and accepted in the spec, or it is a finding; a gate is never lowered to make a change pass.
     - New extraction behavior also gets an eval case when it changes what a reader would call the content.
+    - The extraction suite's `media` cases read videos and PDFs through the shipped path (`evals/lib/media.ts`), and `same-origin-fetches` stays at 1.
     - Eval fixtures are authored, never copied from a real site, named for the structure they reproduce, and open with a comment noting the pattern.
     - CI runs `pnpm eval --replay --fail-on-regression`; it must pass.
 
@@ -121,6 +130,8 @@
 - Debug logging left in.
 - `Platform.openPanel` called after an await in a menu click handler, so the browser drops the user gesture.
 - A selection's text sent before the reader asked for its summary, or in a `selection-changed` notice.
+- A video's captions or a PDF fetched in auto mode, from another origin, or again for a question when the run's text is still held.
+- A PDF parsed in the web page, or player data evaluated rather than parsed.
 
 ## Output Format
 

@@ -4,3 +4,5 @@ allowBuilds:
   esbuild: true
 minimumReleaseAgeExclude:
   - offline-evals@0.1.0
+ignoredOptionalDependencies:
+  - "@napi-rs/canvas"

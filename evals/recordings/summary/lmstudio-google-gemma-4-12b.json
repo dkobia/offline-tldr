@@ -115,6 +115,22 @@
         }
       ]
     },
+    "ferry-pdf/bullets": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 1ba49a50b6494702": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-3hdcy53ijduh7dbab8521f\",\"object\":\"chat.completion.chunk\",\"created\":1797007559,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* **Fleet Modernization:** The Trust launched the *Marguerite*, its first electric ferry, which reduced diesel use by 31% and lowered noise/pollution.\\n* **Passenger Growth:** Total journeys rose to 412,000, driven by record-high visitor numbers and increased commuter demand following local bus route cuts.\\n* **Financial Performance:** The Trust ended with a small deficit due to high insurance costs and storm-related disruptions, but expects a surplus in 2026.\\n* **Operational Success:** The Trust achieved a 98.1% reliability rate, with the new electric ferry proving easier to handle in crosswinds than diesel vessels.\\n* **Community Impact:** A new free child travel scheme successfully self-funded, and the Trust continues to provide free school trips and community events.\\n* **Infrastructure & Accessibility:** Plans are underway for a new Westgate pontoon and shelter to improve step-free access for passengers with limited mobility.\\n\\n| Item | Status/Detail |\\n| :--- | :--- |\\n| **Current Fleet** | *Marguerite* (Electric), *Kittiwake* (Diesel), *Tern* (Reserve) |\\n| **Future Plan** | Order second electric ferry to replace *Kittiwake* (2026–2028) |\\n| **Revenue Source** | Fares and season tickets (61% of income) |\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-3hdcy53ijduh7dbab8521f\",\"object\":\"chat.completion.chunk\",\"created\":1797007559,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
     "greenhouse/bullets": {
       "GET /api/v0/models": [
         {
@@ -403,6 +419,22 @@
         }
       ]
     },
+    "pool-pdf/bullets": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 0753faa0b0feb72c": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-nirivxj8qssrihqv54rd\",\"object\":\"chat.completion.chunk\",\"created\":1797007552,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* The pool closed in September 2024 due to a floor crack, an outdated filtration plant, and leaks.\\n* Repairs include installing a stainless steel liner, a modern energy-efficient filtration system, and solar panels.\\n* Work is scheduled to begin in October and conclude by April 2026, with testing occurring in May.\\n* The project cost is £1.8 million, funded by council reserves, a sports grant, private donations, and a loan.\\n* The lido will reopen in late May 2026 with set prices for adults (£5) and children (£2.50).\\n* The council plans to lease the lido to \\\"Friends of Ashcombe Lido\\\" for operation and maintenance.\\n\\n| Funding Source | Amount |\\n| :--- | :--- |\\n| Council Reserves | £600,000 |\\n| Regional Sports Fund | £750,000 |\\n| Friends of Ashcombe Lido | £210,000 |\\n| Loan | £240,000 |\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-nirivxj8qssrihqv54rd\",\"object\":\"chat.completion.chunk\",\"created\":1797007552,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
     "river/bullets": {
       "GET /api/v0/models": [
         {
@@ -579,6 +611,38 @@
         }
       ]
     },
+    "streetlights-video/bullets": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 895198ced6f56725": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-ml49j7tooyehpr7myvsivh\",\"object\":\"chat.completion.chunk\",\"created\":1797007534,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* Elsby replaced 2,400 sodium lamps with LED fittings to reduce high energy costs.\\n* The project reduced lighting energy use by nearly 50% and lowered annual bills by approximately £180,000.\\n* A dimming schedule (reducing brightness to 30% at night) nearly doubled the energy savings of the LED transition.\\n* Crime reports did not increase following the dimming, debunking safety concerns.\\n* Residents generally reported no difference or preferred the less glaring light, though some complained about dark patches on narrow streets.\\n* Bat activity doubled along dimmed river paths, as the animals avoided bright light.\\n* Motion sensors proved ineffective as they were triggered by wildlife and failed to provide consistent lighting for cyclists.\\n\\n| Strategy | Outcome |\\n| :--- | :--- |\\n| **LED Replacement** | Cut energy use by nearly 50% |\\n| **Dimming Schedule** | Reduced annual bill by ~£180,000 |\\n| **Motion Sensors** | Failed due to wildlife triggers and inconsistent lighting |\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-ml49j7tooyehpr7myvsivh\",\"object\":\"chat.completion.chunk\",\"created\":1797007534,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "streetlights-video/key-moments": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 0ee8ddf6880b434b": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-6f8t6x8c9o8hk37nmwwhin\",\"object\":\"chat.completion.chunk\",\"created\":1797012396,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* [0:01] Ilse Varga explains that the town's street lighting costs were high due to old sodium lamps.\\n* [0:51] The town replaced all sodium lamps with LED fittings between 2021 and 2022.\\n* [1:45] A dimming schedule was implemented, reducing energy use by 54% and lowering the yearly bill.\\n* [2:37] A survey showed that crime rates did not increase following the dimming.\\n* [3:33] Residents reported that some narrow streets had dark patches, leading to specific complaints.\\n* [4:25] Local bat groups recorded nearly twice as many bat passes along the dimmed river path.\\n* [5:20] Motion sensors failed to work effectively as they reacted to animals and caused issues for cyclists.\\n* [6:08] The project taught that dimming provides significant savings and that complaints should be taken seriously.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-6f8t6x8c9o8hk37nmwwhin\",\"object\":\"chat.completion.chunk\",\"created\":1797012396,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
     "sync/bullets": {
       "GET /api/v0/models": [
         {
@@ -720,6 +784,38 @@
           "status": 200,
           "contentType": "text/event-stream",
           "body": "data: {\"id\":\"chatcmpl-rh8d2ni6ypmf82mjbt9tbn\",\"object\":\"chat.completion.chunk\",\"created\":1796991931,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"The report summarizes surveys of eight rivers in the Corran uplands and recommends establishing a shared monitoring network of 30 automatic sensors to track water quality, heat, and low flows across the catchment.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-rh8d2ni6ypmf82mjbt9tbn\",\"object\":\"chat.completion.chunk\",\"created\":1796991931,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "wendle-video/bullets": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions dd3673a9db353b3f": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-gz5q3uwhbok39uj0d11eh\",\"object\":\"chat.completion.chunk\",\"created\":1797011586,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"*   **Restoration Goals:** The Askerby Rivers Trust spent 10 years restoring the Wendle River by removing 1.6km of concrete and restoring natural bends, gravel beds, and vegetation.\\n*   **Flood Management:** The project replaced a high-speed concrete channel with \\\"natural flood management,\\\" including a 9-hectare washland (Mill Meadows) designed to hold water.\\n*   **Cost Comparison:** The restoration cost £4.2 million, while the alternative of simply raising walls and enlarging culverts would have cost over £6 million.\\n*   **Ecological Success:** The project successfully restored brown trout breeding (first recorded in 60 years), increased insect diversity, and attracted kingfishers and otters.\\n*   **Flood Performance:** In a 2023 storm that exceeded 2015 water levels, the washland functioned as intended, and no houses in Askerby flooded.\\n*   **Community Impact:** The project involved over 11,000 volunteer hours and has helped some residents regain flood insurance.\\n*   **Future Plans:** Phase two will begin in 2027, involving a second washland at Holme Farm and removing a weir to allow fish migration.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-gz5q3uwhbok39uj0d11eh\",\"object\":\"chat.completion.chunk\",\"created\":1797011586,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "wendle-video/key-moments": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 1e208073067a6b98": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-tkeirreh9viye8f15btyu\",\"object\":\"chat.completion.chunk\",\"created\":1797012408,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* [0:52] In 1968, the council placed the Wendle into a concrete channel to prevent flooding.\\n* [1:42] A 2014 survey revealed the concrete channel had no trout and was a biological desert.\\n* [2:34] The December 2015 flood flooded 212 homes, proving the concrete channel failed to manage water.\\n* [4:16] The Trust removed 1.6 km of concrete to restore natural bends and created a washland at Mill Meadows.\\n* [7:47] Engineers learned that the river dictates its own shape after they had to redo some bends.\\n* [8:41] Beavers arrived in 2021 and built a dam that actually helped hold water in the washland.\\n* [10:26] In the winter of 2023, the river rose higher than in 2015 without flooding any houses.\\n* [12:06] Brown trout began spawning in the restored river for the first time since 1961.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-tkeirreh9viye8f15btyu\",\"object\":\"chat.completion.chunk\",\"created\":1797012408,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
         }
       ]
     }

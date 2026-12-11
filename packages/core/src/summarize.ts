@@ -13,7 +13,7 @@
 
 import type { ExtractedArticle, SummarizationEngine, SummaryFormat, SummarySource } from "./index";
 import { fitLines, fitToBudget, MAX_PARTS, planBudget, splitIntoParts } from "./chunk";
-import { languagePromptChars, readerInstructionsSection } from "./prompt";
+import { languagePromptChars, readerInstructionsSection, timestampPromptChars } from "./prompt";
 
 /** Notes on one part never ask for more than this; it also sizes the parts, so a part and its notes fit the context. */
 export const MAX_NOTE_WORDS = 250;
@@ -49,6 +49,12 @@ export interface SummaryPlanInput {
   language?: string;
   /** What the text is; a selection's language line names a passage. */
   source?: SummarySource;
+  /**
+   * The text is a transcript whose paragraphs open with their times: its
+   * notes and condensing passes ask to keep them, and their parts leave
+   * room for that. Absent, the plan is exactly as before.
+   */
+  timestamped?: boolean;
 }
 
 export type SummaryPlan =
@@ -78,7 +84,7 @@ export type SummaryPlan =
       combineChars: number;
     };
 
-export function planSummary({ text, contextTokens, maxWords, reasoning = true, instructions, language, source }: SummaryPlanInput): SummaryPlan {
+export function planSummary({ text, contextTokens, maxWords, reasoning = true, instructions, language, source, timestamped = false }: SummaryPlanInput): SummaryPlan {
   const budget = planBudget({ contextTokens, maxWords, reasoning });
   // The prompt's fixed overhead covers the built-in instructions; a reader's
   // own (up to MAX_PRESET_INSTRUCTIONS) are measured as sent, with the blank
@@ -101,7 +107,8 @@ export function planSummary({ text, contextTokens, maxWords, reasoning = true, i
   // Parts are sized for a notes pass, and never larger than the final pass
   // takes: with a word cap above MAX_NOTE_WORDS the final budget is the
   // smaller one, and a text over it must still make at least two parts.
-  const partChars = Math.min(notes.inputChars, final.inputChars);
+  // A transcript's notes and condensing passes carry one more sentence (keep the times).
+  const partChars = Math.min(notes.inputChars - (timestamped ? timestampPromptChars() : 0), final.inputChars);
   // When the page needs more parts than a run takes, each kept part is
   // filled to the bound instead, so only the overflow is dropped, not a
   // part's worth lost to balancing across parts that would never run.

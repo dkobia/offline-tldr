@@ -18,13 +18,15 @@ export interface RunView {
   selection: boolean;
   title: string;
   truncated: boolean;
+  /** A note on what was read (a PDF longer than the pages read); empty for none. */
+  note: string;
   markdown: string;
   /** Questions about the page, oldest first; the last may still be answering. */
   chat: ChatTurn[];
 }
 
 export function emptyView(): RunView {
-  return { running: false, done: false, auto: false, selection: false, title: "", truncated: false, markdown: "", chat: [] };
+  return { running: false, done: false, auto: false, selection: false, title: "", truncated: false, note: "", markdown: "", chat: [] };
 }
 
 export function viewFromState(state: TabSummaryState | null): RunView {
@@ -38,6 +40,7 @@ export function viewFromState(state: TabSummaryState | null): RunView {
     selection: state.source === "selection",
     title: state.title,
     truncated: state.truncated,
+    note: state.note ?? "",
     markdown: state.markdown,
     chat: state.chat ?? [],
   };
@@ -63,7 +66,7 @@ export function applyRunEvent(view: RunView, event: SummarizeEvent): RunView {
         ? { ...emptyView(), running: true, auto: event.auto, selection: event.source === "selection", chat: view.chat.filter((turn) => turn.status === "done") }
         : { ...view, running: true, done: false };
     case "article":
-      return { ...view, title: event.title, truncated: event.truncated, markdown: "" };
+      return { ...view, title: event.title, truncated: event.truncated, note: event.note ?? "", markdown: "" };
     case "chunk":
       return { ...view, markdown: view.markdown + event.text };
     case "done":

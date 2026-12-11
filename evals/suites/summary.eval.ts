@@ -9,7 +9,9 @@
 // as the service summarizes a reader's selection: selectionArticle under the
 // page's title, then the same plan and run with the selection's wording. A
 // language case sets the summary language in the settings, which the service
-// puts on the request as resolveLanguage does here.
+// puts on the request as resolveLanguage does here. A media case reads a
+// video's transcript or a PDF's text as a reader's click does
+// (evals/lib/media.ts), then takes the same plan and run.
 
 import { defineSuite, grader } from "offline-evals";
 import { loadHtml } from "offline-evals/dom";
@@ -18,6 +20,7 @@ import type { Settings } from "../../packages/shared/src/index";
 import { createEngineClient } from "../../packages/extension/background/engines/index";
 import { DEFAULT_SETTINGS, presetFormat, resolveFormat, resolveLanguage } from "../../packages/extension/lib/settings";
 import { selectedText, summaryCases, type SummaryExpected, type SummaryInput } from "../cases/summary";
+import { mediaArticle } from "../lib/media";
 import {
   gradeChatter,
   gradeCoverage,
@@ -50,23 +53,27 @@ const MAX_WORDS = DEFAULT_SETTINGS.maxWords;
 
 export default defineSuite<SummaryInput, SummaryOutput, SummaryExpected>({
   name: "summary",
-  description: `Summaries of authored articles (narrative, comparative, technical, German, French, two long reports, a very long regional report, a prompt injection, a short notice) in all three formats, six of them with a reader's preset, passages selected in two of them, and five in a summary language the reader chose, at the default ${MAX_WORDS}-word cap, through the extension's engine client. Measures the shape each format or preset asks for, length, language (the article's, or the chosen one), key facts, chatter, leaked reasoning, invented numbers, injection resistance, a selection's summary keeping to the selection, and names kept as the article gives them in another language.`,
+  description: `Summaries of authored articles (narrative, comparative, technical, German, French, two long reports, a very long regional report, a prompt injection, a short notice) in all three formats, six of them with a reader's preset, passages selected in two of them, and five in a summary language the reader chose, plus a video's transcript (as bullets and as key moments) and two PDFs (a short plan, a long report), at the default ${MAX_WORDS}-word cap, through the extension's engine client. Measures the shape each format or preset asks for, length, language (the article's, or the chosen one), key facts, chatter, leaked reasoning, invented numbers, injection resistance, a selection's summary keeping to the selection, and names kept as the article gives them in another language.`,
   usesModel: true,
   cases: summaryCases,
   async run(input, { target, fetch, signal }) {
     if (!target) {
       throw new Error("the summary suite needs a model target");
     }
-    const doc = loadHtml(new URL(`../fixtures/articles/${input.page}`, import.meta.url));
-    const extracted = extractArticle(doc);
-    if (!extracted) {
-      throw new Error(`${input.page}: extraction found no article`);
-    }
     const selection = "selection" in input ? input.selection : undefined;
-    // A selection goes under the page's own title, as the content script reports it.
-    const lang = doc.documentElement.getAttribute("lang");
-    const article: ExtractedArticle =
-      selection === undefined ? extracted : selectionArticle(selectedText(extracted.text, selection), { title: doc.title, ...(lang ? { lang } : {}) });
+    let article: ExtractedArticle;
+    if ("media" in input) {
+      article = await mediaArticle(input.media);
+    } else {
+      const doc = loadHtml(new URL(`../fixtures/articles/${input.page}`, import.meta.url));
+      const extracted = extractArticle(doc);
+      if (!extracted) {
+        throw new Error(`${input.page}: extraction found no article`);
+      }
+      // A selection goes under the page's own title, as the content script reports it.
+      const lang = doc.documentElement.getAttribute("lang");
+      article = selection === undefined ? extracted : selectionArticle(selectedText(extracted.text, selection), { title: doc.title, ...(lang ? { lang } : {}) });
+    }
     const chosen =
       input.format === "custom"
         ? { format: presetFormat("eval"), presets: [{ id: "eval", name: "Eval preset", instructions: input.instructions }] }
@@ -91,6 +98,7 @@ export default defineSuite<SummaryInput, SummaryOutput, SummaryExpected>({
       ...(style.instructions === undefined ? {} : { instructions: style.instructions }),
       ...(style.language === undefined ? {} : { language: style.language }),
       ...(selection === undefined ? {} : { source: "selection" as const }),
+      ...(article.timestamped === true ? { timestamped: true } : {}),
     });
     let markdown = "";
     const source = selection === undefined ? {} : { source: "selection" as const };
@@ -113,7 +121,7 @@ export default defineSuite<SummaryInput, SummaryOutput, SummaryExpected>({
     };
   },
   graders: [
-    grader("format", ({ input, output, expected }) => gradeFormat(output.markdown, input.format, MAX_WORDS, expected.shape)),
+    grader("format", ({ input, output, expected }) => gradeFormat(output.markdown, input.format, MAX_WORDS, expected.shape, output.sentText)),
     grader("length", ({ input, output }) => gradeLength(output.markdown, input.format, MAX_WORDS)),
     grader("language", ({ input, output }) => gradeLanguage(output.markdown, output.lang, input.language)),
     grader("coverage", ({ input, output, expected }) => gradeCoverage(output.markdown, expected.facts, output.sentText, input.format)),

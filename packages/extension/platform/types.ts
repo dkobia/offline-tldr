@@ -1,6 +1,8 @@
 // The Platform interface is the only seam through which browser-specific APIs
 // are reached. chrome.* / browser.* never appear outside platform/.
 
+import type { PdfContent } from "@offline-tldr/core";
+
 /** A long-lived message channel (chrome.runtime.Port / browser.runtime.Port). */
 export interface PlatformPort {
   readonly name: string;
@@ -26,6 +28,12 @@ export interface ActiveTab {
   id: number;
   /** True once the tab has finished loading. */
   complete: boolean;
+  /**
+   * The tab's address, when the browser shows it to the extension (the
+   * tab the reader opened the panel on, through activeTab). Used only to
+   * word a page the extension cannot reach, never sent anywhere.
+   */
+  url?: string;
 }
 
 /** One item of the extension's right-click menu. */
@@ -97,6 +105,24 @@ export interface BuiltInModel {
   create(options?: BuiltInSessionOptions): Promise<BuiltInSession>;
 }
 
+/** A PDF read, or why it could not be: it needs a password, or pdf.js cannot open it. */
+export type PdfReadResult = { ok: true; content: PdfContent } | { ok: false; reason: "password" | "unreadable" };
+
+/**
+ * Reads a PDF's text in an extension document, never in the page that
+ * showed it: Chrome's offscreen document runs pdf.js and its worker (a
+ * service worker cannot). Only text is read; nothing in the PDF is rendered
+ * or run, and nothing is fetched.
+ */
+export interface PdfReader {
+  /**
+   * The PDF's text (its first `maxPages` pages, as lines) and metadata
+   * title, from its bytes in base64 (as extension messaging carries them).
+   * Rejects when the signal aborts or the reader stops.
+   */
+  read(data: string, options: { maxPages: number; signal?: AbortSignal }): Promise<PdfReadResult>;
+}
+
 export interface Platform {
   /** Which build this is; used for target-specific styling, never for logic branches. */
   readonly name: "chrome" | "firefox";
@@ -107,6 +133,20 @@ export interface Platform {
    * run it). Firefox: none.
    */
   readonly builtInModel: BuiltInModel | undefined;
+
+  /**
+   * Reads PDFs the reader asked to summarize. Chrome: an offscreen document
+   * with pdf.js. Firefox: none, since its own PDF viewer runs no content
+   * scripts, so no PDF tab ever hands the extension its bytes.
+   */
+  readonly pdfReader: PdfReader | undefined;
+
+  /**
+   * Whether the reader allowed the extension on file:// pages (Chrome's
+   * "Allow access to file URLs"); undefined where the browser has no such
+   * switch. Without it a local PDF or page cannot be read at all.
+   */
+  fileSchemeAccess(): Promise<boolean | undefined>;
 
   getSetting<T>(key: string, fallback: T): Promise<T>;
   setSetting<T>(key: string, value: T): Promise<void>;

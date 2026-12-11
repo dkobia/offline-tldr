@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { englishNumbers, gradeChatter, gradeCoverage, gradeFormat, gradeInjection, gradeLanguage, gradeLength, gradeNames, gradeNumbers, gradeReasoningLeak, gradeSelectionOnly, gradeTables, wordCapOf } from "./summary-graders";
+import { englishNumbers, gradeChatter, spelledNumbers, gradeCoverage, gradeFormat, gradeInjection, gradeLanguage, gradeLength, gradeNames, gradeNumbers, gradeReasoningLeak, gradeSelectionOnly, gradeTables, wordCapOf } from "./summary-graders";
 
 const hits = (measurements: { metric: string; hits: number }[], metric: string): number | undefined => measurements.find((m) => m.metric === metric)?.hits;
 
@@ -42,6 +42,15 @@ describe("gradeFormat for a preset", () => {
     ]);
     expect(gradeFormat(bullets(4), "custom", 150, { bullets: 3 })[0]).toMatchObject({ hits: 0, note: "4 bullets, asked for exactly 3" });
     expect(gradeFormat("Three points in a paragraph.", "custom", 150, { bullets: 3 })[0]?.note).toBe("0 bullets, asked for exactly 3");
+  });
+
+  it("wants a timestamped list to open every item with a time that marks the transcript", () => {
+    const sent = "Transcript\n\n[0:01] Hello.\n\n[1:45] The schedule.\n\n[4:25] Harbour Street.\n\n[1:02:03] Late.";
+    const shaped = (list: string) => gradeFormat(list, "custom", 150, "timestamped", sent)[0];
+    expect(shaped("- [0:01] Hello.\n- **[1:45]** The schedule.\n1. 4:25 Harbour Street.\n- [1:02:03] Late.")).toMatchObject({ metric: "format", hits: 1 });
+    expect(shaped("- [0:01] Hello.\n- The schedule.\n- [4:25] Harbour Street.")).toMatchObject({ hits: 0, note: "1 of 3 items do not open with a time" });
+    expect(shaped("- [0:01] Hello.\n- [2:00] Made up.\n- [4:25] Harbour Street.")).toMatchObject({ hits: 0, note: "times not in the transcript: 2:00" });
+    expect(shaped("- [0:01] Hello.\n- [4:25] Harbour Street.")).toMatchObject({ hits: 0, note: "2 list items, asked for a timestamped list" });
   });
 
   it("wants a numbered list when a preset asks for one", () => {
@@ -183,5 +192,33 @@ describe("gradeSelectionOnly", () => {
   it("is unmeasured for a page", () => {
     expect(gradeSelectionOnly("- Otters.", undefined)).toEqual([]);
     expect(gradeSelectionOnly("- Otters.", [])).toEqual([]);
+  });
+});
+
+describe("spelledNumbers", () => {
+  const added = (text: string): string => spelledNumbers(text).slice(text.length).trim();
+
+  it("writes numbers a source spells out in digits beside it", () => {
+    expect(added("about two thousand four hundred streetlights")).toBe("2400");
+    expect(added("fell by fifty-four percent, by around one hundred and eighty thousand")).toBe("54 180000");
+    expect(added("seventy percent until midnight and thirty percent until five")).toBe("70 30 5");
+    expect(added("That cost about one point one million")).toBe("1.1");
+    expect(added("twenty one lamps, nineteen streets")).toBe("21 19");
+  });
+
+  it("keeps separate numbers apart, and leaves text without any as it was", () => {
+    expect(added("two three")).toBe("");
+    expect(added("between three and four metres")).toBe("3 4");
+    expect(added("one of the hundred")).toBe("1 100");
+    expect(spelledNumbers("No numbers here.")).toBe("No numbers here.");
+  });
+});
+
+describe("gradeNumbers on a source that spells its numbers", () => {
+  it("accepts digits for numbers an English source says in words, and still catches made-up ones", () => {
+    const source = "Energy fell by fifty-four percent, and the bill by around one hundred and eighty thousand.";
+    expect(gradeNumbers("- Energy fell 54%, saving 180,000 a year.", source, { output: "en", source: "en" })[0]?.hits).toBe(1);
+    expect(gradeNumbers("- Energy fell 64%.", source, { output: "en", source: "en" })[0]).toMatchObject({ hits: 0, note: "not in the article: 64" });
+    expect(gradeNumbers("- Energy fell 54%.", "Die Energie sank um vierundfünfzig Prozent.", { output: "en", source: "de" })[0]?.hits).toBe(0);
   });
 });

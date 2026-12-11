@@ -1,0 +1,20 @@
+% Authored fixture: a three-page notice with a metadata title, a running header,
+% "Page N of M" footers, headings, and words hyphenated at line ends.
+@title Millbrook Allotments: Water and Plot Rules 2026
+@header Millbrook Allotment Association · Members' notice
+@footer Page {page} of {pages}
+# Water and Plot Rules for 2026
+This notice sets out the changes the committee agreed at the autumn meeting, which take effect from the first of March. Every plot holder should read it before the new season begins, because two of the changes affect how water is shared across the site during dry spells.
+
+## Water
+The site has four standpipes, and in the last two summers the pressure at the far end dropped to almost nothing on weekend evenings. From March, hoses may only be used before nine in the morning or after seven in the evening, and never on the communal paths. Watering cans may be used at any time.
+@page
+## Water butts
+Each plot may keep up to three water butts, provided they are fitted with lids. Uncovered containers will be emptied by the committee, because standing water has encouraged mosquitoes near the pond. Butts should sit on firm, level bases so they cannot tip when full.
+## Inspections
+Plots will be walked in May, July, and September. A plot that is more than half uncultivated at two consecutive inspections will receive a written reminder, and after a third the committee may offer the plot to the waiting list.
+@page
+## Sheds and paths
+Sheds must not exceed two metres by one and a half metres, and must stand at least half a metre from a neighbouring boundary. Paths between plots belong to everyone: keep them clear of tools, netting, and overhanging canes.
+
+The next general meeting is on the twelfth of April in the village hall, starting at half past seven.

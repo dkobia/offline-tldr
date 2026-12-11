@@ -1,0 +1,46 @@
+<!doctype html>
+<!--
+  Authored fixture: the transcript as YouTube has drawn it in the newer
+  layout. The panels whose target-id names a transcript are closed and
+  empty; the segments sit in another open engagement panel with no
+  target-id, nested in a chapters-style list (macro-markers-panel-item-
+  view-model, div#contents, div#content). Each segment holds a timestamp
+  hidden from screen readers, a label that spells it out for them, and the
+  caption in a span with role="text". Everything here is made up.
+-->
+<html lang="en">
+<head><meta charset="utf-8"><title>Pruning an old apple tree in three winters - YouTube</title></head>
+<body>
+<ytd-app>
+  <ytd-engagement-panel-section-list-renderer target-id="PAmodern_transcript_view" visibility="ENGAGEMENT_PANEL_VISIBILITY_HIDDEN">
+    <div id="header"><yt-formatted-string>Transcript</yt-formatted-string></div>
+    <div id="content"></div>
+  </ytd-engagement-panel-section-list-renderer>
+  <ytd-engagement-panel-section-list-renderer target-id="engagement-panel-searchable-transcript" visibility="ENGAGEMENT_PANEL_VISIBILITY_HIDDEN">
+    <div id="header"><yt-formatted-string>Transcript</yt-formatted-string></div>
+    <div id="content"></div>
+  </ytd-engagement-panel-section-list-renderer>
+  <ytd-engagement-panel-section-list-renderer visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED">
+    <div id="header"><yt-formatted-string>In this video</yt-formatted-string></div>
+    <div id="content">
+      <macro-markers-panel-item-view-model>
+        <div id="contents">
+          <div id="content">
+            <transcript-segment-view-model class="ytwTranscriptSegmentViewModelHost">
+              <div class="ytwTranscriptSegmentViewModelTimestamp" aria-hidden="true">0:07</div>
+              <div class="ytwTranscriptSegmentViewModelTimestampA11yLabel">7 seconds</div>
+              <span class="yt-core-attributed-string" role="text">This orchard was planted in 1952.</span>
+            </transcript-segment-view-model>
+            <transcript-segment-view-model class="ytwTranscriptSegmentViewModelHost">
+              <div class="ytwTranscriptSegmentViewModelTimestamp" aria-hidden="true">1:01</div>
+              <div class="ytwTranscriptSegmentViewModelTimestampA11yLabel">1 minute, 1 second</div>
+              <span class="yt-core-attributed-string" role="text"><span>Most of the trees are Bramleys.</span></span>
+            </transcript-segment-view-model>
+          </div>
+        </div>
+      </macro-markers-panel-item-view-model>
+    </div>
+  </ytd-engagement-panel-section-list-renderer>
+</ytd-app>
+</body>
+</html>

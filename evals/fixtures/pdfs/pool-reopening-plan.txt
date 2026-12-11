@@ -1,0 +1,26 @@
+% Authored fixture: a short two-page PDF report with a metadata title, a running
+% header, "Page N of M" footers, headings, and words hyphenated at line ends.
+% Made up for the evals; nothing here describes a real place.
+@title Ashcombe Lido: Reopening Plan
+@header Ashcombe Town Council · Leisure Committee
+@footer Page {page} of {pages}
+# Ashcombe Lido: Reopening Plan
+
+## Summary
+The open-air pool on Mill Lane closed in September 2024 after an inspection found a crack in the main tank and a failing filtration plant. This plan sets out how the council intends to reopen it for the summer of 2026, what the work will cost, and how the pool will be run once it reopens.
+
+## What is wrong with the pool
+The inspection found a crack about four metres long in the floor of the deep end, which was letting the pool lose roughly eleven thousand litres of water a day. The sand filters, installed in 1987, can no longer keep the water clear on busy days, and twice in the 2024 season the pool had to close early because the water failed its quality test. The changing rooms are usable but cold, and the roof over the kiosk leaks.
+
+## The work
+The contractor will reline the tank with a stainless steel liner rather than patching the concrete, because a patch would be likely to fail again within a few winters. The filtration plant will be replaced with a modern system that uses about a third less energy, and solar panels on the changing room roof will heat the water for most of the season. The kiosk roof will be repaired at the same time. Work starts in October and is due to finish by the end of April, leaving May for testing and training.
+
+## Cost and funding
+The total cost is estimated at 1.8 million pounds. The council will contribute 600,000 pounds from its reserves, a regional sports fund has offered a grant of 750,000 pounds, and the Friends of Ashcombe Lido have raised 210,000 pounds from residents and local businesses. The remaining 240,000 pounds will come from a loan, to be repaid from ticket income over ten years. If the costs run over by more than ten percent, the committee will decide whether to delay the solar panels rather than borrow more.
+
+@page
+## Opening hours and prices
+The pool will open from late May to mid September, from seven in the morning until eight in the evening on weekdays, and from eight until six at weekends. An adult swim will cost 5 pounds and a child's 2.50 pounds, with a season ticket at 95 pounds. Children under five swim free with an adult. The first hour every Saturday will be set aside for lane swimming only.
+
+## Running the pool
+Rather than running the lido itself, the council proposes to lease it to the Friends of Ashcombe Lido, who will employ the lifeguards and keep any surplus for maintenance. The council will remain responsible for the tank and the plant room. A public meeting to discuss the lease will be held in the Corn Exchange on 14 November, and written comments can be sent to the Leisure Committee until the end of that month.

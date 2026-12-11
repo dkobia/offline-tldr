@@ -42,6 +42,14 @@ export const EXAMPLE_PRESETS: readonly { name: string; instructions: string }[] 
     name: "3 bullets for Slack",
     instructions: "Exactly 3 bullet points for a Slack message, each under 15 words.",
   },
+  {
+    // For a video's transcript, whose paragraphs carry their times. Bounded:
+    // a long video's notes carry a time each, and unbounded, every note
+    // became a moment, far past the word cap.
+    name: "Key moments",
+    instructions:
+      "At most 8 key moments, the most important ones, in the order they happen, as a bulleted list: start each bullet with the time it happens, like [4:05], then say what happens in one short sentence. Use only times the text gives, copied exactly.",
+  },
 ];
 
 /** Shown at the limit, beside the disabled Add preset button. */
