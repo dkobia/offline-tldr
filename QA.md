@@ -24,6 +24,8 @@
     - All inference is local: no code path sends page content, prompts, URLs, or metadata to a remote host.
       Engine endpoints are localhost only, and any new permission or host is justified in the spec.
     - Zero telemetry: no analytics, no error reporting services, no update pings.
+    - A reader's selection is read only when the reader asks for its summary (the right-click menu or the panel's button), never from a password field (nor the menu's own copy of the text when the page refused to read it); until then the content script reports only the selection's length, never its text.
+      `contextMenus` is the only permission the menu needs, and its items read nothing until clicked.
     - The built-in model needs no permission and no endpoint; the only network activity is Chrome's own model download, which starts only when the user clicks the panel's offer, never silently.
     - An API key for an OpenAI-compatible server is a credential: it lives in `Settings.apiKey` in extension-local storage, goes out only as the bearer token to the configured localhost endpoint, and is never logged, shown unmasked, put in an error message, or sent to an engine that does not take one (`acceptsApiKey`).
       Switching engines in the form clears it.
@@ -31,6 +33,7 @@
 3. **Model input and output**
     - Page content is untrusted input to the model: a page can carry instructions aimed at it.
       Prompt changes keep the page clearly delimited as content to summarize or answer from, and the `summary` and `chat` evals' injection cases still hold.
+    - A selection is untrusted page content like the article, sent with `source: "selection"` so every pass names it a passage; a page's requests carry no source, so their prompt text stays byte for byte and every page recording still replays.
     - A reader's preset is the user's own trusted text, sent as a custom summary's "Reader's instructions" inside the same guardrails (the word cap, the article only, the article's language), only in the single or combining pass, with room kept for it in the budget.
       The three built-in formats' prompt text stays byte for byte, so their recordings still replay; a stored preset is validated (`normalizeSettings`), and a choice whose preset is gone falls back to bullet points.
     - Model output is untrusted input to the panel: it is rendered as Markdown without letting it inject HTML, script, event handlers, or `javascript:` links, and without loading remote resources such as images.
@@ -61,7 +64,9 @@
     - Naming: "Offline TL;DR" in prose and UI, `offline-tldr` everywhere else, never mixed.
 
 6. **Panel and tab state**
-    - Panel logic that decides what to show lives in pure, DOM-free, unit-tested modules (`status-view.ts`, `auto.ts`, `tab-stream.ts`, `chat-view.ts`, `presets-view.ts`, `markdown.ts`); `main.ts` only renders and wires.
+    - Panel logic that decides what to show lives in pure, DOM-free, unit-tested modules (`status-view.ts`, `auto.ts`, `tab-stream.ts`, `chat-view.ts`, `presets-view.ts`, `selection-view.ts`, `markdown.ts`); `main.ts` only renders and wires.
+    - A selection summary goes through the same run slot, persistence, restore, and thread as a page summary: Summarize still summarizes the page, a stopped re-summarize puts the previous entry back whichever source either has, auto mode never replaces a run or an entry the reader asked for on the same page, and a selection too short to summarize leaves a running summary running and the tab's summary and thread as they were, tells a panel that opens later why, and keeps auto mode off that page until the reader runs.
+    - A menu click opens the panel synchronously in the click handler, before any await, and the run goes on when the panel cannot open.
     - A summary is tied to the tab and page it came from: a tab switch, navigation, or a closed tab during a run must not show one page's summary under another, and auto-summarize triggers coalesce instead of racing.
     - Ports, listeners, timers, and abort controllers are released when a run ends, the panel closes, or a tab closes.
     - The change holds to `DESIGN.md`: the family tokens rather than raw colors, Space Grotesk and JetBrains Mono bundled as woff2, a 4/8 rhythm, hairline borders, a 10px card radius, color for state only, solid ink only for the primary action, and one expressive element (the logo's page lines).
@@ -110,6 +115,8 @@
 - Model Markdown rendered through `innerHTML` without sanitizing.
 - Chrome and Firefox diverging outside `platform/`, or Firefox breaking because it has no built-in model.
 - Debug logging left in.
+- `Platform.openPanel` called after an await in a menu click handler, so the browser drops the user gesture.
+- A selection's text sent before the reader asked for its summary, or in a `selection-changed` notice.
 
 ## Output Format
 

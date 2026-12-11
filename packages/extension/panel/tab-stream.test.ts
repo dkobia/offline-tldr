@@ -29,6 +29,7 @@ describe("viewFromState", () => {
       running: false,
       done: true,
       auto: true,
+      selection: false,
       title: "T",
       truncated: true,
       markdown: "Old summary",
@@ -36,6 +37,11 @@ describe("viewFromState", () => {
     });
     expect(viewFromState({ ...DONE_STATE, status: { kind: "running", phase: "summarizing" } }).running).toBe(true);
     expect(viewFromState({ ...DONE_STATE, status: { kind: "error", code: "no-content", message: "" } }).running).toBe(false);
+  });
+
+  it("marks a summary of the reader's selection", () => {
+    expect(viewFromState({ ...DONE_STATE, source: "selection" }).selection).toBe(true);
+    expect(viewFromState(DONE_STATE).selection).toBe(false);
   });
 
   it("is done only for a finished summary", () => {
@@ -54,7 +60,7 @@ describe("viewFromState", () => {
 });
 
 describe("applyRunEvent", () => {
-  const oldView: RunView = { running: false, done: true, auto: true, title: "T", truncated: true, markdown: "Old summary", chat: [] };
+  const oldView: RunView = { running: false, done: true, auto: true, selection: false, title: "T", truncated: true, markdown: "Old summary", chat: [] };
 
   it("resets the accumulation when a run opens, adopting the new run's mode", () => {
     // The old view came from an auto run; the new run is manual (and vice
@@ -69,6 +75,29 @@ describe("applyRunEvent", () => {
       running: true,
       auto: true,
     });
+  });
+
+  it("keeps a finished summary finished when a selection proves too short, and ends other failed runs unfinished", () => {
+    const finished = viewFromState(DONE_STATE);
+    const short = applyRunEvent(finished, { type: "error", code: "selection-too-short", message: "Select a longer passage to summarize." });
+    expect(short.done).toBe(true);
+    expect(short.running).toBe(false);
+    expect(applyRunEvent(finished, { type: "error", code: "engine-error", message: "x" }).done).toBe(false);
+    // A summary still running stays running.
+    const running = applyRunEvent(finished, { type: "phase", phase: "extracting", auto: false });
+    expect(applyRunEvent(running, { type: "error", code: "selection-too-short", message: "x" }).running).toBe(true);
+  });
+
+  it("adopts whether the new run is of the selection, and drops the mark for a page run", () => {
+    expect(applyRunEvent(oldView, { type: "phase", phase: "extracting", auto: false, source: "selection" })).toEqual({
+      ...emptyView(),
+      running: true,
+      selection: true,
+    });
+    expect(applyRunEvent({ ...oldView, selection: true }, { type: "phase", phase: "extracting", auto: false }).selection).toBe(false);
+    // Later events keep the mark.
+    const running = applyRunEvent(oldView, { type: "phase", phase: "extracting", auto: false, source: "selection" });
+    expect(applyRunEvent(applyRunEvent(running, { type: "article", title: "P", truncated: false }), { type: "done" }).selection).toBe(true);
   });
 
   it("clears the summary body on the article event, so a missed reset cannot merge two runs", () => {
@@ -222,6 +251,11 @@ describe("runStatusText", () => {
     expect(runStatusText("summarizing", { kind: "part", part: 2, parts: 4 })).toBe("Summarizing part 2 of 4…");
     expect(runStatusText("summarizing", { kind: "condense", group: 1, groups: 3 })).toBe("Condensing notes 1 of 3…");
     expect(runStatusText("summarizing", { kind: "combine", parts: 4 })).toBe("Combining 4 parts…");
+  });
+
+  it("says a selection is being read", () => {
+    expect(runStatusText("extracting", undefined, true)).toBe("Reading selection…");
+    expect(runStatusText("summarizing", { kind: "part", part: 1, parts: 2 }, true)).toBe("Summarizing part 1 of 2…");
   });
 });
 

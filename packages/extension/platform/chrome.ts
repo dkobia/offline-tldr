@@ -1,5 +1,5 @@
 import { builtInModelOf } from "./built-in-model";
-import type { ActiveTab, MessageHandler, Platform, PlatformPort } from "./types";
+import type { ActiveTab, ContextMenuClick, ContextMenuItem, MessageHandler, Platform, PlatformPort } from "./types";
 
 function wrapPort(port: chrome.runtime.Port): PlatformPort {
   return {
@@ -41,8 +41,8 @@ export const platform: Platform = {
     return chrome.runtime.sendMessage(message);
   },
 
-  sendTabMessage(tabId: number, message: unknown): Promise<unknown> {
-    return chrome.tabs.sendMessage(tabId, message);
+  sendTabMessage(tabId: number, message: unknown, frameId?: number): Promise<unknown> {
+    return frameId === undefined ? chrome.tabs.sendMessage(tabId, message) : chrome.tabs.sendMessage(tabId, message, { frameId });
   },
 
   onMessage(handler: MessageHandler): void {
@@ -100,5 +100,46 @@ export const platform: Platform = {
     chrome.sidePanel
       .setPanelBehavior({ openPanelOnActionClick: true })
       .catch((error: unknown) => console.error("[offline-tldr] sidePanel behavior failed", error));
+  },
+
+  async createContextMenus(items: readonly ContextMenuItem[]): Promise<void> {
+    // The callback form: removeAll returns a promise only in newer browsers.
+    await new Promise<void>((resolve) => {
+      chrome.contextMenus.removeAll(() => {
+        void chrome.runtime.lastError;
+        resolve();
+      });
+    });
+    for (const { id, title, contexts } of items) {
+      const [first, ...rest] = contexts;
+      if (first === undefined) {
+        continue;
+      }
+      await new Promise<void>((resolve) => {
+        chrome.contextMenus.create({ id, title, contexts: [first, ...rest] }, () => {
+          // Read so Chrome does not report an unchecked error; an item that
+          // failed is simply missing from the menu.
+          void chrome.runtime.lastError;
+          resolve();
+        });
+      });
+    }
+  },
+
+  onContextMenuClick(listener: (click: ContextMenuClick) => void): void {
+    chrome.contextMenus.onClicked.addListener((info, tab) => {
+      listener({
+        menuItemId: String(info.menuItemId),
+        tabId: tab?.id,
+        windowId: tab?.windowId,
+        frameId: info.frameId,
+        selectionText: info.selectionText,
+      });
+    });
+  },
+
+  openPanel(tabId: number): void {
+    // Called before any await, so the click's user gesture still holds.
+    chrome.sidePanel.open({ tabId }).catch(() => {});
   },
 };

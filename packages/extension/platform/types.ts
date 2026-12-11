@@ -28,6 +28,26 @@ export interface ActiveTab {
   complete: boolean;
 }
 
+/** One item of the extension's right-click menu. */
+export interface ContextMenuItem {
+  id: string;
+  title: string;
+  /** Where it shows: on the page itself, or on selected text. */
+  contexts: readonly ("page" | "selection")[];
+}
+
+/** A click on one of the extension's menu items. */
+export interface ContextMenuClick {
+  menuItemId: string;
+  /** The tab clicked in; undefined outside a tab. */
+  tabId: number | undefined;
+  windowId: number | undefined;
+  /** The frame clicked in (0 is the top frame). */
+  frameId: number | undefined;
+  /** The selected text as the browser reports it (its line breaks may be gone), on a selection item. */
+  selectionText: string | undefined;
+}
+
 /** Whether the browser's built-in model can be used right now, as the Prompt API reports it. */
 export type BuiltInAvailability = "unavailable" | "downloadable" | "downloading" | "available";
 
@@ -90,8 +110,12 @@ export interface Platform {
 
   /** Sends a one-shot message to the background and awaits the response. */
   sendMessage(message: unknown): Promise<unknown>;
-  /** Sends a one-shot message to the content script of a tab. Rejects when the tab has no listener. */
-  sendTabMessage(tabId: number, message: unknown): Promise<unknown>;
+  /**
+   * Sends a one-shot message to the content script of a tab: of one frame
+   * when `frameId` is given (0 is the top frame), otherwise of the frames
+   * that listen. Rejects when there is no listener.
+   */
+  sendTabMessage(tabId: number, message: unknown, frameId?: number): Promise<unknown>;
   onMessage(handler: MessageHandler): void;
 
   /** Opens a long-lived port to the background. */
@@ -120,4 +144,22 @@ export interface Platform {
 
   /** Chrome: make the toolbar button open the side panel. Firefox: no-op (popup). */
   initPanelBehavior(): void;
+
+  /**
+   * Replaces the extension's right-click menu items with these (removing
+   * every item first, so it is safe to call at each background start).
+   * Resolves once they are created.
+   */
+  createContextMenus(items: readonly ContextMenuItem[]): Promise<void>;
+
+  /** Notifies of a click on one of the extension's menu items. Register at background load. */
+  onContextMenuClick(listener: (click: ContextMenuClick) => void): void;
+
+  /**
+   * Opens the panel for a tab: Chrome's side panel, Firefox's popup. The
+   * browser allows it only during a user gesture, so call it synchronously in
+   * the gesture's handler (a menu click), before any await. Best effort: a
+   * refusal is swallowed, and whatever runs still shows when the panel opens.
+   */
+  openPanel(tabId: number, windowId: number | undefined): void;
 }

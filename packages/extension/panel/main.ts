@@ -14,6 +14,8 @@ import {
   type GetSettingsResponse,
   type GetTabStateResponse,
   type ProbeEngineResponse,
+  type SelectionChangedNotice,
+  type SelectionLengthResponse,
   type Settings,
   type SummarizeCommand,
   type SummarizeErrorCode,
@@ -47,6 +49,7 @@ import {
   type DraftPlace,
 } from "./chat-view";
 import { describeStatusShort, effectiveStatus, statusView, type DownloadState } from "./status-view";
+import { SELECTION_LABEL, createSelectionTracker, selectionOffered, truncatedNote } from "./selection-view";
 import {
   EXAMPLE_PRESETS,
   MAX_PRESET_INSTRUCTIONS,
@@ -83,6 +86,7 @@ const el = {
   statusBanner: byId<HTMLDivElement>("status-banner"),
   formatSelect: byId<HTMLSelectElement>("format-select"),
   summarizeButton: byId<HTMLButtonElement>("summarize-button"),
+  selectionButton: byId<HTMLButtonElement>("selection-button"),
   runStatus: byId<HTMLParagraphElement>("run-status"),
   summaryOutput: byId<HTMLElement>("summary-output"),
   chat: byId<HTMLElement>("chat"),
@@ -144,6 +148,8 @@ const stream = createTabStream();
 /** Discards activations that resolve after a newer one began. */
 let activationSeq = 0;
 let view: RunView = emptyView();
+/** The watched tab's selection length, which decides whether "Summarize selection" shows. */
+const selection = createSelectionTracker();
 /** Per tab, the question typed but not yet asked while another tab was on screen. */
 const drafts = new Map<number, Draft>();
 /** The tab and page the question box's draft belongs to. */
@@ -213,10 +219,15 @@ async function init(): Promise<void> {
   window.addEventListener("focus", () => void refreshSettings());
   platform.onActiveTabChanged(() => void activate());
   // SPA navigations come from the content script, not the tabs API.
-  platform.onMessage((message) => {
+  platform.onMessage((message, senderTabId) => {
     const type = (message as { type?: string })?.type;
     if (type === "page-changed") {
       void activate();
+    } else if (type === "selection-changed") {
+      // Every tab's content script tells; only the watched tab's applies.
+      if (selection.notice(senderTabId, (message as SelectionChangedNotice).chars)) {
+        renderSelectionButton();
+      }
     } else if (type === "settings-changed") {
       // Saved here or in another window's panel: this panel follows what is stored.
       void refreshSettings();
@@ -252,11 +263,23 @@ async function activate(): Promise<void> {
   const moved = switchDraft(drafts, draftPlace, tabId === undefined ? null : { tabId, page }, el.chatInput.value);
   el.chatInput.value = moved.text;
   draftPlace = moved.place;
+  const asked = selection.watch(tabId ?? null);
+  renderSelectionButton();
   if (tabId === undefined) {
     stream.clear();
     renderTabState(null);
     return;
   }
+  // Asked once here; the tab's notices keep it current from now on.
+  const selectionTab = tabId;
+  void platform.sendMessage({ type: "get-selection-length", tabId: selectionTab }).then(
+    (response) => {
+      if (selection.answer(asked, (response as SelectionLengthResponse | undefined)?.chars ?? 0)) {
+        renderSelectionButton();
+      }
+    },
+    () => {},
+  );
   const command: SummarizeCommand = { type: "watch", tabId, watchId: stream.beginWatch(tabId) };
   if (pageInfo) {
     command.url = pageInfo.url;
@@ -353,6 +376,16 @@ function wireEvents(): void {
       stopSummarize();
     } else {
       startSummarize();
+    }
+  });
+  el.selectionButton.addEventListener("click", () => {
+    if (!view.running) {
+      // The button goes while the run is on; Summarize (now Stop) takes the focus it had.
+      const focused = document.activeElement === el.selectionButton;
+      startSummarize({ selection: true });
+      if (focused) {
+        el.summarizeButton.focus();
+      }
     }
   });
 
@@ -887,6 +920,7 @@ function renderStatus(): void {
   el.statusText.textContent = header.label;
   el.summarizeButton.disabled = !header.summarizeEnabled;
   engineReady = header.summarizeEnabled;
+  renderSelectionButton();
   renderChatControls();
 
   const banner = el.statusBanner;
@@ -949,7 +983,7 @@ function renderStatus(): void {
 
 // ---- Summarize ----------------------------------------------------------------------
 
-function startSummarize({ auto = false, tabId }: { auto?: boolean; tabId?: number } = {}): void {
+function startSummarize({ auto = false, tabId, selection: ofSelection = false }: { auto?: boolean; tabId?: number; selection?: boolean } = {}): void {
   const target = tabId ?? stream.watchedTabId();
   if (target === null || target === undefined) {
     return;
@@ -964,13 +998,14 @@ function startSummarize({ auto = false, tabId }: { auto?: boolean; tabId?: numbe
   // Auto runs pin the tab they qualified; show the working state only when it
   // is still the tab on screen (the events are filtered the same way).
   if (target === stream.watchedTabId()) {
-    view = { ...emptyView(), running: true, auto, chat: view.chat.filter((turn) => turn.status === "done") };
+    view = { ...emptyView(), running: true, auto, selection: ofSelection, chat: view.chat.filter((turn) => turn.status === "done") };
     el.summaryOutput.replaceChildren(emptyState(true));
-    setRunStatus("Reading page…");
+    setRunStatus(runStatusText("extracting", undefined, ofSelection));
     el.summarizeButton.textContent = "Stop";
+    renderSelectionButton();
     renderChat();
   }
-  const command: SummarizeCommand = { type: "start", tabId: target, auto };
+  const command: SummarizeCommand = ofSelection ? { type: "start", tabId: target, auto: false, source: "selection" } : { type: "start", tabId: target, auto };
   ensurePort().postMessage(command);
 }
 
@@ -1009,8 +1044,9 @@ function renderTabState(state: TabSummaryState | null): void {
       } else {
         el.summaryOutput.replaceChildren(emptyState(true));
       }
-      setRunStatus(state.status.phase === "extracting" ? runStatusText("extracting") : runStatusText("summarizing", state.status.progress));
+      setRunStatus(state.status.phase === "extracting" ? runStatusText("extracting", undefined, view.selection) : runStatusText("summarizing", state.status.progress));
       el.summarizeButton.textContent = "Stop";
+      renderSelectionButton();
       break;
     case "done":
       renderSummary();
@@ -1039,7 +1075,8 @@ function handleRunEvent(event: SummarizeEvent): void {
         el.summaryOutput.replaceChildren(emptyState(true));
       }
       el.summarizeButton.textContent = "Stop";
-      setRunStatus(event.phase === "extracting" ? runStatusText("extracting") : runStatusText("summarizing", event.progress));
+      setRunStatus(event.phase === "extracting" ? runStatusText("extracting", undefined, view.selection) : runStatusText("summarizing", event.progress));
+      renderSelectionButton();
       break;
     case "article":
     case "chunk":
@@ -1052,6 +1089,16 @@ function handleRunEvent(event: SummarizeEvent): void {
       finishRunUi();
       break;
     case "error":
+      if (event.code === "selection-too-short") {
+        // Nothing was stopped or replaced: the card stays as it is (a summary
+        // still running keeps Stop), and the reason goes in the status line,
+        // where the card's next chunk cannot wipe it.
+        if (!view.running) {
+          finishRunUi();
+        }
+        setRunStatus("Select a longer passage to summarize.", { error: true });
+        break;
+      }
       renderRunError(event.code, event.message, view.auto);
       finishRunUi();
       break;
@@ -1100,6 +1147,7 @@ function handleRunEvent(event: SummarizeEvent): void {
 function finishRunUi(): void {
   setRunStatus("");
   el.summarizeButton.textContent = "Summarize this page";
+  renderSelectionButton();
   // A run that produced no output (stopped early) leaves the working glyph
   // behind; put the resting placeholder back. Non-working empty states (the
   // auto mode's "nothing to summarize" note) are left as rendered.
@@ -1108,8 +1156,20 @@ function finishRunUi(): void {
   }
 }
 
+/** "Summarize selection" shows while the watched tab has a selection worth summarizing, and works when Summarize does. */
+function renderSelectionButton(): void {
+  el.selectionButton.hidden = !selectionOffered(selection.chars(), view);
+  el.selectionButton.disabled = el.summarizeButton.disabled;
+}
+
 function renderSummary(): void {
   el.summaryOutput.replaceChildren();
+  if (view.selection) {
+    const source = document.createElement("p");
+    source.className = "field-label summary-source";
+    source.textContent = SELECTION_LABEL;
+    el.summaryOutput.append(source);
+  }
   if (view.title) {
     const heading = document.createElement("h2");
     heading.className = "summary-title";
@@ -1119,7 +1179,7 @@ function renderSummary(): void {
   if (view.truncated) {
     const note = document.createElement("p");
     note.className = "truncated-note";
-    note.textContent = "Long page: the summary covers the beginning of the article.";
+    note.textContent = truncatedNote(view.selection);
     el.summaryOutput.append(note);
   }
   // Until the first words stream, the working glyph stays under the title;
@@ -1149,9 +1209,10 @@ function renderCopyAction(): void {
   el.summaryOutput.append(actions);
 }
 
-function setRunStatus(text: string): void {
+function setRunStatus(text: string, { error = false } = {}): void {
   el.runStatus.hidden = text.length === 0;
   el.runStatus.textContent = text;
+  el.runStatus.classList.toggle("error", error);
 }
 
 function renderRunError(code: SummarizeErrorCode, message: string, auto: boolean): void {
@@ -1177,6 +1238,7 @@ function renderRunError(code: SummarizeErrorCode, message: string, auto: boolean
     "model-missing": `The selected model isn’t available on the server: ${message}`,
     "model-unavailable": `${message}. Check the status above.`,
     "empty-summary": "The model finished without writing a summary (thinking models sometimes spend their whole output budget reasoning). Try again, or pick a different model in settings.",
+    "selection-too-short": "Select a longer passage to summarize.",
     "engine-error": `The model server reported an error: ${message}`,
   };
   const p = document.createElement("p");

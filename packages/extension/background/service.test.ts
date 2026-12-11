@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { MAX_PARTS, outputTokenCap, type SummaryRequest } from "@offline-tldr/core";
 import type {
   ChatTurn,
@@ -8,7 +8,7 @@ import type {
   SummarizePortEvent,
   TabSummaryState,
 } from "@offline-tldr/shared";
-import type { ActiveTab, BuiltInModel, MessageHandler, Platform, PlatformPort } from "../platform/types";
+import type { ActiveTab, BuiltInModel, ContextMenuClick, ContextMenuItem, MessageHandler, Platform, PlatformPort } from "../platform/types";
 import { DEFAULT_SETTINGS } from "../lib/settings";
 import type { EngineClient } from "./engines";
 import { EngineError } from "./engines";
@@ -62,6 +62,8 @@ interface FakePlatformOptions {
   gateSessionWrites?: boolean;
   /** The browser's built-in model, when this fake browser has one; the fake engine still answers the calls. */
   builtInModel?: BuiltInModel;
+  /** Answers tab messages by content instead of from the queue (an Error rejects). */
+  respond?: (message: { type?: string }, frameId: number | undefined) => unknown;
 }
 
 class FakePlatform implements Platform {
@@ -72,6 +74,14 @@ class FakePlatform implements Platform {
   readonly injectedTabs: number[] = [];
   readonly tabMessages: unknown[] = [];
   readonly tabMessageTargets: number[] = [];
+  /** The frame each tab message was sent to; undefined means every frame that listens. */
+  readonly tabMessageFrames: (number | undefined)[] = [];
+  /** Every set of menu items created, in order. */
+  readonly menus: ContextMenuItem[][] = [];
+  /** Every request to open the panel, in order. */
+  readonly openedPanels: { tabId: number; windowId: number | undefined }[] = [];
+  private menuListener: ((click: ContextMenuClick) => void) | undefined;
+  private readonly respond: FakePlatformOptions["respond"];
   private messageHandler: MessageHandler | undefined;
   private connectCallback: ((port: PlatformPort) => void) | undefined;
   private tabRemovedListener: ((tabId: number) => void) | undefined;
@@ -87,6 +97,7 @@ class FakePlatform implements Platform {
     this.activeTabId = "activeTabId" in options ? options.activeTabId : 1;
     this.builtInModel = options.builtInModel;
     this.tabResponses = options.tabResponses ?? [];
+    this.respond = options.respond;
     this.sessionGateOpen = !options.gateSessionWrites;
     for (const [key, value] of Object.entries(options.session ?? {})) {
       this.session.set(key, value);
@@ -127,10 +138,11 @@ class FakePlatform implements Platform {
     this.broadcasts.push(message);
     return undefined;
   }
-  async sendTabMessage(tabId: number, message: unknown): Promise<unknown> {
+  async sendTabMessage(tabId: number, message: unknown, frameId?: number): Promise<unknown> {
     this.tabMessageTargets.push(tabId);
     this.tabMessages.push(message);
-    const next = this.tabResponses.shift();
+    this.tabMessageFrames.push(frameId);
+    const next = this.respond ? this.respond(message as { type?: string }, frameId) : this.tabResponses.shift();
     if (next instanceof Error) {
       throw next;
     }
@@ -156,6 +168,22 @@ class FakePlatform implements Platform {
     this.injectedTabs.push(tabId);
   }
   initPanelBehavior(): void {}
+  async createContextMenus(items: readonly ContextMenuItem[]): Promise<void> {
+    this.menus.push([...items]);
+  }
+  onContextMenuClick(listener: (click: ContextMenuClick) => void): void {
+    this.menuListener = listener;
+  }
+  openPanel(tabId: number, windowId: number | undefined): void {
+    this.openedPanels.push({ tabId, windowId });
+  }
+  /** Simulates a click on one of the extension's menu items. */
+  clickMenu(click: Partial<ContextMenuClick> & { menuItemId: string }): void {
+    if (!this.menuListener) {
+      throw new Error("no menu click listener registered");
+    }
+    this.menuListener({ tabId: 1, windowId: 7, frameId: 0, selectionText: undefined, ...click });
+  }
 
   /** Simulates a one-shot message from the panel; undefined = unhandled. */
   dispatch(message: unknown): Promise<unknown> | undefined {
@@ -576,8 +604,8 @@ describe("long pages in parts", () => {
     port.send({ type: "start", tabId: 1, auto: false });
     await waitFor(() => releases.length === 1);
     const before = platform.sessionWrites;
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(platform.sessionWrites).toBeGreaterThan(before + 2);
+    // Waited for, not slept on: a loaded machine fires the 2 ms heartbeat late, never not at all.
+    await waitFor(() => platform.sessionWrites > before + 2);
 
     port.send({ type: "cancel", tabId: 1 });
     releases[0]?.();
@@ -1462,13 +1490,418 @@ describe("questions about the page", () => {
     port.send({ type: "ask", tabId: 1, question: "When?" });
     await waitFor(() => releases.length === 1);
     const before = platform.sessionWrites;
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(platform.sessionWrites).toBeGreaterThan(before + 2);
+    // Waited for, not slept on: a loaded machine fires the 2 ms heartbeat late, never not at all.
+    await waitFor(() => platform.sessionWrites > before + 2);
     releases.splice(0).forEach((release) => release());
     await waitFor(() => port.runEvents().some((event) => event.type === "answer-done"));
     await new Promise((resolve) => setTimeout(resolve, 5));
     const after = platform.sessionWrites;
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(platform.sessionWrites).toBe(after);
+  });
+});
+
+describe("selection summaries and the right-click menu", () => {
+  const SELECTED = "  The weir at Carrick blocks migrating salmon.\n\n  Removing it would cost   1.2 million pounds and reopen 40 km of river.  ";
+  const PAGE_INFO = { title: "River survey", lang: "en" };
+
+  /** A tab showing PAGE_URL whose content script answers by message type. */
+  function tab(
+    overrides: { selection?: (frameId: number | undefined) => unknown; article?: unknown; url?: () => unknown } = {},
+  ): NonNullable<FakePlatformOptions["respond"]> {
+    return (message, frameId) => {
+      switch (message.type) {
+        case "get-page-url":
+          return overrides.url ? overrides.url() : URL_RESPONSE;
+        case "extract-article":
+          return overrides.article ?? ARTICLE;
+        case "get-selection":
+          return overrides.selection ? overrides.selection(frameId) : { text: SELECTED, ...PAGE_INFO };
+        case "get-selection-length":
+          return { chars: 97 };
+        default:
+          return new Error(`unexpected ${message.type}`);
+      }
+    };
+  }
+
+  function watch(platform: FakePlatform, tabId = 1): FakePort {
+    const port = platform.openPort();
+    port.send({ type: "watch", tabId, url: PAGE_URL, watchId: 1 });
+    return port;
+  }
+
+  it("creates the two menu items when the background starts", () => {
+    const platform = new FakePlatform();
+    start(platform, new FakeEngine());
+    expect(platform.menus).toEqual([
+      [
+        { id: "summarize-selection", title: "Summarize selection with Offline TL;DR", contexts: ["selection"] },
+        // On selected text too: a right-click on macOS selects the word under the cursor.
+        { id: "summarize-page", title: "Summarize page with Offline TL;DR", contexts: ["page", "selection"] },
+      ],
+    ]);
+  });
+
+  it("opens the panel in the click itself, before the page is asked anything, then summarizes the page", async () => {
+    const platform = new FakePlatform({ respond: tab() });
+    const engine = new FakeEngine(["Page summary."]);
+    start(platform, engine);
+    const port = watch(platform);
+    platform.clickMenu({ menuItemId: "summarize-page" });
+    // Synchronously, while the click's user gesture lasts.
+    expect(platform.openedPanels).toEqual([{ tabId: 1, windowId: 7 }]);
+    expect(platform.tabMessages).toEqual([]);
+    await waitForSettled(port);
+    expect(platform.tabMessages).toEqual([{ type: "get-page-url" }, { type: "extract-article" }]);
+    expect(engine.requests[0]).not.toHaveProperty("source");
+    expect(platform.persistedStates()["1"]).toMatchObject({ status: { kind: "done" }, markdown: "Page summary.", auto: false });
+    expect(platform.persistedStates()["1"]).not.toHaveProperty("source");
+  });
+
+  it("summarizes the selection from the frame clicked in, as a passage under the page's title", async () => {
+    const platform = new FakePlatform({ respond: tab() });
+    const engine = new FakeEngine(["Selection ", "summary."]);
+    start(platform, engine);
+    const port = watch(platform);
+    platform.clickMenu({ menuItemId: "summarize-selection", selectionText: "menu copy" });
+    expect(platform.openedPanels).toEqual([{ tabId: 1, windowId: 7 }]);
+    await waitForSettled(port);
+
+    expect(platform.tabMessages).toEqual([{ type: "get-page-url" }, { type: "get-selection" }]);
+    expect(engine.requests).toHaveLength(1);
+    expect(engine.requests[0]).toMatchObject({
+      source: "selection",
+      article: {
+        title: "River survey",
+        lang: "en",
+        text: "The weir at Carrick blocks migrating salmon.\n\nRemoving it would cost 1.2 million pounds and reopen 40 km of river.",
+      },
+    });
+    expect(port.runEvents()[0]).toEqual({ type: "phase", phase: "extracting", auto: false, source: "selection" });
+    expect(port.runEvents()).toContainEqual({ type: "article", title: "River survey", truncated: false });
+    expect(platform.persistedStates()["1"]).toMatchObject({ source: "selection", title: "River survey", markdown: "Selection summary.", status: { kind: "done" } });
+  });
+
+  it("uses the menu's text for a selection in a frame without the content script, under the top page's title", async () => {
+    const platform = new FakePlatform({
+      respond: tab({ selection: (frameId) => (frameId === 3 ? new Error("no receiver") : { text: "", ...PAGE_INFO }) }),
+    });
+    const engine = new FakeEngine(["ok"]);
+    start(platform, engine);
+    const port = watch(platform);
+    const framed = "A passage in an embedded frame, long enough to be worth a summary of its own, about eighty characters.";
+    platform.clickMenu({ menuItemId: "summarize-selection", frameId: 3, selectionText: framed });
+    await waitForSettled(port);
+    expect(platform.tabMessageFrames.slice(1)).toEqual([3, undefined]);
+    // The frame is asked once and never injected into; the top frame gives the page's title.
+    expect(platform.injectedTabs).toEqual([]);
+    expect(engine.requests[0]?.article).toEqual({ title: "River survey", lang: "en", text: framed });
+  });
+
+  it("falls back to the menu's text when the content script finds no selection", async () => {
+    const platform = new FakePlatform({ respond: tab({ selection: () => ({ text: "", title: "River survey" }) }) });
+    const engine = new FakeEngine(["ok"]);
+    start(platform, engine);
+    const port = watch(platform);
+    platform.clickMenu({ menuItemId: "summarize-selection", selectionText: SELECTED });
+    await waitForSettled(port);
+    expect(engine.requests[0]?.article.text).toBe(
+      "The weir at Carrick blocks migrating salmon.\n\nRemoving it would cost 1.2 million pounds and reopen 40 km of river.",
+    );
+    expect(engine.requests[0]?.article).not.toHaveProperty("lang");
+  });
+
+  it("never stands the menu's text in for a selection the page refused to read (a password field)", async () => {
+    const platform = new FakePlatform({ respond: tab({ selection: () => ({ text: "", ...PAGE_INFO, blocked: true }) }) });
+    const engine = new FakeEngine(["never"]);
+    start(platform, engine);
+    const port = watch(platform);
+    platform.clickMenu({ menuItemId: "summarize-selection", selectionText: SELECTED });
+    await waitForSettled(port);
+    expect(engine.requests).toEqual([]);
+    expect(port.runEvents().at(-1)).toEqual({ type: "error", code: "selection-too-short", message: "Select a longer passage to summarize." });
+  });
+
+  it("keeps the tab's summary and its thread when a selection is too short to summarize", async () => {
+    const turn: ChatTurn = { question: "Q?", answer: "A.", status: "done", excerpted: false };
+    const stored: TabSummaryState = { url: PAGE_URL, status: { kind: "done" }, title: "T", truncated: false, markdown: "Page summary.", auto: false, chat: [turn] };
+    const platform = new FakePlatform({
+      respond: tab({ selection: () => ({ text: "word", ...PAGE_INFO }) }),
+      session: { "tab-state": { "1": stored } },
+    });
+    const engine = new FakeEngine(["never"]);
+    start(platform, engine);
+    const port = watch(platform);
+    await waitFor(() => port.snapshots().length === 1);
+    platform.clickMenu({ menuItemId: "summarize-selection", selectionText: "word" });
+    await waitForSettled(port);
+    expect(engine.requests).toEqual([]);
+    expect(platform.persistedStates()["1"]).toEqual(stored);
+    // The panel, which cleared its view for the run, gets the summary back before the reason.
+    expect(port.snapshots().at(-1)).toEqual(stored);
+    expect(port.runEvents().at(-1)).toEqual({ type: "error", code: "selection-too-short", message: "Select a longer passage to summarize." });
+  });
+
+  it("drops another page's entry when a selection on this one is too short", async () => {
+    const elsewhere: TabSummaryState = { url: "https://example.com/elsewhere", status: { kind: "done" }, title: "T", truncated: false, markdown: "Other page.", auto: false, chat: [] };
+    const platform = new FakePlatform({
+      respond: tab({ selection: () => ({ text: "word", ...PAGE_INFO }) }),
+      session: { "tab-state": { "1": elsewhere } },
+    });
+    const engine = new FakeEngine(["never"]);
+    start(platform, engine);
+    const port = platform.openPort();
+    port.send({ type: "watch", tabId: 1, url: "https://example.com/elsewhere", watchId: 1 });
+    await waitFor(() => port.snapshots().length === 1);
+    platform.clickMenu({ menuItemId: "summarize-selection", selectionText: "word" });
+    await waitForSettled(port);
+    expect(platform.persistedStates()["1"]).toBeUndefined();
+    expect(port.snapshots().at(-1)).toBeNull();
+    expect(port.runEvents().at(-1)).toEqual({ type: "error", code: "selection-too-short", message: "Select a longer passage to summarize." });
+  });
+
+  it("leaves a running page summary running when a selection from the menu is too short", async () => {
+    const releases: (() => void)[] = [];
+    const gate = () => new Promise<void>((resolve) => releases.push(resolve));
+    const platform = new FakePlatform({ respond: tab({ selection: () => ({ text: "word", ...PAGE_INFO }) }) });
+    const engine = new FakeEngine(["Page ", "summary."], undefined, undefined, gate);
+    start(platform, engine);
+    const port = watch(platform);
+    await waitFor(() => port.snapshots().length === 1);
+    port.send({ type: "start", tabId: 1, auto: false });
+    await waitFor(() => releases.length === 1);
+    platform.clickMenu({ menuItemId: "summarize-selection", selectionText: "word" });
+    await waitFor(() => port.runEvents().some((event) => event.type === "error"));
+    expect(engine.signal?.aborted).toBe(false);
+    while (!port.runEvents().some((event) => event.type === "done")) {
+      releases.splice(0).forEach((release) => release());
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    expect(platform.persistedStates()["1"]).toMatchObject({ status: { kind: "done" }, markdown: "Page summary." });
+    // No notice is left to replay under the finished summary.
+    const later = watch(platform);
+    await waitFor(() => later.snapshots().length === 1);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(later.runEvents()).toEqual([]);
+  });
+
+  it("tells a panel that starts watching later why, and keeps auto mode off the page until the reader runs", async () => {
+    const platform = new FakePlatform({ respond: tab({ selection: () => ({ text: "word", ...PAGE_INFO }) }) });
+    const engine = new FakeEngine(["Auto summary."]);
+    start(platform, engine);
+    // The menu click opens the panel, which is not watching yet.
+    platform.clickMenu({ menuItemId: "summarize-selection", selectionText: "word" });
+    await waitFor(() => platform.tabMessages.length === 2);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const port = watch(platform);
+    await waitFor(() => port.runEvents().length === 1);
+    expect(port.snapshots()).toEqual([null]);
+    expect(port.runEvents()).toEqual([{ type: "error", code: "selection-too-short", message: "Select a longer passage to summarize." }]);
+    // Told once: a later visit shows the tab as it is.
+    const revisit = watch(platform);
+    await waitFor(() => revisit.snapshots().length === 1);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(revisit.runEvents()).toEqual([]);
+    revisit.disconnect();
+    // The panel's auto mode, finding nothing stored, asks for the page: not now.
+    port.send({ type: "start", tabId: 1, auto: true });
+    await waitFor(() => port.runEvents().length === 2);
+    expect(engine.requests).toEqual([]);
+    // A later visit's auto run is held off as quietly: no old reason again.
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now + 6_000);
+    try {
+      const snapshots = port.snapshots().length;
+      port.send({ type: "start", tabId: 1, auto: true });
+      await waitFor(() => port.snapshots().length === snapshots + 1);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(port.runEvents()).toHaveLength(2);
+      expect(engine.requests).toEqual([]);
+    } finally {
+      clock.mockRestore();
+    }
+    // The reader's own Summarize runs, and clears the notice.
+    port.send({ type: "start", tabId: 1, auto: false });
+    await waitFor(() => port.runEvents().some((event) => event.type === "done"));
+    expect(engine.requests).toHaveLength(1);
+    const later = watch(platform);
+    await waitFor(() => later.snapshots().length === 1);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(later.runEvents()).toEqual([]);
+  });
+
+  it("asks for a longer passage when the selection is short or gone, and asks the model nothing", async () => {
+    for (const text of ["Too short to summarize.", ""]) {
+      const platform = new FakePlatform({ respond: tab({ selection: () => ({ text, ...PAGE_INFO }) }) });
+      const engine = new FakeEngine(["never"]);
+      start(platform, engine);
+      const port = watch(platform);
+      platform.clickMenu({ menuItemId: "summarize-selection" });
+      await waitForSettled(port);
+      expect(engine.requests).toEqual([]);
+      expect(port.runEvents().at(-1)).toEqual({ type: "error", code: "selection-too-short", message: "Select a longer passage to summarize." });
+      // Nothing was summarized, so the tab holds nothing new.
+      expect(platform.persistedStates()["1"]).toBeUndefined();
+    }
+  });
+
+  it("summarizes the selection when the panel's button asks, reading the top frame", async () => {
+    const platform = new FakePlatform({ respond: tab() });
+    const engine = new FakeEngine(["ok"]);
+    start(platform, engine);
+    const port = watch(platform);
+    port.send({ type: "start", tabId: 1, auto: false, source: "selection" });
+    await waitForSettled(port);
+    expect(platform.openedPanels).toEqual([]);
+    expect(platform.tabMessages[1]).toEqual({ type: "get-selection" });
+    expect(platform.tabMessageFrames[1]).toBeUndefined();
+    expect(engine.requests[0]?.source).toBe("selection");
+  });
+
+  it("never summarizes a selection in an auto run", async () => {
+    const platform = new FakePlatform({ respond: tab() });
+    const engine = new FakeEngine(["ok"]);
+    start(platform, engine);
+    const port = watch(platform);
+    port.send({ type: "start", tabId: 1, auto: true, source: "selection" });
+    await waitForSettled(port);
+    expect(platform.tabMessages).toEqual([{ type: "get-page-url" }, { type: "extract-article" }]);
+    expect(engine.requests[0]).not.toHaveProperty("source");
+  });
+
+  it("lets no auto run replace a selection run the menu started, while it runs", async () => {
+    const releases: (() => void)[] = [];
+    const gate = () => new Promise<void>((resolve) => releases.push(resolve));
+    const platform = new FakePlatform({ respond: tab() });
+    const engine = new FakeEngine(["one", "two"], undefined, { state: "ok", models: [] }, gate);
+    start(platform, engine);
+    const port = watch(platform);
+    platform.clickMenu({ menuItemId: "summarize-selection" });
+    // The panel the click opened decides to auto-summarize before the selection run has an entry.
+    port.send({ type: "start", tabId: 1, auto: true });
+    await waitFor(() => releases.length === 1);
+    expect(port.snapshots().length).toBe(2);
+    while (!port.runEvents().some((event) => event.type === "done")) {
+      releases.splice(0).forEach((release) => release());
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    expect(engine.requests).toHaveLength(1);
+    expect(engine.requests[0]?.source).toBe("selection");
+    expect(platform.tabMessages.filter((message) => (message as { type: string }).type === "extract-article")).toEqual([]);
+    expect(platform.persistedStates()["1"]).toMatchObject({ source: "selection", markdown: "onetwo", status: { kind: "done" } });
+  });
+
+  it("lets no auto run replace a finished selection summary of the same page", async () => {
+    const platform = new FakePlatform({ respond: tab() });
+    const engine = new FakeEngine(["ok"]);
+    start(platform, engine);
+    const port = watch(platform);
+    platform.clickMenu({ menuItemId: "summarize-selection" });
+    await waitForSettled(port);
+    const before = platform.persistedStates()["1"];
+    const sent = port.received.length;
+    port.send({ type: "start", tabId: 1, auto: true });
+    await waitFor(() => port.received.length > sent);
+    expect(port.received.slice(sent)).toEqual([{ type: "tab-state", watchId: 1, tabId: 1, state: before }]);
+    expect(engine.requests).toHaveLength(1);
+    expect(platform.persistedStates()["1"]).toEqual(before);
+  });
+
+  it("summarizes the whole page on Summarize after a selection summary, keeping the thread", async () => {
+    const platform = new FakePlatform({ respond: tab() });
+    const engine = new FakeEngine(["ok"]);
+    start(platform, engine);
+    const port = watch(platform);
+    platform.clickMenu({ menuItemId: "summarize-selection" });
+    await waitForSettled(port);
+    port.send({ type: "ask", tabId: 1, question: "When?" });
+    await waitFor(() => port.runEvents().some((event) => event.type === "answer-done"));
+    port.send({ type: "start", tabId: 1, auto: false });
+    await waitFor(() => port.runEvents().filter((event) => event.type === "done").length === 2);
+    expect(engine.requests.at(-1)).not.toHaveProperty("source");
+    const stored = platform.persistedStates()["1"];
+    expect(stored).not.toHaveProperty("source");
+    expect(stored?.chat?.map((turn) => turn.question)).toEqual(["When?"]);
+  });
+
+  it("puts the selection summary back when a page re-summarize of it is stopped, and the page summary back when a selection one is", async () => {
+    for (const [first, second] of [
+      ["selection", "page"],
+      ["page", "selection"],
+    ] as const) {
+      const releases: (() => void)[] = [];
+      let gated = false;
+      const gate = () => (gated ? new Promise<void>((resolve) => releases.push(resolve)) : Promise.resolve());
+      const platform = new FakePlatform({ respond: tab() });
+      const engine = new FakeEngine(["one", "two"], undefined, { state: "ok", models: [] }, gate);
+      start(platform, engine);
+      const port = watch(platform);
+      port.send(first === "selection" ? { type: "start", tabId: 1, auto: false, source: "selection" } : { type: "start", tabId: 1, auto: false });
+      await waitForSettled(port);
+      const before = platform.persistedStates()["1"];
+      expect(before?.source).toBe(first === "selection" ? "selection" : undefined);
+
+      gated = true;
+      port.send(second === "selection" ? { type: "start", tabId: 1, auto: false, source: "selection" } : { type: "start", tabId: 1, auto: false });
+      await waitFor(() => releases.length === 1);
+      expect(platform.persistedStates()["1"]?.status.kind).toBe("running");
+      port.send({ type: "cancel", tabId: 1 });
+      await waitFor(() => platform.persistedStates()["1"]?.status.kind === "done");
+      releases.splice(0).forEach((release) => release());
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      expect(platform.persistedStates()["1"]).toEqual(before);
+    }
+  });
+
+  it("answers a question under a selection summary from the whole page, without calling the selection's summary the page's", async () => {
+    const filler = Array.from({ length: 80 }, (_, i) => `Routine paragraph ${i} ${"word ".repeat(60).trim()}.`);
+    const text = [...filler.slice(0, 40), "The fish pass would cost 400,000 pounds.", ...filler.slice(40)].join("\n\n");
+    const platform = new FakePlatform({ respond: tab({ article: { ok: true, article: { title: "T", text } } }) });
+    const engine = new FakeEngine(["About 400,000 pounds."]);
+    engine.contextTokens = 8192;
+    start(platform, engine);
+    const port = watch(platform);
+    platform.clickMenu({ menuItemId: "summarize-selection" });
+    await waitForSettled(port);
+    port.send({ type: "ask", tabId: 1, question: "What would the fish pass cost?" });
+    await waitFor(() => port.runEvents().some((event) => event.type === "answer-done"));
+    const request = engine.requests.at(-1);
+    expect(request?.pass).toMatchObject({ kind: "answer", excerpted: true });
+    expect(request?.pass).not.toHaveProperty("summary");
+    expect(request?.article.text).toContain("The fish pass would cost 400,000 pounds.");
+    expect(request).not.toHaveProperty("source");
+  });
+
+  it("restores a selection summary after a restart, marked as one", async () => {
+    const platform = new FakePlatform({ respond: tab() });
+    start(platform, new FakeEngine(["ok"]));
+    const port = watch(platform);
+    platform.clickMenu({ menuItemId: "summarize-selection" });
+    await waitForSettled(port);
+    const restarted = new FakePlatform({ respond: tab(), session: Object.fromEntries(platform.session) });
+    start(restarted, new FakeEngine());
+    const again = watch(restarted);
+    await waitFor(() => again.snapshots().length === 1);
+    expect(again.snapshots()[0]).toMatchObject({ source: "selection", markdown: "ok" });
+  });
+
+  it("tells the panel the selection's length, never its text, and 0 when the tab cannot say", async () => {
+    const platform = new FakePlatform({ respond: tab() });
+    start(platform, new FakeEngine());
+    expect(await platform.dispatch({ type: "get-selection-length", tabId: 1 })).toEqual({ chars: 97 });
+    expect(platform.tabMessages).toEqual([{ type: "get-selection-length" }]);
+    const unreachable = new FakePlatform({ respond: () => new Error("no receiver") });
+    start(unreachable, new FakeEngine());
+    expect(await unreachable.dispatch({ type: "get-selection-length", tabId: 1 })).toEqual({ chars: 0 });
+    expect(unreachable.injectedTabs).toEqual([]);
+  });
+
+  it("does nothing for a click outside a tab or on another item", () => {
+    const platform = new FakePlatform({ respond: tab() });
+    start(platform, new FakeEngine());
+    platform.clickMenu({ menuItemId: "summarize-page", tabId: undefined });
+    platform.clickMenu({ menuItemId: "something-else" });
+    expect(platform.openedPanels).toEqual([]);
   });
 });

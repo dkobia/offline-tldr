@@ -25,6 +25,13 @@ export interface ExtractedArticle {
  */
 export type SummaryFormat = "bullets" | "executive" | "one-liner" | "custom";
 
+/**
+ * What a summary is of: the page's extracted article, or a passage the
+ * reader selected on the page (selectionArticle). The prompt names a
+ * selection as a passage; a page's wording is unchanged.
+ */
+export type SummarySource = "page" | "selection";
+
 export interface SummaryRequest {
   article: ExtractedArticle;
   format: SummaryFormat;
@@ -43,6 +50,8 @@ export interface SummaryRequest {
   maxOutputTokens?: number;
   /** Which pass of a long article this is, or an answer to a question; absent for a single-pass summary. */
   pass?: SummaryPass;
+  /** What the summary is of; absent means the page. Answer passes ignore it. */
+  source?: SummarySource;
 }
 
 /**
@@ -119,6 +128,7 @@ export {
   type SummaryRun,
 } from "./summarize";
 export { pageKey } from "./page-key";
+export { selectionArticle, normalizeSelection, readSelection, selectionBlocked, selectionNoticeDue, MIN_SELECTION_CHARS, type SelectionPage } from "./selection";
 export {
   planAnswer,
   ANSWER_HISTORY_SHARE,

@@ -403,6 +403,38 @@
         }
       ]
     },
+    "river/selection-bullets": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions ab2c0875c0b5df97": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-5966cal05esst61z12qn69\",\"object\":\"chat.completion.chunk\",\"created\":1797000012,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* The Carrick weir, built in 1858, blocks migrating salmon except during high flows.\\n* No salmon redds were found upstream of the weir.\\n* Field teams used standard equipment and maintained consistent routines, recording weather, flow, and bank conditions.\\n* Volunteers assisted with the survey and learned to identify common invertebrates.\\n* Landowner cooperation allowed for consistent access, with some visits rescheduled to protect livestock.\\n* Variable weather and water levels occasionally delayed sampling.\\n* Habitat notes provide a baseline for monitoring future environmental changes.\\n* Phosphate levels exceeded standards within 2km downstream of the Dunmore sewage works outfall, causing dense algae growth.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-5966cal05esst61z12qn69\",\"object\":\"chat.completion.chunk\",\"created\":1797000012,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "river/selection-one-liner": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 1b4099b56f5b3c12": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-r8jj4994fvs76l9yh2mp\",\"object\":\"chat.completion.chunk\",\"created\":1797000018,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"The survey found that the Carrick weir blocks migrating salmon and no redds were located upstream, while phosphate levels exceeded environmental standards within two kilometers downstream of the Dunmore sewage works outfall.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-r8jj4994fvs76l9yh2mp\",\"object\":\"chat.completion.chunk\",\"created\":1797000018,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
     "sourdough/bullets": {
       "GET /api/v0/models": [
         {
@@ -528,6 +560,38 @@
           "status": 200,
           "contentType": "text/event-stream",
           "body": "data: {\"id\":\"chatcmpl-h9xsjhwgqvq2642di7wjbx\",\"object\":\"chat.completion.chunk\",\"created\":1796901432,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"The notes app uses vector clocks and a three-way merge to resolve offline edits, creating conflict copies for concurrent paragraph changes while employing last-writer-wins for metadata and tombstones to manage deletions.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-h9xsjhwgqvq2642di7wjbx\",\"object\":\"chat.completion.chunk\",\"created\":1796901432,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "sync/selection-bullets": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 791b62f7ff21ab08": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-8tswzhgyecb08mn7g9ntd54\",\"object\":\"chat.completion.chunk\",\"created\":1797000021,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* Concurrent text edits are combined using a three-way merge against the last shared version.\\n* Changes made to different paragraphs are merged cleanly.\\n* If the same paragraph is edited simultaneously, a conflict copy is created to prevent data loss.\\n* Metadata such as titles and colors follow a \\\"last-writer-wins\\\" rule.\\n* Conflicts in metadata are resolved using vector clocks and device IDs as tie-breakers.\\n\\n| Attribute | Conflict Resolution Method |\\n| :--- | :--- |\\n| Text Content | Three-way merge / Conflict copy |\\n| Metadata (Title, Color, Pin) | Last-writer-wins |\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-8tswzhgyecb08mn7g9ntd54\",\"object\":\"chat.completion.chunk\",\"created\":1797000021,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "sync/selection-one-liner": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 8cd703c3e1edbbae": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-ig842b5beul24864t9qsqq\",\"object\":\"chat.completion.chunk\",\"created\":1797000025,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"The app resolves concurrent text edits using a three-way merge that creates conflict copies for overlapping changes, while metadata updates follow a last-writer-wins approach based on vector clocks and device IDs.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-ig842b5beul24864t9qsqq\",\"object\":\"chat.completion.chunk\",\"created\":1797000025,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
         }
       ]
     },

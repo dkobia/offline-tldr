@@ -14,6 +14,8 @@ export interface RunView {
   done: boolean;
   /** Whether an auto run produced it; auto runs render expected errors quietly. */
   auto: boolean;
+  /** The summary is of the reader's selection, not the whole page. */
+  selection: boolean;
   title: string;
   truncated: boolean;
   markdown: string;
@@ -22,7 +24,7 @@ export interface RunView {
 }
 
 export function emptyView(): RunView {
-  return { running: false, done: false, auto: false, title: "", truncated: false, markdown: "", chat: [] };
+  return { running: false, done: false, auto: false, selection: false, title: "", truncated: false, markdown: "", chat: [] };
 }
 
 export function viewFromState(state: TabSummaryState | null): RunView {
@@ -33,6 +35,7 @@ export function viewFromState(state: TabSummaryState | null): RunView {
     running: state.status.kind === "running",
     done: state.status.kind === "done",
     auto: state.auto,
+    selection: state.source === "selection",
     title: state.title,
     truncated: state.truncated,
     markdown: state.markdown,
@@ -57,7 +60,7 @@ export function applyRunEvent(view: RunView, event: SummarizeEvent): RunView {
   switch (event.type) {
     case "phase":
       return event.phase === "extracting"
-        ? { ...emptyView(), running: true, auto: event.auto, chat: view.chat.filter((turn) => turn.status === "done") }
+        ? { ...emptyView(), running: true, auto: event.auto, selection: event.source === "selection", chat: view.chat.filter((turn) => turn.status === "done") }
         : { ...view, running: true, done: false };
     case "article":
       return { ...view, title: event.title, truncated: event.truncated, markdown: "" };
@@ -66,7 +69,9 @@ export function applyRunEvent(view: RunView, event: SummarizeEvent): RunView {
     case "done":
       return { ...view, running: false, done: true };
     case "error":
-      return { ...view, running: false, done: false };
+      // A selection too short to summarize stopped and replaced nothing: the
+      // view given back just before stands, still running or still finished.
+      return event.code === "selection-too-short" ? view : { ...view, running: false, done: false };
     case "ask":
       return { ...view, chat: [...view.chat.filter(settled), { question: event.question, answer: "", status: "reading", excerpted: false }] };
     case "answer-start":
@@ -108,10 +113,10 @@ export function awaitingSummary(view: RunView): boolean {
   return view.running && view.markdown.length === 0;
 }
 
-/** The run status line: the phase, and for a long page which pass it is on. */
-export function runStatusText(phase: "extracting" | "summarizing", progress?: SummarizeProgress): string {
+/** The run status line: the phase, and for a long page (or selection) which pass it is on. */
+export function runStatusText(phase: "extracting" | "summarizing", progress?: SummarizeProgress, selection = false): string {
   if (phase === "extracting") {
-    return "Reading page…";
+    return selection ? "Reading selection…" : "Reading page…";
   }
   switch (progress?.kind) {
     case undefined:

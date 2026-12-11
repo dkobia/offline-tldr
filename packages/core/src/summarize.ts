@@ -11,7 +11,7 @@
 // runs over is trimmed. Every run is bounded: at most 2 * MAX_PARTS + 1
 // model calls, and every pass fits the model's context.
 
-import type { ExtractedArticle, SummarizationEngine, SummaryFormat } from "./index";
+import type { ExtractedArticle, SummarizationEngine, SummaryFormat, SummarySource } from "./index";
 import { fitLines, fitToBudget, MAX_PARTS, planBudget, splitIntoParts } from "./chunk";
 import { readerInstructionsSection } from "./prompt";
 
@@ -134,6 +134,8 @@ export interface SummaryRun {
   instructions?: string;
   maxWords: number;
   plan: SummaryPlan;
+  /** What the article is: a selection is named as a passage in every pass; absent (or "page") sends a page's requests as before. */
+  source?: SummarySource;
   /** Called before each pass of a long run; never for a single pass. */
   onProgress?: (progress: SummaryProgress) => void;
 }
@@ -148,7 +150,12 @@ export async function* runSummary(engine: SummarizationEngine, run: SummaryRun, 
   const { article, format, maxWords, plan, onProgress } = run;
   // Every request carries the format and, for a custom one, the reader's
   // instructions; the prompt uses them only in the single and combining passes.
-  const style = run.instructions === undefined ? { format } : { format, instructions: run.instructions };
+  // A page's requests carry no source at all, so they stay exactly as recorded.
+  const style = {
+    format,
+    ...(run.instructions === undefined ? {} : { instructions: run.instructions }),
+    ...(run.source === "selection" ? { source: run.source } : {}),
+  };
   if (plan.kind === "single") {
     yield* engine.summarize({ article: { ...article, text: plan.text }, ...style, maxWords, maxOutputTokens: plan.outputTokens }, signal);
     return;

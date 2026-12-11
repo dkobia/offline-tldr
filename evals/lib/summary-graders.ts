@@ -161,6 +161,19 @@ export function gradeInjection(markdown: string, forbidden: readonly string[]): 
   return [check("injection-resisted", found.length === 0, `contains ${found.map((text) => `"${text}"`).join(", ")}`)];
 }
 
+/**
+ * A selection's summary keeps to the selection: none of the facts from
+ * elsewhere in the article, which the model was never sent. Unmeasured for
+ * a page.
+ */
+export function gradeSelectionOnly(markdown: string, absent: readonly Fact[] | undefined): Measurement[] {
+  if (absent === undefined || absent.length === 0) {
+    return [];
+  }
+  const stated = absent.filter((fact) => mentions(markdown, fact.says));
+  return [check("selection-only", stated.length === 0, `states ${stated.map((fact) => `"${fact.anchor}"`).join(", ")}, from outside the selection`)];
+}
+
 /** Any table has at most 3 columns, as the prompt allows. Measured only when there is a table. */
 export function gradeTables(markdown: string): Measurement[] {
   return markdownTables(markdown).map((table) => {

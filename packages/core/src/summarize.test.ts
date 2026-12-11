@@ -194,6 +194,24 @@ describe("runSummary", () => {
     expect(builtIn.requests.every((request) => !("instructions" in request))).toBe(true);
   });
 
+  it("marks every pass of a selection as one, and sends no source for a page", async () => {
+    const single = new FakeEngine(() => ["ok"]);
+    await collect(runSummary(single, { ...meta, source: "selection", plan: planSummary({ text: "Short body.", contextTokens: 8192, maxWords: 150 }) }));
+    expect(single.requests).toEqual([expect.objectContaining({ source: "selection" })]);
+    expect(single.requests[0]?.pass).toBeUndefined();
+
+    const long = new FakeEngine((request) => (request.pass?.kind === "notes" ? ["- note"] : ["ok"]));
+    await collect(runSummary(long, { ...meta, source: "selection", plan: plan() }));
+    expect(long.requests.length).toBeGreaterThan(2);
+    expect(long.requests.every((request) => request.source === "selection")).toBe(true);
+
+    for (const source of [undefined, "page"] as const) {
+      const page = new FakeEngine((request) => (request.pass?.kind === "notes" ? ["- note"] : ["ok"]));
+      await collect(runSummary(page, { ...meta, ...(source === undefined ? {} : { source }), plan: plan() }));
+      expect(page.requests.every((request) => !("source" in request))).toBe(true);
+    }
+  });
+
   it("takes notes on each part in order, then streams only the combining pass", async () => {
     const long = plan();
     if (long.kind !== "parts") throw new Error("expected parts");

@@ -89,7 +89,9 @@ export type BackgroundRequest =
     }
   | { type: "probe-engine"; settings: Settings }
   | { type: "get-active-page" }
-  | { type: "get-tab-state"; tabId: number; url: string };
+  | { type: "get-tab-state"; tabId: number; url: string }
+  /** How long the tab's selection is, in characters; never its text. */
+  | { type: "get-selection-length"; tabId: number };
 
 export interface GetSettingsResponse {
   settings: Settings;
@@ -117,6 +119,11 @@ export interface GetActivePageResponse {
   page: ActivePage | null;
 }
 
+/** 0 when nothing is selected or the tab's content script is unreachable. */
+export interface SelectionLengthResponse {
+  chars: number;
+}
+
 // ---- Background -> content ----------------------------------------------------------
 
 export interface ExtractArticleRequest {
@@ -133,6 +140,28 @@ export interface GetPageUrlRequest {
 
 export interface GetPageUrlResponse {
   url: string;
+}
+
+/**
+ * The reader's selection, read only when a run of it starts (a menu click
+ * or the panel's button). The page's title and language go with it.
+ */
+export interface GetSelectionRequest {
+  type: "get-selection";
+}
+
+export interface GetSelectionResponse {
+  /** The selected text, trimmed; empty when nothing is selected. */
+  text: string;
+  title: string;
+  lang?: string;
+  /** Set when the page refused to read the selection (a password or other non-text input has focus): no other copy of the text may be used. */
+  blocked?: true;
+}
+
+/** The selection's length only, for the panel to decide whether to offer "Summarize selection". */
+export interface GetSelectionLengthRequest {
+  type: "get-selection-length";
 }
 
 // ---- Content -> extension pages -----------------------------------------------------
@@ -153,6 +182,17 @@ export interface PageChangedNotice {
  */
 export interface SettingsChangedNotice {
   type: "settings-changed";
+}
+
+/**
+ * Broadcast by the content script when the selection's length crosses
+ * MIN_SELECTION_CHARS either way, or changes above it (debounced). It
+ * carries the length only, never the text; the open panel shows or hides
+ * "Summarize selection" for its tab, the background ignores it.
+ */
+export interface SelectionChangedNotice {
+  type: "selection-changed";
+  chars: number;
 }
 
 // ---- Per-tab summary state ----------------------------------------------------------
@@ -193,6 +233,8 @@ export interface TabSummaryState {
   markdown: string;
   /** Whether an auto run produced it; auto runs render expected errors quietly. */
   auto: boolean;
+  /** Set when the summary is of the reader's selection rather than the whole page. */
+  source?: "selection";
   /** Questions about the page, oldest first. Absent in entries stored by an older version, which means none. */
   chat?: ChatTurn[];
 }
@@ -213,12 +255,14 @@ export const SUMMARIZE_PORT = "summarize";
  * panel cannot see one (browser-internal pages) the background asks the tab
  * itself. Runs are keyed to tabs, not ports: disconnecting only unsubscribes,
  * and `cancel` is how a run is actually stopped, a summary or an answer.
+ * `start` with `source: "selection"` summarizes the tab's selection instead
+ * of the page (never an auto run).
  * `ask` asks a question about the tab's page once its summary is done;
  * `clear-chat` empties the tab's thread, stopping an answer in progress.
  */
 export type SummarizeCommand =
   | { type: "watch"; tabId: number; url?: string; watchId: number }
-  | { type: "start"; tabId: number; auto: boolean }
+  | { type: "start"; tabId: number; auto: boolean; source?: "selection" }
   | { type: "cancel"; tabId: number }
   | { type: "ask"; tabId: number; question: string }
   | { type: "clear-chat"; tabId: number };
@@ -239,11 +283,13 @@ export type SummarizeErrorCode =
   /** The browser's built-in model is not downloaded, still downloading, or not supported on this device. */
   | "model-unavailable"
   | "empty-summary"
+  /** A selection run found no selection, or one shorter than MIN_SELECTION_CHARS. */
+  | "selection-too-short"
   | "engine-error";
 
 export type SummarizeEvent =
-  /** "extracting" opens a run; it carries the run's mode so a watcher synced to an older snapshot adopts it. */
-  | { type: "phase"; phase: "extracting"; auto: boolean }
+  /** "extracting" opens a run; it carries the run's mode (and a selection's source) so a watcher synced to an older snapshot adopts it. */
+  | { type: "phase"; phase: "extracting"; auto: boolean; source?: "selection" }
   /** Repeated with progress for each pass of a long page: each part's notes, then combining them. */
   | { type: "phase"; phase: "summarizing"; progress?: SummarizeProgress }
   | { type: "article"; title: string; truncated: boolean }

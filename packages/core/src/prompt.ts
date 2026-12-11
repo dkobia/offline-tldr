@@ -1,7 +1,7 @@
 // Builds the system/user message pair for a summarization request.
 // Pure string assembly; engines decide how the pair maps onto their API.
 
-import type { AnswerPass, ChatExchange, SummaryFormat, SummaryRequest } from "./index";
+import type { AnswerPass, ChatExchange, SummaryFormat, SummaryRequest, SummarySource } from "./index";
 
 export interface PromptParts {
   system: string;
@@ -20,24 +20,27 @@ export function buildPrompt(request: SummaryRequest): PromptParts {
   if (pass?.kind === "answer") {
     return buildAnswerPrompt(request, pass);
   }
+  // A selection is named as what it is, a passage the reader selected; a
+  // page's wording (absent source) is what every recorded summary was asked.
+  const words = SOURCE_WORDS[request.source ?? "page"];
   const parts: string[] = [];
-  let label = "Article";
+  let label = words.label;
   switch (pass?.kind) {
     case undefined:
-      parts.push(formatInstruction(format, maxWords, "the article below"));
+      parts.push(formatInstruction(format, maxWords, words.subject));
       parts.push(...readerInstructions(request));
       break;
     case "notes":
-      parts.push(notesInstruction(pass.part, pass.parts, pass.words));
-      label = `Article part ${pass.part} of ${pass.parts}`;
+      parts.push(notesInstruction(pass.part, pass.parts, pass.words, words.noun));
+      label = `${words.label} part ${pass.part} of ${pass.parts}`;
       break;
     case "condense":
-      parts.push(condenseInstruction(pass.first, pass.last, pass.parts, pass.words));
+      parts.push(condenseInstruction(pass.first, pass.last, pass.parts, pass.words, words.noun));
       label = "Notes";
       break;
     case "combine":
       parts.push(
-        `The notes below were taken from the ${pass.parts} parts of one long article, in order. ${formatInstruction(format, maxWords, "the whole article, from these notes,")} Give each part its due weight.`,
+        `The notes below were taken from the ${pass.parts} parts of one long ${words.noun}, in order. ${formatInstruction(format, maxWords, `the whole ${words.noun}, from these notes,`)} Give each part its due weight.`,
       );
       parts.push(...readerInstructions(request));
       label = "Notes";
@@ -51,12 +54,21 @@ export function buildPrompt(request: SummaryRequest): PromptParts {
 }
 
 /**
+ * How the prompt names what it summarizes: a page's article, or a passage
+ * the reader selected on a page. Only these words differ between the two.
+ */
+const SOURCE_WORDS: Readonly<Record<SummarySource, { subject: string; label: string; noun: string }>> = {
+  page: { subject: "the article below", label: "Article", noun: "article" },
+  selection: { subject: "the passage below, selected from a web page,", label: "Passage", noun: "passage" },
+};
+
+/**
  * Notes on one part of a long article: dense, in the text's order, in its
  * words (so numbers and names survive into the final summary), and only on
  * this part (so the combining pass sees no repeated or invented overview).
  */
-function notesInstruction(part: number, parts: number, words: number): string {
-  return `This is part ${part} of ${parts} of a long article. Write notes on this part only: at most ${noteBullets(words)} Markdown bullet points, in the order the text gives them, using at most ${words} words in all. ${notesFocus("text")} Write only the notes.`;
+function notesInstruction(part: number, parts: number, words: number, noun: string): string {
+  return `This is part ${part} of ${parts} of a long ${noun}. Write notes on this part only: at most ${noteBullets(words)} Markdown bullet points, in the order the text gives them, using at most ${words} words in all. ${notesFocus("text")} Write only the notes.`;
 }
 
 /**
@@ -82,8 +94,8 @@ const TABLE_ALLOWANCE =
  * Shorter notes from several parts' notes, when all of them would not fit
  * the combining pass: same order, same facts, fewer words, nothing new.
  */
-function condenseInstruction(first: number, last: number, parts: number, words: number): string {
-  return `The notes below were taken from ${first === last ? `part ${first}` : `parts ${first} to ${last}`} of a long article of ${parts} parts, in order. Rewrite them as shorter notes: at most ${noteBullets(words)} Markdown bullet points, in the same order, using at most ${words} words in all. ${notesFocus("notes")} Write only the notes.`;
+function condenseInstruction(first: number, last: number, parts: number, words: number, noun: string): string {
+  return `The notes below were taken from ${first === last ? `part ${first}` : `parts ${first} to ${last}`} of a long ${noun} of ${parts} parts, in order. Rewrite them as shorter notes: at most ${noteBullets(words)} Markdown bullet points, in the same order, using at most ${words} words in all. ${notesFocus("notes")} Write only the notes.`;
 }
 
 /**
@@ -166,7 +178,10 @@ function buildAnswerPrompt(request: SummaryRequest, pass: AnswerPass): PromptPar
   const instruction = `Answer the reader's question about the page below in at most ${maxWords} words. Use a short paragraph, or Markdown bullet points when the answer is a list. State numbers, names, and dates as the page states them.`;
   const parts = [
     pass.excerpted
-      ? `${instruction} The page is too long to include whole: below are a summary of the whole page and the passages most related to the question, in page order.`
+      ? pass.summary
+        ? `${instruction} The page is too long to include whole: below are a summary of the whole page and the passages most related to the question, in page order.`
+        : // No page summary goes with it (under a selection summary, or with no room for one): promise only what is sent.
+          `${instruction} The page is too long to include whole: below are the passages most related to the question, in page order.`
       : instruction,
   ];
   if (article.title) {

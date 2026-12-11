@@ -26,6 +26,10 @@ Nothing else is added: the answer is written from the page alone.
 
 When you summarize with one of your presets, its instructions go to the same on-device model with the page text.
 
+When you summarize a selection (from the right-click menu or the panel's **Summarize selection**), the extension reads the text you selected, with the page's title and language, and gives it to the same on-device model in place of the page's text.
+It reads the selection only when you ask for that summary, and never reads a password field.
+To show the panel's **Summarize selection** button only when it applies, the page tells the extension how many characters are selected, never which ones.
+
 No page content, no page address, no question, no prompt, and no metadata is ever sent to the developer or to any third party.
 
 The extension declares access only to `localhost` and `127.0.0.1`.
@@ -50,11 +54,12 @@ The extension never starts that download on its own, and removing the extension 
 - **`activeTab` and `scripting`** let the extension read the article text of the page you asked it to summarize.
 - **`storage`** keeps your settings and per-tab summaries and questions, as described above.
 - **`sidePanel`** displays the extension's own interface. It does not read page content.
+- **`contextMenus`** adds two items to the right-click menu: **Summarize selection** and **Summarize page**. Nothing is read until you click one, and then only what that summary needs.
 - **Access to `localhost` and `127.0.0.1`** lets the extension reach the local inference server you run.
 - Chrome's built-in model needs no permission; the extension uses Chrome's Prompt API, which runs the model inside the browser.
 
 The extension's content script is registered for all sites, because you may ask for a summary of any page you are reading.
-It reads the page's article text and address only, and only when the extension asks it to.
+It reads the page's article text, its address, or your selection only when the extension asks it to, and otherwise only counts the characters you have selected.
 
 ## Third parties
 
