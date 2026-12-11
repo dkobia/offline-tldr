@@ -125,6 +125,11 @@ pnpm eval -c 'cooperative/*' -t ...         # a subset of cases (id, glob, or ta
 - Known weaknesses the evals show today:
   - The small model sometimes ignores the prompt's 3-column limit for tables, so `table-max-3-columns` is reported but not gated.
 
+## Design
+
+`DESIGN.md` is the design language for every surface: the family language shared with Moiré and Offline Autofill (color tokens, type, spacing, hierarchy, the accessibility floor) and this project's own surfaces and expressive element.
+Read it before changing anything a user sees; a UI change that departs from it changes `DESIGN.md` in the same commit, and a change to its family section is made in all three repos.
+
 ## Style
 
 - TypeScript strict mode, ESM throughout. Match the surrounding code's conventions.

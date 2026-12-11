@@ -59,8 +59,8 @@
     - Panel logic that decides what to show lives in pure, DOM-free, unit-tested modules (`status-view.ts`, `auto.ts`, `tab-stream.ts`, `markdown.ts`); `main.ts` only renders and wires.
     - A summary is tied to the tab and page it came from: a tab switch, navigation, or a closed tab during a run must not show one page's summary under another, and auto-summarize triggers coalesce instead of racing.
     - Ports, listeners, timers, and abort controllers are released when a run ends, the panel closes, or a tab closes.
-    - The design language holds: near-monochrome inks on `#1f2328`, hairline borders, a 4/8 spacing scale, a 10px card radius, semantic color for state only (ok, warn, down), solid ink only for the primary action, and one expressive element (the logo's page lines).
-      Space Grotesk and JetBrains Mono, bundled as woff2, never loaded remotely.
+    - The change holds to `DESIGN.md`: the family tokens rather than raw colors, Space Grotesk and JetBrains Mono bundled as woff2, a 4/8 rhythm, hairline borders, a 10px card radius, color for state only, solid ink only for the primary action, and one expressive element (the logo's page lines).
+      A UI change that departs from it updates `DESIGN.md` in the same change.
     - Explicit light and dark palettes through `prefers-color-scheme` with `color-scheme: light dark`, and the `[hidden] { display: none !important; }` guard kept.
     - Accessibility floor: visible `:focus-visible` rings, `prefers-reduced-motion` respected, real labeled form controls, buttons at least 28px tall.
     - Look at the panel in both color schemes at sidepanel width and report alignment, spacing, clipping, and contrast problems.
