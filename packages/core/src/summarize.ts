@@ -13,7 +13,7 @@
 
 import type { ExtractedArticle, SummarizationEngine, SummaryFormat, SummarySource } from "./index";
 import { fitLines, fitToBudget, MAX_PARTS, planBudget, splitIntoParts } from "./chunk";
-import { readerInstructionsSection } from "./prompt";
+import { languagePromptChars, readerInstructionsSection } from "./prompt";
 
 /** Notes on one part never ask for more than this; it also sizes the parts, so a part and its notes fit the context. */
 export const MAX_NOTE_WORDS = 250;
@@ -41,6 +41,14 @@ export interface SummaryPlanInput {
    * Absent for a built-in format, which plans exactly as before.
    */
   instructions?: string;
+  /**
+   * The language the summary is written in (a code from SUMMARY_LANGUAGES);
+   * its line in the single or combining pass takes room the same way.
+   * Absent (or not on the list), the plan is exactly as before.
+   */
+  language?: string;
+  /** What the text is; a selection's language line names a passage. */
+  source?: SummarySource;
 }
 
 export type SummaryPlan =
@@ -70,12 +78,13 @@ export type SummaryPlan =
       combineChars: number;
     };
 
-export function planSummary({ text, contextTokens, maxWords, reasoning = true, instructions }: SummaryPlanInput): SummaryPlan {
+export function planSummary({ text, contextTokens, maxWords, reasoning = true, instructions, language, source }: SummaryPlanInput): SummaryPlan {
   const budget = planBudget({ contextTokens, maxWords, reasoning });
   // The prompt's fixed overhead covers the built-in instructions; a reader's
   // own (up to MAX_PRESET_INSTRUCTIONS) are measured as sent, with the blank
-  // line that joins them to the format instruction.
-  const reserved = instructions === undefined ? 0 : readerInstructionsSection(instructions).length + 2;
+  // line that joins them to the format instruction, and so is a chosen
+  // language's line.
+  const reserved = (instructions === undefined ? 0 : readerInstructionsSection(instructions).length + 2) + languagePromptChars(language, source);
   // Never below zero: a context too small for the instructions sends no page, not a page cut from the end.
   const final = { ...budget, inputChars: Math.max(0, budget.inputChars - reserved) };
   if (text.length <= final.inputChars) {
@@ -136,6 +145,8 @@ export interface SummaryRun {
   plan: SummaryPlan;
   /** What the article is: a selection is named as a passage in every pass; absent (or "page") sends a page's requests as before. */
   source?: SummarySource;
+  /** The language the summary is written in; planSummary must have been given the same. Absent sends every request as before. */
+  language?: string;
   /** Called before each pass of a long run; never for a single pass. */
   onProgress?: (progress: SummaryProgress) => void;
 }
@@ -149,12 +160,14 @@ export interface SummaryRun {
 export async function* runSummary(engine: SummarizationEngine, run: SummaryRun, signal?: AbortSignal): AsyncIterable<string> {
   const { article, format, maxWords, plan, onProgress } = run;
   // Every request carries the format and, for a custom one, the reader's
-  // instructions; the prompt uses them only in the single and combining passes.
-  // A page's requests carry no source at all, so they stay exactly as recorded.
+  // instructions, and a chosen language; the prompt uses them only in the
+  // single and combining passes. A page's requests carry no source at all,
+  // and a run without a language none either, so they stay exactly as recorded.
   const style = {
     format,
     ...(run.instructions === undefined ? {} : { instructions: run.instructions }),
     ...(run.source === "selection" ? { source: run.source } : {}),
+    ...(run.language === undefined || run.language === "" ? {} : { language: run.language }),
   };
   if (plan.kind === "single") {
     yield* engine.summarize({ article: { ...article, text: plan.text }, ...style, maxWords, maxOutputTokens: plan.outputTokens }, signal);

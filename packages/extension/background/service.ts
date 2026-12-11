@@ -43,7 +43,7 @@ import {
   type SummarizePortEvent,
   type TabSummaryState,
 } from "@offline-tldr/shared";
-import { defaultSettings, normalizeSettings, resolveFormat } from "../lib/settings";
+import { defaultSettings, normalizeSettings, resolveFormat, resolveLanguage } from "../lib/settings";
 import { EngineError, type EngineClient } from "./engines";
 import { MENU_ITEMS, menuAction, type SelectionSource } from "./context-menu";
 
@@ -153,8 +153,6 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
     switch (request?.type) {
       case "get-settings":
         return loadSettings().then((settings): GetSettingsResponse => ({ settings }));
-      case "save-settings":
-        return writeSettings(async () => normalizeSettings(request.settings, defaults));
       case "update-settings":
         return writeSettings(async () => {
           const stored = await loadSettings();
@@ -725,13 +723,16 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
         return;
       }
       // A preset is a custom summary with the preset's instructions; a built-in format sends none.
-      const style = resolveFormat(settings);
+      // A chosen language goes with them; the page's own (the default) sends none.
+      const style = { ...resolveFormat(settings), ...resolveLanguage(settings) };
       const plan = planSummary({
         text: article.text,
         contextTokens,
         maxWords: settings.maxWords,
         reasoning: engine.reasoning,
         ...(style.instructions === undefined ? {} : { instructions: style.instructions }),
+        ...(style.language === undefined ? {} : { language: style.language }),
+        ...(selection ? { source: "selection" as const } : {}),
       });
       write((entry) => {
         entry.truncated = plan.truncated;

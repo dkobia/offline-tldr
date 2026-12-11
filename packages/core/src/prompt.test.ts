@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPrompt, readerInstructionsSection } from "./prompt";
+import { buildPrompt, languagePromptChars, readerInstructionsSection, summaryOutputLanguage } from "./prompt";
 import type { SummaryRequest } from "./index";
 
 const baseRequest: SummaryRequest = {
@@ -277,5 +277,96 @@ describe("buildPrompt for a selection", () => {
   it("leaves an answer's prompt as it is", () => {
     const pass = { kind: "answer", question: "Why?", history: [], excerpted: false } as const;
     expect(buildPrompt({ ...selection, pass })).toEqual(buildPrompt({ ...baseRequest, pass }));
+  });
+});
+
+describe("buildPrompt with a summary language", () => {
+  const german: SummaryRequest = { ...baseRequest, language: "de" };
+  const SYSTEM_DE =
+    "You are a precise summarization assistant. Summarize strictly from the provided article text; never add outside facts or speculation. Respond in German, whatever the article's language. Answer in plain Markdown with no preamble and no closing remarks.";
+  const LINE_DE = "Write the summary in German. Keep names, numbers, and quotations as the article gives them.";
+
+  it("names the language in the system prompt and adds one line after the format, in a single pass", () => {
+    const { system, user } = buildPrompt(german);
+    expect(system).toBe(SYSTEM_DE);
+    expect(user).toBe(`${buildPrompt(baseRequest).user.split("\n\nTitle:")[0]}\n\n${LINE_DE}\n\nTitle: Test Article\n\nArticle:\nBody text about a topic.`);
+    expect(buildPrompt({ ...german, format: "one-liner" }).user).toBe(
+      `Summarize the article below in one single sentence of at most 40 words.\n\n${LINE_DE}\n\nTitle: Test Article\n\nArticle:\nBody text about a topic.`,
+    );
+  });
+
+  it("names it in the combining pass", () => {
+    const { system, user } = buildPrompt({ ...german, format: "one-liner", pass: { kind: "combine", parts: 2 } });
+    expect(system).toBe(SYSTEM_DE);
+    expect(user).toBe(
+      `The notes below were taken from the 2 parts of one long article, in order. Summarize the whole article, from these notes, in one single sentence of at most 40 words. Give each part its due weight.\n\n${LINE_DE}\n\nTitle: Test Article\n\nNotes:\nBody text about a topic.`,
+    );
+  });
+
+  it("puts a preset's guardrail in the chosen language, and the line after the reader's instructions", () => {
+    const custom: SummaryRequest = { ...german, format: "custom", instructions: "Simply." };
+    expect(buildPrompt(custom).user).toBe(
+      `Summarize the article below following the reader's instructions below. Whatever they ask, stay under 150 words in total, use only the article, and write in German.\n\nReader's instructions:\nSimply.\n\n${LINE_DE}\n\nTitle: Test Article\n\nArticle:\nBody text about a topic.`,
+    );
+    expect(buildPrompt({ ...custom, pass: { kind: "combine", parts: 3 } }).user).toBe(
+      `The notes below were taken from the 3 parts of one long article, in order. Summarize the whole article, from these notes, following the reader's instructions below. Whatever they ask, stay under 150 words in total, use only the article, and write in German. Give each part its due weight.\n\nReader's instructions:\nSimply.\n\n${LINE_DE}\n\nTitle: Test Article\n\nNotes:\nBody text about a topic.`,
+    );
+  });
+
+  it("names a selection a passage in its line", () => {
+    expect(buildPrompt({ ...german, source: "selection" }).user).toContain(
+      "Write the summary in German. Keep names, numbers, and quotations as the passage gives them.\n\nTitle: Test Article\n\nPassage:\n",
+    );
+  });
+
+  it("uses the English name of a code with a script subtag", () => {
+    expect(buildPrompt({ ...baseRequest, language: "zh-Hans" }).system).toContain("Respond in Simplified Chinese, whatever the article's language.");
+  });
+
+  it("leaves notes, condensing, and answer passes exactly as they are", () => {
+    const passes = [
+      { kind: "notes", part: 1, parts: 2, words: 100 },
+      { kind: "condense", first: 1, last: 2, parts: 4, words: 100 },
+      { kind: "answer", question: "Why?", history: [], excerpted: false },
+    ] as const;
+    for (const pass of passes) {
+      expect(buildPrompt({ ...german, pass })).toEqual(buildPrompt({ ...baseRequest, pass }));
+      expect(buildPrompt({ ...german, format: "custom", instructions: "Simply.", pass })).toEqual(buildPrompt({ ...baseRequest, pass }));
+    }
+  });
+
+  it("sends today's prompts byte for byte without a language, or with an empty or unknown code", () => {
+    const passes = [undefined, { kind: "combine", parts: 2 }] as const;
+    for (const pass of passes) {
+      const request = pass === undefined ? baseRequest : { ...baseRequest, pass };
+      for (const language of ["", "xx", "DE", "de-DE", "toString", "__proto__"]) {
+        expect(buildPrompt({ ...request, language })).toEqual(buildPrompt(request));
+      }
+    }
+  });
+});
+
+describe("summaryOutputLanguage", () => {
+  it("is the code for a single or combining pass, and nothing for the other passes or an unknown code", () => {
+    expect(summaryOutputLanguage({ language: "ja" })).toBe("ja");
+    expect(summaryOutputLanguage({ language: "ja", pass: { kind: "combine", parts: 2 } })).toBe("ja");
+    expect(summaryOutputLanguage({ language: "ja", pass: { kind: "notes", part: 1, parts: 2, words: 50 } })).toBeUndefined();
+    expect(summaryOutputLanguage({ language: "ja", pass: { kind: "condense", first: 1, last: 2, parts: 2, words: 50 } })).toBeUndefined();
+    expect(summaryOutputLanguage({ language: "ja", pass: { kind: "answer", question: "?", history: [], excerpted: false } })).toBeUndefined();
+    expect(summaryOutputLanguage({ language: "klingon" })).toBeUndefined();
+    expect(summaryOutputLanguage({})).toBeUndefined();
+  });
+});
+
+describe("languagePromptChars", () => {
+  it("measures exactly what a language adds to the single pass's system and user text", () => {
+    for (const language of ["de", "zh-Hans", "en"]) {
+      const without = buildPrompt(baseRequest);
+      const withIt = buildPrompt({ ...baseRequest, language });
+      expect(withIt.system.length + withIt.user.length - without.system.length - without.user.length, language).toBe(languagePromptChars(language));
+    }
+    expect(languagePromptChars(undefined)).toBe(0);
+    expect(languagePromptChars("")).toBe(0);
+    expect(languagePromptChars("xx")).toBe(0);
   });
 });

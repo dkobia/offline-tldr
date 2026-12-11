@@ -11,6 +11,7 @@ const base: Settings = {
   maxWords: 150,
   presets: [],
   autoSummarize: false,
+  summaryLanguage: "",
 };
 
 function commands(blocks: BannerBlock[]): string[] {
@@ -138,6 +139,22 @@ describe("statusView for the built-in model", () => {
       banner: null,
     });
     expect(statusView({ ...builtIn, autoSummarize: true }, { state: "ok", models: ["Gemini Nano"] }, "chrome").label).toBe("Auto");
+  });
+
+  it("stays ready with a quiet note when it cannot be told to write the chosen language", () => {
+    const view = statusView({ ...builtIn, summaryLanguage: "sw" }, { state: "ok", models: ["Gemini Nano"], unsupportedLanguage: "sw" }, "chrome");
+    expect(view).toEqual({
+      dot: "ok",
+      label: "Ready",
+      summarizeEnabled: true,
+      banner: null,
+      note: "The built-in model may not write Swahili; try a local server.",
+    });
+    // An unknown code says nothing rather than a raw code.
+    expect(statusView(builtIn, { state: "ok", models: ["Gemini Nano"], unsupportedLanguage: "xx" }, "chrome")).not.toHaveProperty("note");
+    expect(describeStatusShort({ state: "ok", models: ["Gemini Nano"], unsupportedLanguage: "sw" }, "builtin")).toBe(
+      "Chrome’s built-in model is ready, but may not write Swahili; try a local server.",
+    );
   });
 
   it("offers the download when the model is not there yet, with Summarize disabled", () => {

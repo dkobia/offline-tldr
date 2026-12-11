@@ -7,18 +7,29 @@
 // their servers (temperature 0.3); topK is Chrome's default, spelled out
 // because Chrome wants both controls or neither.
 
-import type { BuiltInModel, BuiltInSession, BuiltInSessionOptions } from "./types";
+import type { BuiltInModel, BuiltInOutputOptions, BuiltInSession, BuiltInSessionOptions } from "./types";
 
 /** The prompts are English; telling Chrome so silences its language warning and lets it refuse cleanly. */
 const TEXT_EXPECTATIONS: LanguageModelExpectation[] = [{ type: "text", languages: ["en"] }];
 
+/**
+ * What the answer is expected in: English, as the prompts are written, or
+ * the summary's chosen language. Chrome supports only a few output
+ * languages (en, es, ja, de, fr at the time of writing); for one it does
+ * not, availability says "unavailable" and create rejects, so callers check
+ * availability with the same options first.
+ */
+function outputExpectations({ outputLanguage }: BuiltInOutputOptions): LanguageModelExpectation[] {
+  return outputLanguage === undefined ? TEXT_EXPECTATIONS : [{ type: "text", languages: [outputLanguage] }];
+}
+
 export function builtInModelOf(api: LanguageModelStatic | undefined): BuiltInModel {
   return {
-    async availability() {
+    async availability(options: BuiltInOutputOptions = {}) {
       if (!api) {
         return "unavailable";
       }
-      return api.availability({ expectedInputs: TEXT_EXPECTATIONS, expectedOutputs: TEXT_EXPECTATIONS });
+      return api.availability({ expectedInputs: TEXT_EXPECTATIONS, expectedOutputs: outputExpectations(options) });
     },
 
     async create(options: BuiltInSessionOptions = {}): Promise<BuiltInSession> {
@@ -29,7 +40,7 @@ export function builtInModelOf(api: LanguageModelStatic | undefined): BuiltInMod
         temperature: 0.3,
         topK: 3,
         expectedInputs: TEXT_EXPECTATIONS,
-        expectedOutputs: TEXT_EXPECTATIONS,
+        expectedOutputs: outputExpectations(options),
       };
       if (options.system) {
         init.initialPrompts = [{ role: "system", content: options.system }];

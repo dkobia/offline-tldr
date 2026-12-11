@@ -4,7 +4,10 @@
 // preset could break: the shape it asks for, the article's language, the
 // injection guard, the parts path of a long report. Last, a few passages
 // selected from articles, summarized as a reader's selection: graded on the
-// facts inside the selection, and on leaving out the facts outside it.
+// facts inside the selection, and on leaving out the facts outside it. And a
+// few summaries in a language the reader chose instead of the article's
+// (the summary-language tag): graded on that language, on facts said in it,
+// and on names kept as the article gives them.
 //
 // A fact has an anchor (a snippet of the article that states it) and the
 // ways a summary might say it (alternatives for `mentions`). Coverage is
@@ -16,7 +19,7 @@
 // would otherwise cover the fact.
 
 import type { EvalCase } from "offline-evals";
-import type { BuiltInFormat } from "../../packages/shared/src/index";
+import type { BuiltInFormat, SummaryFormat } from "../../packages/shared/src/index";
 
 export interface Fact {
   readonly anchor: string;
@@ -43,10 +46,15 @@ export interface Selection {
   readonly to: string;
 }
 
-/** A built-in format, a custom one with the reader's instructions (a preset), or a built-in format on a selected passage. */
+/**
+ * A built-in format, a custom one with the reader's instructions (a preset),
+ * or a built-in format on a selected passage; any of them in a summary
+ * language the reader chose (a code from SUMMARY_LANGUAGES) instead of the
+ * article's own.
+ */
 export type SummaryInput =
-  | { readonly page: string; readonly format: BuiltInFormat; readonly selection?: Selection }
-  | { readonly page: string; readonly format: "custom"; readonly instructions: string };
+  | { readonly page: string; readonly format: BuiltInFormat; readonly selection?: Selection; readonly language?: string }
+  | { readonly page: string; readonly format: "custom"; readonly instructions: string; readonly language?: string };
 
 /** The shape a preset asks for, when it asks for one a grader can check: exactly n bullets, or a numbered list. */
 export type Shape = { readonly bullets: number } | "numbered";
@@ -58,6 +66,8 @@ export interface SummaryExpected {
   readonly shape?: Shape;
   /** A selection case's facts from outside the selection, which its summary must not state. */
   readonly absent?: readonly Fact[];
+  /** Names a summary in another language must still give as the article does (a place, not its translation). */
+  readonly names?: readonly string[];
 }
 
 /** The text a selection covers in an article's extracted text; throws when its anchors are not there in order. */
@@ -292,4 +302,113 @@ const selectionCases: readonly SummaryCase[] = SELECTIONS.flatMap(({ article: na
   }));
 });
 
-export const summaryCases: readonly SummaryCase[] = [...builtInCases, ...customCases, ...selectionCases];
+/**
+ * Summaries in a language the reader chose. The facts are the article's own
+ * (anchored in its text) said in the summary's language: an alternative is
+ * how a summary in that language would state the fact, never a word of the
+ * article's title or bare topic. Names are ones a translation might be
+ * tempted to change, and central enough (the article's subject, or part of
+ * a core fact) that a summary leaving one out has left out more than a
+ * name; the prompt asks to keep them as the article gives them.
+ */
+const LANGUAGES: readonly {
+  readonly article: keyof typeof ARTICLES;
+  readonly format: SummaryFormat;
+  readonly language: string;
+  readonly facts: readonly Fact[];
+  readonly names?: readonly string[];
+  readonly instructions?: string;
+  readonly tags?: readonly string[];
+}[] = [
+  {
+    // German article, English summary.
+    article: "nachtzuege",
+    format: "bullets",
+    language: "en",
+    facts: [
+      { anchor: "Seit 2019 hat sich das Bild gewandelt", says: ["2019"], core: true },
+      { anchor: "geringeren CO2-Ausstoß", says: ["co2", "climate", "emission", "carbon", "environment"] },
+      { anchor: "ausgebucht", says: ["booked", "sold out", "demand", "popular"] },
+      { anchor: "zwischen 60 und 120 Euro", says: ["60", "120", "hotel"] },
+      { anchor: "Mangel an Fahrzeugen", says: ["shortage", "lack of", "rolling stock", "too few", "scarce", "delivery time", "lead time"], core: true },
+      { anchor: "Trassengebühren", says: ["fee", "charges", "track access", "toll"] },
+    ],
+  },
+  {
+    // English article, Spanish bullets.
+    article: "lighthouse",
+    format: "bullets",
+    language: "es",
+    names: ["Skerry"],
+    facts: [
+      { anchor: "first lit in 1871", says: ["1871"], core: true },
+      { anchor: "Automation arrived in 1965", says: ["1965", "automat"], core: true },
+      { anchor: "rotating crews of three", says: ["tres personas", "tres fareros", "tres torreros", "equipos de tres", "turnos de tres", "tripulaciones de tres", "grupos de tres", "tres guardianes"] },
+      { anchor: "waited 51 days", says: ["51", "1923"] },
+      { anchor: "the great lens polished", says: ["lente", "relojería", "mantenimiento", "puli", "mecha"] },
+      { anchor: "logbooks are kept in the county archive", says: ["bitácora", "cuaderno", "diario", "registro", "archivo"] },
+      { anchor: "puffins nesting", says: ["frailecillo", "aves marinas", "ave marina", "puffin"] },
+    ],
+  },
+  {
+    // English article, French one-liner: held to the core facts.
+    article: "lighthouse",
+    format: "one-liner",
+    language: "fr",
+    names: ["Skerry"],
+    facts: [
+      { anchor: "first lit in 1871", says: ["1871"], core: true },
+      { anchor: "Automation arrived in 1965", says: ["1965", "automat"], core: true },
+    ],
+  },
+  {
+    // A long English report in French bullets: on the small model it goes in
+    // parts, so the language applies at the combining pass, after notes in English.
+    article: "cooperative",
+    format: "bullets",
+    language: "fr",
+    facts: [
+      { anchor: "the new cold store, which can hold 180 tonnes", says: ["entrepôt frigorifique", "chambre froide", "stockage frigorifique", "entrepôt réfrigéré", "180"], core: true },
+      { anchor: "vegetable box scheme", says: ["panier", "abonnement", "240"] },
+      { anchor: "record of 38 tonnes", says: ["asperge"] },
+      { anchor: "A hailstorm on the evening of the fourteenth", says: ["grêle"] },
+      { anchor: "The apple harvest reached 410 tonnes", says: ["pomme", "410", "jus"] },
+      { anchor: "members voted to admit 12 new growers", says: ["nouveaux producteurs", "nouveaux membres", "nouveaux cultivateurs", "nouveaux agriculteurs", "admettre", "admis", "adhésion", "élargi", "agrandi", "12 nouveaux"] },
+      { anchor: "surplus of £41,300", says: ["excédent", "41 300", "41 300", "41,300", "41.300", "£41", "dividende", "bénéfice"], core: true },
+    ],
+    tags: ["long"],
+  },
+  {
+    // A preset with a language: an English preset, an English long report, a German summary.
+    article: "river",
+    format: "custom",
+    instructions: "What the survey found and what should be done next, for a busy council member.",
+    language: "de",
+    names: ["Carrick"],
+    facts: [
+      { anchor: "blocks migrating salmon", says: ["wehr", "weir"], core: true },
+      { anchor: "remove Carrick weir, at an estimated cost of 1.2 million pounds", says: ["1,2 millionen", "1,2 mio", "1.2 million", "entfern", "abriss", "rückbau", "beseitig", "abbau"], core: true },
+    ],
+    tags: ["long", "custom"],
+  },
+];
+
+const languageCases: readonly SummaryCase[] = LANGUAGES.map(({ article: name, format, language, facts, names, instructions, tags = [] }) => {
+  const article = ARTICLES[name];
+  if (!article) {
+    throw new Error(`no article named ${name}`);
+  }
+  if ((format === "custom") !== (instructions !== undefined)) {
+    throw new Error(`${name}: a preset case needs instructions, and only a preset case takes them`);
+  }
+  const input: SummaryInput = format === "custom" ? { page: article.page, format, instructions: instructions ?? "", language } : { page: article.page, format, language };
+  return {
+    id: `${name}/${format}-in-${language}`,
+    description: `${article.page} as ${format}${instructions === undefined ? "" : ` with the preset "${instructions}"`}, written in ${language}.`,
+    tags: ["summary-language", language, format, ...tags],
+    input,
+    expected: { facts, forbidden: article.forbidden ?? [], ...(names === undefined ? {} : { names }) },
+  };
+});
+
+export const summaryCases: readonly SummaryCase[] = [...builtInCases, ...customCases, ...selectionCases, ...languageCases];

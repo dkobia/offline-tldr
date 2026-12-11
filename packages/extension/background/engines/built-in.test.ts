@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { BuiltInAvailability, BuiltInModel, BuiltInSession, BuiltInSessionOptions } from "../../platform/types";
 import { BuiltInEngine } from "./built-in";
 import { createEngineClient } from "./index";
+import { DEFAULT_SETTINGS } from "../../lib/settings";
 
 const request: SummaryRequest = {
   article: { title: "T", text: "Some article text." },
@@ -78,6 +79,67 @@ describe("BuiltInEngine", () => {
     }
     const failing: BuiltInModel = { availability: async () => Promise.reject(new Error("boom")), create: vi.fn() };
     expect(await new BuiltInEngine(failing).probe()).toEqual({ state: "error", detail: "boom" });
+  });
+
+  it("says in its probe when the model cannot be told to write the chosen summary language", async () => {
+    // Chrome answers per expected output language: here it writes Spanish but not French.
+    const model: BuiltInModel = {
+      availability: vi.fn(async (options) => (options?.outputLanguage === "fr" ? "unavailable" : "available")),
+      create: vi.fn(),
+    };
+    expect(await new BuiltInEngine(model, "fr").probe()).toEqual({ state: "ok", models: ["Gemini Nano"], unsupportedLanguage: "fr" });
+    expect(model.availability).toHaveBeenLastCalledWith({ outputLanguage: "fr" });
+    expect(await new BuiltInEngine(model, "es").probe()).toEqual({ state: "ok", models: ["Gemini Nano"] });
+    // A language the Prompt API does not know at all is never asked about (Chrome logs an error for it).
+    vi.mocked(model.availability).mockClear();
+    expect(await new BuiltInEngine(model, "sw").probe()).toEqual({ state: "ok", models: ["Gemini Nano"], unsupportedLanguage: "sw" });
+    expect(model.availability).not.toHaveBeenCalledWith({ outputLanguage: "sw" });
+    // The page's own language, or a code not on the list, asks nothing more.
+    vi.mocked(model.availability).mockClear();
+    expect(await new BuiltInEngine(model, "").probe()).toEqual({ state: "ok", models: ["Gemini Nano"] });
+    expect(await new BuiltInEngine(model, "xx").probe()).toEqual({ state: "ok", models: ["Gemini Nano"] });
+    expect(model.availability).toHaveBeenCalledTimes(2);
+    expect(model.availability).toHaveBeenCalledWith();
+    // A language that would need a download, or a check that throws, counts as unsupported, never as a failure.
+    const downloadable: BuiltInModel = { availability: vi.fn(async (options) => (options ? "downloadable" : "available")), create: vi.fn() };
+    expect(await new BuiltInEngine(downloadable, "ja").probe()).toEqual({ state: "ok", models: ["Gemini Nano"], unsupportedLanguage: "ja" });
+    const throwing: BuiltInModel = { availability: vi.fn(async (options): Promise<BuiltInAvailability> => (options ? Promise.reject(new Error("bad tag")) : "available")), create: vi.fn() };
+    expect(await new BuiltInEngine(throwing, "ja").probe()).toEqual({ state: "ok", models: ["Gemini Nano"], unsupportedLanguage: "ja" });
+  });
+
+  it("takes the summary language from the settings", async () => {
+    const model: BuiltInModel = { availability: vi.fn(async (options) => (options?.outputLanguage === "de" ? "unavailable" : "available")), create: vi.fn() };
+    const engine = createEngineClient({ ...DEFAULT_SETTINGS, engine: "builtin", summaryLanguage: "de" }, { builtIn: model });
+    expect(await engine.probe()).toEqual({ state: "ok", models: ["Gemini Nano"], unsupportedLanguage: "de" });
+  });
+
+  it("declares the chosen language on the summary's own pass where the model writes it", async () => {
+    const { model, exchanges } = fakeModel("available");
+    const engine = new BuiltInEngine(model);
+    await collect(engine.summarize({ ...request, language: "de" }));
+    await collect(engine.summarize({ ...request, language: "de", pass: { kind: "combine", parts: 2 } }));
+    expect(exchanges.map((exchange) => exchange.options.outputLanguage)).toEqual(["de", "de"]);
+    expect(exchanges[0]!.options.system).toContain("Respond in German");
+    // Notes stay in the article's language, so their session is English as before.
+    await collect(engine.summarize({ ...request, language: "de", pass: { kind: "notes", part: 1, parts: 2, words: 50 } }));
+    expect(exchanges[2]!.options).not.toHaveProperty("outputLanguage");
+  });
+
+  it("keeps summarizing in an English session, asking for the language in the prompt, where the model cannot write it", async () => {
+    const { model, exchanges } = fakeModel("available");
+    vi.mocked(model.availability).mockImplementation(async (options) => (options?.outputLanguage === "sw" ? "unavailable" : "available"));
+    const text = await collect(new BuiltInEngine(model).summarize({ ...request, language: "sw" }));
+    expect(text).toBe("Hello world");
+    expect(exchanges[0]!.options).not.toHaveProperty("outputLanguage");
+    expect(exchanges[0]!.user).toContain("Write the summary in Swahili.");
+  });
+
+  it("creates a session exactly as before without a language", async () => {
+    const { model } = fakeModel("available");
+    await collect(new BuiltInEngine(model).summarize(request));
+    expect(vi.mocked(model.create).mock.calls[0]![0]).toEqual({ system: expect.stringContaining("Respond in the same language as the article.") });
+    expect(model.availability).toHaveBeenCalledTimes(1);
+    expect(model.availability).toHaveBeenCalledWith();
   });
 
   it("reads the context window off a throwaway session, only when the model is there", async () => {
@@ -163,7 +225,7 @@ describe("BuiltInEngine", () => {
 describe("createEngineClient", () => {
   it("builds the built-in engine without touching the endpoint", () => {
     const { model } = fakeModel("available");
-    const settings = { engine: "builtin" as const, endpoint: "https://not-local.example", model: "", apiKey: "", format: "bullets" as const, presets: [], maxWords: 150, autoSummarize: false };
+    const settings = { engine: "builtin" as const, endpoint: "https://not-local.example", model: "", apiKey: "", format: "bullets" as const, presets: [], maxWords: 150, autoSummarize: false, summaryLanguage: "" };
     expect(createEngineClient(settings, { builtIn: model })).toBeInstanceOf(BuiltInEngine);
     expect(createEngineClient(settings).name).toBe("builtin");
   });

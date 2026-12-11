@@ -304,6 +304,15 @@ h2 {
   gap: 8px;
 }
 
+/* A quiet line for what does not stop summaries (the built-in model may not
+   write the chosen language): muted words, no box, no state color. */
+.status-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
 /* ---- Controls ---- */
 
 /* The format menu and Summarize keep their row whatever else shows; the

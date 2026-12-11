@@ -12,11 +12,22 @@
 // more than for the servers: contextLength() reads the session's window and
 // the engine reports that it does not think, so no reasoning headroom is
 // reserved out of that window.
+//
+// A summary in a chosen language declares that language as the session's
+// expected output where the browser supports it; where it does not, the
+// session stays English, the prompt still asks for the language, and the
+// probe reports it so the panel can say so. It never fails a summary.
 
-import { buildPrompt, type SummaryRequest } from "@offline-tldr/core";
+import { buildPrompt, summaryOutputLanguage, type SummaryRequest } from "@offline-tldr/core";
 import type { EngineStatus } from "@offline-tldr/shared";
 import type { BuiltInAvailability, BuiltInModel, BuiltInSession } from "../../platform/types";
 import { EngineError, type EngineClient } from "./types";
+
+/**
+ * The output languages Chrome's Prompt API can accept at all (its docs list
+ * these; a given Chrome may support fewer, which availability answers).
+ */
+const PROMPT_API_OUTPUT_LANGUAGES = new Set(["en", "es", "ja", "de", "fr"]);
 
 /** What the status UI lists as the one model the engine has. */
 export const BUILT_IN_MODEL_NAME = "Gemini Nano";
@@ -38,7 +49,14 @@ export class BuiltInEngine implements EngineClient {
   /** Gemini Nano has no thinking mode; its whole window minus the summary is for the article. */
   readonly reasoning = false;
 
-  constructor(private readonly model: BuiltInModel | undefined) {}
+  /**
+   * @param summaryLanguage The settings' summary language ("" for the page's
+   * own), which the probe checks the model can be told to write.
+   */
+  constructor(
+    private readonly model: BuiltInModel | undefined,
+    private readonly summaryLanguage = "",
+  ) {}
 
   async probe(): Promise<EngineStatus> {
     if (!this.model) {
@@ -51,8 +69,12 @@ export class BuiltInEngine implements EngineClient {
       return { state: "error", detail: errorText(error) };
     }
     switch (availability) {
-      case "available":
-        return { state: "ok", models: [BUILT_IN_MODEL_NAME] };
+      case "available": {
+        const language = summaryOutputLanguage({ language: this.summaryLanguage });
+        return language === undefined || (await this.writes(this.model, language))
+          ? { state: "ok", models: [BUILT_IN_MODEL_NAME] }
+          : { state: "ok", models: [BUILT_IN_MODEL_NAME], unsupportedLanguage: language };
+      }
       case "downloadable":
         return { state: "downloadable" };
       case "downloading":
@@ -86,9 +108,14 @@ export class BuiltInEngine implements EngineClient {
   async *summarize(request: SummaryRequest, signal?: AbortSignal): AsyncIterable<string> {
     const model = await this.ready();
     const prompt = buildPrompt(request);
+    // The chosen language is declared only on the pass that writes the
+    // summary, and only where the model supports it; otherwise the session
+    // is English as before and the prompt alone asks for the language.
+    const language = summaryOutputLanguage(request);
+    const output = language !== undefined && (await this.writes(model, language)) ? { outputLanguage: language } : {};
     let session: BuiltInSession;
     try {
-      session = await model.create(signal ? { system: prompt.system, signal } : { system: prompt.system });
+      session = await model.create({ system: prompt.system, ...output, ...(signal ? { signal } : {}) });
     } catch (error) {
       throw toEngineError(error);
     }
@@ -100,6 +127,24 @@ export class BuiltInEngine implements EngineClient {
       throw toEngineError(error);
     } finally {
       session.destroy();
+    }
+  }
+
+  /**
+   * Whether a session can be told to write this language here and now.
+   * Anything but "available" (unsupported, or a download this extension
+   * must not start silently) or an error counts as no.
+   */
+  private async writes(model: BuiltInModel, language: string): Promise<boolean> {
+    if (!PROMPT_API_OUTPUT_LANGUAGES.has(language)) {
+      // Never asked: Chrome logs an error to the console for a language its
+      // Prompt API does not know, and the answer would be no anyway.
+      return false;
+    }
+    try {
+      return (await model.availability({ outputLanguage: language })) === "available";
+    } catch {
+      return false;
     }
   }
 

@@ -61,7 +61,17 @@ export interface BuiltInSession {
   destroy(): void;
 }
 
-export interface BuiltInSessionOptions {
+/** What a session is asked to write. */
+export interface BuiltInOutputOptions {
+  /**
+   * The language the answer is expected in (a BCP 47 code), declared to the
+   * browser; absent means English, as every prompt is written. The browser
+   * supports only a few, so check availability with it before creating.
+   */
+  outputLanguage?: string;
+}
+
+export interface BuiltInSessionOptions extends BuiltInOutputOptions {
   /** The system prompt, sent once ahead of the conversation. */
   system?: string;
   signal?: AbortSignal;
@@ -81,7 +91,8 @@ export interface BuiltInSessionOptions {
  * that uses it.
  */
 export interface BuiltInModel {
-  availability(): Promise<BuiltInAvailability>;
+  /** Whether a session can be used now; with an output language, whether one that writes it can (anything but "available" means not here and now). */
+  availability(options?: BuiltInOutputOptions): Promise<BuiltInAvailability>;
   /** Creates a session, downloading the model first when it is not there yet (see BuiltInSessionOptions.onProgress). */
   create(options?: BuiltInSessionOptions): Promise<BuiltInSession>;
 }

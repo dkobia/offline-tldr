@@ -2,6 +2,7 @@
 // dot/button/banner description out. main.ts only renders what this returns,
 // so every status branch is testable without a DOM or a platform.
 
+import { summaryLanguageName } from "@offline-tldr/core";
 import type { EngineKind, EngineStatus, Settings } from "@offline-tldr/shared";
 import { ENGINE_LABELS, isModelAvailable, isServerEngine } from "../lib/settings";
 
@@ -28,6 +29,8 @@ export interface StatusView {
   label: string;
   summarizeEnabled: boolean;
   banner: BannerView | null;
+  /** A quiet line under the header for something that does not stop summaries (a language the built-in model may not write). */
+  note?: string;
 }
 
 /** A download of the built-in model that this panel is running: how far it is, or how it failed. */
@@ -57,8 +60,11 @@ export function statusView(settings: Settings, status: EngineStatus, platformNam
 
   if (status.state === "ok") {
     if (!isServerEngine(settings.engine)) {
-      // The built-in model is the one model there is; nothing to pick.
-      return ready;
+      // The built-in model is the one model there is; nothing to pick. A
+      // language it cannot be told to write still gets asked for, so
+      // summaries go on, with a quiet note.
+      const note = unsupportedLanguageNote(status);
+      return note === undefined ? ready : { ...ready, note };
     }
     if (settings.model.length === 0) {
       return {
@@ -306,12 +312,23 @@ function ollamaServeStep(): Step {
   };
 }
 
+/** What to say when the built-in model cannot be told to write the chosen summary language; nothing otherwise. */
+function unsupportedLanguageNote(status: Extract<EngineStatus, { state: "ok" }>): string | undefined {
+  const name = summaryLanguageName(status.unsupportedLanguage);
+  return name === undefined ? undefined : `The built-in model may not write ${name}; try a local server.`;
+}
+
 /** One-line status used by the settings view's "Test connection" / "Check model" feedback. */
 export function describeStatusShort(status: EngineStatus, engine: EngineKind): string {
   const label = ENGINE_LABELS[engine];
   switch (status.state) {
-    case "ok":
-      return isServerEngine(engine) ? `${label} is running.` : `${BUILT_IN} is ready.`;
+    case "ok": {
+      if (isServerEngine(engine)) {
+        return `${label} is running.`;
+      }
+      const name = summaryLanguageName(status.unsupportedLanguage);
+      return name === undefined ? `${BUILT_IN} is ready.` : `${BUILT_IN} is ready, but may not write ${name}; try a local server.`;
+    }
     case "downloadable":
       return `${BUILT_IN} isn’t downloaded yet. Download it from the status at the top.`;
     case "downloading":

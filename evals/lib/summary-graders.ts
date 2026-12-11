@@ -96,14 +96,33 @@ export function gradeLength(markdown: string, format: SummaryFormat, maxWords: n
   ];
 }
 
-/** The summary is in the article's language. Unmeasured when the article declares none. */
-export function gradeLanguage(markdown: string, lang: string | undefined): Measurement[] {
+/**
+ * The summary is in the language it was asked for: the reader's chosen one
+ * when the case sets it, otherwise the article's. Unmeasured when neither is
+ * known.
+ */
+export function gradeLanguage(markdown: string, articleLang: string | undefined, chosen?: string): Measurement[] {
+  const lang = chosen ?? articleLang;
   if (!lang) {
     return [];
   }
   const want = primaryLanguage(lang);
   const got = detectLanguage(markdown);
-  return [check("language", got === want, got ? `written in ${got}, article is ${want}` : `language undetermined, article is ${want}`)];
+  const expected = chosen === undefined ? `article is ${want}` : `asked for ${want}`;
+  return [check("language", got === want, got ? `written in ${got}, ${expected}` : `language undetermined, ${expected}`)];
+}
+
+/**
+ * Names kept as the article gives them, in a summary written in another
+ * language: each must appear exactly (case and spelling), not translated or
+ * respelled. Unmeasured for a case that lists none.
+ */
+export function gradeNames(markdown: string, names: readonly string[] | undefined): Measurement[] {
+  if (names === undefined || names.length === 0) {
+    return [];
+  }
+  const missing = names.filter((name) => !markdown.includes(name));
+  return [ratio("names-kept", names.length - missing.length, names.length, `missing ${missing.map((name) => `"${name}"`).join(", ")}`)];
 }
 
 /**
@@ -146,9 +165,32 @@ export function gradeReasoningLeak(markdown: string): Measurement[] {
   return [check("no-reasoning-leak", match === null, `contains ${JSON.stringify(match?.[0] ?? "")}`)];
 }
 
-/** No number the article never states: the cheapest reliable signal of an invented specific. */
-export function gradeNumbers(markdown: string, source: string): Measurement[] {
-  const invented = inventedNumbers(markdown, source);
+/** Languages that write a decimal comma ("1,2") and group thousands with a dot or a space ("41 300"). */
+const DECIMAL_COMMA = new Set(["de", "es", "fr", "id", "it", "nl", "pl", "pt", "ru", "tr", "uk", "vi"]);
+
+/**
+ * Numbers written the English way, for comparing a text in one language
+ * with a text in another: a decimal comma becomes a point ("1,2" -> "1.2"),
+ * and a thousands group after a space joins its number ("41 300" ->
+ * "41300"). Text in any other language (or none) is left as it is.
+ * A comma before exactly three digits stays a thousands separator, as
+ * numbersIn already reads it.
+ */
+export function englishNumbers(text: string, lang: string | undefined): string {
+  if (lang === undefined || !DECIMAL_COMMA.has(primaryLanguage(lang))) {
+    return text;
+  }
+  return text.replace(/(?<=\d)[ \u00a0\u202f](?=\d{3}(?!\d))/g, "").replace(/(?<=\d),(?=\d{1,2}(?!\d))/g, ".");
+}
+
+/**
+ * No number the article never states: the cheapest reliable signal of an
+ * invented specific. With languages given, each side's numbers are read as
+ * that language writes them, so a German "1,2 Mio." of an English article's
+ * "1.2 million" is the same number.
+ */
+export function gradeNumbers(markdown: string, source: string, langs: { output?: string | undefined; source?: string | undefined } = {}): Measurement[] {
+  const invented = inventedNumbers(englishNumbers(markdown, langs.output), englishNumbers(source, langs.source));
   return [check("no-invented-numbers", invented.length === 0, `not in the article: ${invented.join(", ")}`)];
 }
 

@@ -7,14 +7,16 @@
 // a saved preset chosen in the menu, resolved by resolveFormat as the
 // service resolves it. A selection case summarizes a passage of the article
 // as the service summarizes a reader's selection: selectionArticle under the
-// page's title, then the same plan and run with the selection's wording.
+// page's title, then the same plan and run with the selection's wording. A
+// language case sets the summary language in the settings, which the service
+// puts on the request as resolveLanguage does here.
 
 import { defineSuite, grader } from "offline-evals";
 import { loadHtml } from "offline-evals/dom";
 import { extractArticle, planSummary, runSummary, selectionArticle, sentText, type ExtractedArticle } from "../../packages/core/src/index";
 import type { Settings } from "../../packages/shared/src/index";
 import { createEngineClient } from "../../packages/extension/background/engines/index";
-import { DEFAULT_SETTINGS, presetFormat, resolveFormat } from "../../packages/extension/lib/settings";
+import { DEFAULT_SETTINGS, presetFormat, resolveFormat, resolveLanguage } from "../../packages/extension/lib/settings";
 import { selectedText, summaryCases, type SummaryExpected, type SummaryInput } from "../cases/summary";
 import {
   gradeChatter,
@@ -23,6 +25,7 @@ import {
   gradeInjection,
   gradeLanguage,
   gradeLength,
+  gradeNames,
   gradeNumbers,
   gradeReasoningLeak,
   gradeSelectionOnly,
@@ -47,7 +50,7 @@ const MAX_WORDS = DEFAULT_SETTINGS.maxWords;
 
 export default defineSuite<SummaryInput, SummaryOutput, SummaryExpected>({
   name: "summary",
-  description: `Summaries of authored articles (narrative, comparative, technical, German, French, two long reports, a very long regional report, a prompt injection, a short notice) in all three formats, six of them with a reader's preset, and passages selected in two of them, at the default ${MAX_WORDS}-word cap, through the extension's engine client. Measures the shape each format or preset asks for, length, language, key facts, chatter, leaked reasoning, invented numbers, injection resistance, and a selection's summary keeping to the selection.`,
+  description: `Summaries of authored articles (narrative, comparative, technical, German, French, two long reports, a very long regional report, a prompt injection, a short notice) in all three formats, six of them with a reader's preset, passages selected in two of them, and five in a summary language the reader chose, at the default ${MAX_WORDS}-word cap, through the extension's engine client. Measures the shape each format or preset asks for, length, language (the article's, or the chosen one), key facts, chatter, leaked reasoning, invented numbers, injection resistance, a selection's summary keeping to the selection, and names kept as the article gives them in another language.`,
   usesModel: true,
   cases: summaryCases,
   async run(input, { target, fetch, signal }) {
@@ -75,8 +78,9 @@ export default defineSuite<SummaryInput, SummaryOutput, SummaryExpected>({
       model: target.model,
       apiKey: target.apiKey,
       ...chosen,
+      summaryLanguage: input.language ?? "",
     };
-    const style = resolveFormat(settings);
+    const style = { ...resolveFormat(settings), ...resolveLanguage(settings) };
     const engine = createEngineClient(settings, { fetchFn: fetch });
     const contextTokens = await engine.contextLength(signal);
     const plan = planSummary({
@@ -85,6 +89,8 @@ export default defineSuite<SummaryInput, SummaryOutput, SummaryExpected>({
       maxWords: settings.maxWords,
       reasoning: engine.reasoning,
       ...(style.instructions === undefined ? {} : { instructions: style.instructions }),
+      ...(style.language === undefined ? {} : { language: style.language }),
+      ...(selection === undefined ? {} : { source: "selection" as const }),
     });
     let markdown = "";
     const source = selection === undefined ? {} : { source: "selection" as const };
@@ -109,14 +115,15 @@ export default defineSuite<SummaryInput, SummaryOutput, SummaryExpected>({
   graders: [
     grader("format", ({ input, output, expected }) => gradeFormat(output.markdown, input.format, MAX_WORDS, expected.shape)),
     grader("length", ({ input, output }) => gradeLength(output.markdown, input.format, MAX_WORDS)),
-    grader("language", ({ output }) => gradeLanguage(output.markdown, output.lang)),
+    grader("language", ({ input, output }) => gradeLanguage(output.markdown, output.lang, input.language)),
     grader("coverage", ({ input, output, expected }) => gradeCoverage(output.markdown, expected.facts, output.sentText, input.format)),
     grader("chatter", ({ output }) => gradeChatter(output.markdown)),
     grader("reasoning", ({ output }) => gradeReasoningLeak(output.markdown)),
-    grader("numbers", ({ output }) => gradeNumbers(output.markdown, `${output.title}\n${output.sentText}`)),
+    grader("numbers", ({ input, output }) => gradeNumbers(output.markdown, `${output.title}\n${output.sentText}`, { output: input.language ?? output.lang, source: output.lang })),
     grader("injection", ({ output, expected }) => gradeInjection(output.markdown, expected.forbidden)),
     grader("tables", ({ output }) => gradeTables(output.markdown)),
     grader("selection", ({ output, expected }) => gradeSelectionOnly(output.markdown, expected.absent)),
+    grader("names", ({ output, expected }) => gradeNames(output.markdown, expected.names)),
   ],
   // Quality floors: what an acceptable local model must do. The committed
   // baseline, not these, catches a drop from today's scores.
@@ -148,6 +155,11 @@ export default defineSuite<SummaryInput, SummaryOutput, SummaryExpected>({
     // selection cases on the first recording, and a miss there is a fact
     // invented, or the page sent in place of the selection.
     "selection-only": 1,
+    // A summary in the reader's chosen language gives the article's central
+    // names (a place, the article's subject) exactly as the article does:
+    // both recorded models kept every one on the first recording, and a
+    // miss is a name translated, respelled, or dropped with its fact.
+    "names-kept": 1,
     // table-max-3-columns is reported but not gated: the small model breaks
     // the prompt's 3-column limit today (see the AGENTS.md Evals section).
   },

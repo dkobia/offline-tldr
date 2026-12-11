@@ -25,6 +25,7 @@
         <div class="engine-status" role="status">
           <span id="status-dot" class="status-dot" data-state="probing"></span>
           <span id="status-text">Checking</span>
+          <span id="status-note-announce" class="visually-hidden"></span>
         </div>
         <button id="settings-toggle" class="icon-button" type="button" aria-label="Settings" title="Settings">
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
@@ -40,6 +41,7 @@
     <main>
       <section id="summary-view">
         <div id="status-banner" hidden></div>
+        <p id="status-note" class="status-note" aria-hidden="true" hidden></p>
 
         <div class="controls">
           <label class="field inline-field">
@@ -127,6 +129,12 @@
         <label class="field">
           <span class="field-label">Max summary length (words)</span>
           <input id="max-words-input" type="number" min="30" max="600" step="10" />
+        </label>
+
+        <label class="field">
+          <span class="field-label">Summary language</span>
+          <select id="summary-language-select"></select>
+          <span class="field-hint">Summaries are written in the chosen language, or in the page’s own. Answers to questions follow the question’s language.</span>
         </label>
 
         <!-- The reader's own formats, listed under the built-in ones in the Format menu. Rows are built by main.ts. -->

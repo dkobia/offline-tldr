@@ -5,7 +5,7 @@
 // default wherever the browser has one, so a fresh install summarizes
 // without installing anything.
 
-import { MAX_PRESET_INSTRUCTIONS, MAX_PRESET_NAME, MAX_PRESETS } from "@offline-tldr/core";
+import { MAX_PRESET_INSTRUCTIONS, MAX_PRESET_NAME, MAX_PRESETS, SUMMARY_LANGUAGES, summaryLanguage } from "@offline-tldr/core";
 import type { BuiltInFormat, EngineKind, FormatChoice, Preset, Settings, SummaryFormat } from "@offline-tldr/shared";
 
 export const ENGINE_LABELS: Record<EngineKind, string> = {
@@ -38,6 +38,7 @@ export const DEFAULT_SETTINGS: Settings = {
   presets: [],
   maxWords: 150,
   autoSummarize: false,
+  summaryLanguage: "",
 };
 
 /** What a fresh install uses: the browser's built-in model when it has one, otherwise Ollama. */
@@ -140,6 +141,23 @@ export function presetFieldsValid({ name, instructions }: Pick<Preset, "name" | 
   return name.length > 0 && name.length <= MAX_PRESET_NAME && instructions.length > 0 && instructions.length <= MAX_PRESET_INSTRUCTIONS;
 }
 
+/**
+ * The summary request's language: the chosen code, or nothing for the
+ * article's own, so a request without one is exactly what it was before
+ * the setting existed.
+ */
+export function resolveLanguage(settings: Pick<Settings, "summaryLanguage">): { language?: string } {
+  return summaryLanguage(settings.summaryLanguage) === undefined ? {} : { language: settings.summaryLanguage };
+}
+
+/** The settings menu's choices: the article's own language first, then the list by native name, with the English name where it differs. */
+export function summaryLanguageOptions(): { value: string; label: string }[] {
+  return [
+    { value: "", label: "Same as the page" },
+    ...SUMMARY_LANGUAGES.map(({ code, name, native }) => ({ value: code, label: native === name ? native : `${native} (${name})` })),
+  ];
+}
+
 export const MIN_MAX_WORDS = 30;
 export const MAX_MAX_WORDS = 600;
 
@@ -222,5 +240,24 @@ export function normalizeSettings(raw: unknown, defaults: Settings = DEFAULT_SET
     presets,
     maxWords,
     autoSummarize: input.autoSummarize === true,
+    // A code not on the list (an older version's, or hand-edited storage) means the page's own language.
+    summaryLanguage: typeof input.summaryLanguage === "string" && summaryLanguage(input.summaryLanguage) !== undefined ? input.summaryLanguage : "",
+  };
+}
+
+/**
+ * What Save in the settings form writes: the form's own fields only. The
+ * format, the auto switch, and the summary language apply at once, and
+ * another window's panel may have just changed them, which a Save carrying
+ * this panel's copy would undo.
+ */
+export function formChanges(form: Settings): Partial<Settings> {
+  return {
+    engine: form.engine,
+    endpoint: form.endpoint,
+    model: form.model,
+    apiKey: form.apiKey,
+    presets: form.presets,
+    maxWords: form.maxWords,
   };
 }

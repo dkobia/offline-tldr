@@ -52,6 +52,13 @@ export interface SummaryRequest {
   pass?: SummaryPass;
   /** What the summary is of; absent means the page. Answer passes ignore it. */
   source?: SummarySource;
+  /**
+   * The language the summary is written in, as a code from SUMMARY_LANGUAGES;
+   * absent (or a code not on the list) means the article's own. Only the
+   * single and combining passes use it: notes and condensing passes stay in
+   * the article's language, and an answer follows its question's.
+   */
+  language?: string;
 }
 
 /**
@@ -114,7 +121,17 @@ export {
   type BudgetInput,
   type FittedText,
 } from "./chunk";
-export { buildPrompt, readerInstructionsSection, MAX_PRESETS, MAX_PRESET_NAME, MAX_PRESET_INSTRUCTIONS, type PromptParts } from "./prompt";
+export {
+  buildPrompt,
+  readerInstructionsSection,
+  languagePromptChars,
+  summaryOutputLanguage,
+  MAX_PRESETS,
+  MAX_PRESET_NAME,
+  MAX_PRESET_INSTRUCTIONS,
+  type PromptParts,
+} from "./prompt";
+export { SUMMARY_LANGUAGES, summaryLanguage, summaryLanguageName, type SummaryLanguage } from "./language";
 export {
   planSummary,
   runSummary,
