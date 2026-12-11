@@ -1,0 +1,110 @@
+# Design
+
+How Offline TL;DR looks and behaves on screen.
+The family language comes first and is shared with Moiré and Offline Autofill; the Offline TL;DR section after it is this project's own.
+
+## Family language
+
+This part is the same in Moiré, Offline TL;DR, and Offline Autofill.
+Change it in all three repos in the same pass, so the family keeps one voice.
+
+### Character
+
+A precision instrument: quiet, exact, and calm.
+The tool says what it is doing in plain words and gets out of the way.
+Every surface (panel, popup, options page, onboarding, anything drawn on a page) follows these rules, not just the panel.
+
+### Color
+
+Near-monochrome inks and grays, anchored on the logo ink `#1f2328`.
+Color carries state only: ok (green), warn (amber), and down or danger (red).
+No decorative color, no gradients, no illustration.
+
+Light and dark are two explicit palettes switched by `prefers-color-scheme`, with `color-scheme: light dark` on the root.
+No `color-mix` on `currentColor` and no opacity tricks to derive a dark color from a light one.
+Styles use the tokens; a raw color appears only where the tokens are defined, or where the page's stylesheet cannot reach them (an element drawn on a web page).
+
+| Token | Light | Dark | Use |
+| --- | --- | --- | --- |
+| `--bg` | `#f5f5f3` | `#131417` | the page behind cards |
+| `--surface` | `#ffffff` | `#1b1d21` | cards, inputs |
+| `--surface-2` | `#ecedea` | `#26292e` | quiet fills: chips, hover, code |
+| `--ink` | `#1f2328` | `#e7e9eb` | text, primary action, focus ring |
+| `--muted` | `#656d76` | `#9aa1a8` | secondary text, micro-labels |
+| `--line` | `#dfe1de` | `#2c2f34` | hairline borders and rules |
+| `--ok` | `#1a7f37` | `#57ab5a` | ok state |
+| `--warn` | `#9a6700` | `#d29922` | warn state |
+| `--down` | `#b42318` | `#e5534b` | down or danger state |
+| `--warn-line` / `--warn-surface` | `#e4cf9e` / `#fcf7ec` | `#57461c` / `#201d15` | a warn notice's border and fill |
+| `--down-line` / `--down-surface` | `#eab7b1` / `#fdf2f1` | `#5f2b26` / `#251817` | a down notice's border and fill |
+
+### Type
+
+- Space Grotesk for headings, sentences, and buttons (`--font-display`).
+- JetBrains Mono for labels, statuses, data, identifiers, and commands (`--font-mono`), with ligatures off.
+- Micro-labels are uppercase mono with wide tracking, in `--muted`.
+- Both fonts are bundled as woff2 in `packages/extension/panel/fonts/` and never loaded from a remote host.
+
+### Space and shape
+
+- A 4/8 spacing rhythm: gaps and card padding are mostly 8, 12, and 16px; tighter 2 to 6px padding is for small controls.
+- Hairline borders: 1px in `--line`.
+- Cards have a 10px radius; controls inside them 6px; chips and small marks 4px.
+- No shadows inside the panel; a border separates.
+
+### Hierarchy
+
+- One primary action per view, solid ink (`button.primary`); every other button is quiet and outlined.
+- Plain language at the top rank: a short human status next to a dot ("Ready", "Offline"), and error copy that says what to do next.
+- Developer detail (rule traces, raw ids, endpoints, confidence values) is kept but demoted into `<details>`; raw identifiers render as small muted mono, never at decision rank.
+- Enum values reach the screen through exhaustive `Record`s of human labels, never raw.
+- Shell commands render in mono blocks with `user-select: all`.
+
+### One expressive element
+
+Each surface has one expressive element, built from the product's logo motif; everything else stays disciplined.
+Motion is rare and means something: work in progress, never decoration.
+
+### Accessibility floor
+
+- A visible `:focus-visible` ring in ink on every interactive element.
+- `prefers-reduced-motion` respected: animation stops and scrolling is instant.
+- Real, labeled form controls; an icon-only button has an `aria-label`.
+- Buttons at least 28px tall.
+- Text meets WCAG AA contrast in both palettes.
+- `[hidden] { display: none !important; }` stays, so an author `display` rule never shows a hidden section.
+
+### Code
+
+- Presentation logic that decides what to show is pure and DOM-free, with colocated unit tests; the rendering module only renders and wires.
+- The panel is the reference implementation: read its stylesheet before adding a component, and reuse its classes and tokens rather than inventing near-copies.
+
+### Checking a change
+
+Look at every surface a change touches in both palettes, at sidepanel width (320 to 400px) and wide (640px), with long labels and long values.
+Report alignment, spacing, clipping, focus, and contrast problems, even ones the change did not cause.
+
+## Offline TL;DR
+
+### Surfaces
+
+The panel: the side panel on Chrome and the popup on Firefox, showing the current tab's summary, its status, and settings.
+
+### Expressive element
+
+Tapering page lines condensing into one bold summary line: the logo's motif.
+It is the panel's empty-state glyph, which pulses top to bottom while a summary runs.
+
+### Status
+
+The header dot reads a short human label ("Ready", "Offline").
+A model that cannot be reached says what to start or install, with the command in a mono block.
+
+### The summary
+
+The summary sits in one card (`.summary`: hairline border, 10px radius, surface fill) and wraps anywhere, so a long URL or identifier never widens the panel.
+Before a summary exists, the card's empty state holds the glyph and one short line of guidance; while a run is working, the glyph's lines condense in turn.
+
+### Reference
+
+`packages/extension/panel/panel.css`, with the pure view modules beside it (`status-view.ts`, `auto.ts`, `tab-stream.ts`, `markdown.ts`).
