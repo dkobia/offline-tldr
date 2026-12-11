@@ -16,6 +16,7 @@ import {
   switchDraft,
   turnErrorText,
   turnStatusText,
+  type Draft,
 } from "./chat-view";
 import { emptyView, type RunView } from "./tab-stream";
 
@@ -140,24 +141,52 @@ describe("questionAfterStop", () => {
 });
 
 describe("switchDraft", () => {
+  const A = "https://example.com/a";
+  const B = "https://example.com/b";
+
   it("keeps each tab's draft and gives the box the draft of the tab shown", () => {
-    const drafts = new Map<number, string>();
-    expect(switchDraft(drafts, 1, 2, "about page one")).toBe("");
-    expect(switchDraft(drafts, 2, 1, "about page two")).toBe("about page one");
-    expect(switchDraft(drafts, 1, 2, "")).toBe("about page two");
+    const drafts = new Map<number, Draft>();
+    let moved = switchDraft(drafts, { tabId: 1, page: A }, { tabId: 2, page: B }, "about page one");
+    expect(moved).toEqual({ text: "", place: { tabId: 2, page: B } });
+    moved = switchDraft(drafts, moved.place, { tabId: 1, page: A }, "about page two");
+    expect(moved.text).toBe("about page one");
+    moved = switchDraft(drafts, moved.place, { tabId: 2, page: B }, "");
+    expect(moved.text).toBe("about page two");
     expect(drafts.size).toBe(0);
   });
 
-  it("leaves the box alone when the same tab is watched again, and empties it when no tab is", () => {
-    const drafts = new Map<number, string>();
-    expect(switchDraft(drafts, 3, 3, "still typing")).toBe("still typing");
-    expect(switchDraft(drafts, 3, null, "half a question")).toBe("");
-    expect(switchDraft(drafts, null, 3, "")).toBe("half a question");
+  it("keeps the draft when the same page is watched again, or the page cannot be read for now", () => {
+    const drafts = new Map<number, Draft>();
+    expect(switchDraft(drafts, { tabId: 3, page: A }, { tabId: 3, page: A }, "still typing").text).toBe("still typing");
+    const loading = switchDraft(drafts, { tabId: 3, page: A }, { tabId: 3, page: null }, "still typing");
+    expect(loading).toEqual({ text: "still typing", place: { tabId: 3, page: A } });
+  });
+
+  it("drops the draft when the tab moved to another page", () => {
+    const drafts = new Map<number, Draft>();
+    expect(switchDraft(drafts, { tabId: 3, page: A }, { tabId: 3, page: B }, "about A").text).toBe("");
+  });
+
+  it("drops a kept draft when its tab shows another page on return, and keeps it while that tab is loading", () => {
+    const drafts = new Map<number, Draft>();
+    switchDraft(drafts, { tabId: 1, page: A }, { tabId: 2, page: B }, "about A");
+    expect(switchDraft(drafts, { tabId: 2, page: B }, { tabId: 1, page: B }, "").text).toBe("");
+    switchDraft(drafts, { tabId: 1, page: A }, { tabId: 2, page: B }, "about A again");
+    expect(switchDraft(drafts, { tabId: 2, page: B }, { tabId: 1, page: null }, "")).toEqual({
+      text: "about A again",
+      place: { tabId: 1, page: A },
+    });
+  });
+
+  it("empties the box when no tab is watched, and gives the draft back after", () => {
+    const drafts = new Map<number, Draft>();
+    expect(switchDraft(drafts, { tabId: 3, page: A }, null, "half a question")).toEqual({ text: "", place: null });
+    expect(switchDraft(drafts, null, { tabId: 3, page: A }, "").text).toBe("half a question");
   });
 
   it("keeps no draft of whitespace", () => {
-    const drafts = new Map<number, string>();
-    switchDraft(drafts, 1, 2, "  \n");
+    const drafts = new Map<number, Draft>();
+    switchDraft(drafts, { tabId: 1, page: A }, { tabId: 2, page: B }, "  \n");
     expect(drafts.has(1)).toBe(false);
   });
 });

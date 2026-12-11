@@ -62,28 +62,61 @@ export function questionAfterStop(stopped: string | null, box: string): string |
 }
 
 /**
- * Swaps the question box's draft when the panel moves from one tab to another:
- * the draft typed on the tab being left is kept for it, and the box gets the
- * draft kept for the tab being shown (empty if none). Drafts stay in the
+ * Where a draft belongs: a tab, and the page it showed when the draft was
+ * typed (its page key, or null when the panel could not read the page then).
+ */
+export interface DraftPlace {
+  tabId: number;
+  page: string | null;
+}
+
+/** A question typed but not asked, kept for the place it was typed in. */
+export interface Draft {
+  page: string | null;
+  text: string;
+}
+
+/**
+ * Moves the question box from one place to the next and returns what the box
+ * holds there, and the place it now belongs to. A draft stays with its tab and
+ * its page: a tab left keeps its draft, a tab shown gets its own back, and a
+ * tab that moved to another page loses it. A page that cannot be read right
+ * now (a tab still loading) is not taken for another page. Drafts stay in the
  * panel's memory only.
  */
-export function switchDraft(drafts: Map<number, string>, from: number | null, to: number | null, box: string): string {
-  if (from === to) {
-    return box;
+export function switchDraft(
+  drafts: Map<number, Draft>,
+  from: DraftPlace | null,
+  to: { tabId: number; page: string | null } | null,
+  box: string,
+): { text: string; place: DraftPlace | null } {
+  if (to === null) {
+    if (from !== null) {
+      keepDraft(drafts, from, box);
+    }
+    return { text: "", place: null };
+  }
+  if (from !== null && from.tabId === to.tabId) {
+    const moved = from.page !== null && to.page !== null && from.page !== to.page;
+    return { text: moved ? "" : box, place: { tabId: to.tabId, page: to.page ?? from.page } };
   }
   if (from !== null) {
-    if (box.trim().length > 0) {
-      drafts.set(from, box);
-    } else {
-      drafts.delete(from);
-    }
+    keepDraft(drafts, from, box);
   }
-  if (to === null) {
-    return "";
+  const kept = drafts.get(to.tabId);
+  drafts.delete(to.tabId);
+  if (kept && (kept.page === null || to.page === null || kept.page === to.page)) {
+    return { text: kept.text, place: { tabId: to.tabId, page: to.page ?? kept.page } };
   }
-  const draft = drafts.get(to) ?? "";
-  drafts.delete(to);
-  return draft;
+  return { text: "", place: { tabId: to.tabId, page: to.page } };
+}
+
+function keepDraft(drafts: Map<number, Draft>, place: DraftPlace, box: string): void {
+  if (box.trim().length > 0) {
+    drafts.set(place.tabId, { page: place.page, text: box });
+  } else {
+    drafts.delete(place.tabId);
+  }
 }
 
 /** How close to the end of the scroller still counts as at the end, so a streaming answer is followed. */

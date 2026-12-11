@@ -23,6 +23,7 @@ import {
   type TabSummaryState,
 } from "@offline-tldr/shared";
 import { DEFAULT_ENDPOINTS, ENGINE_LABELS, acceptsApiKey, availableEngines, defaultSettings, isLocalEndpoint, isServerEngine, normalizeSettings } from "../lib/settings";
+import { pageKey } from "@offline-tldr/core";
 import { createAutoRun } from "./auto";
 import { applyRunEvent, awaitingSummary, createTabStream, emptyView, runStatusText, settled, viewFromState, type RunView } from "./tab-stream";
 import {
@@ -42,6 +43,8 @@ import {
   questionAfterStop,
   atScrollEnd,
   switchDraft,
+  type Draft,
+  type DraftPlace,
 } from "./chat-view";
 import { describeStatusShort, effectiveStatus, statusView, type DownloadState } from "./status-view";
 import { renderMarkdown } from "./markdown";
@@ -113,7 +116,9 @@ const stream = createTabStream();
 let activationSeq = 0;
 let view: RunView = emptyView();
 /** Per tab, the question typed but not yet asked while another tab was on screen. */
-const drafts = new Map<number, string>();
+const drafts = new Map<number, Draft>();
+/** The tab and page the question box's draft belongs to. */
+let draftPlace: DraftPlace | null = null;
 
 /**
  * The question of the answer this panel asked to stop, until the background
@@ -198,8 +203,8 @@ async function init(): Promise<void> {
  */
 async function activate(): Promise<void> {
   const seq = ++activationSeq;
-  const { page } = (await platform.sendMessage({ type: "get-active-page" })) as GetActivePageResponse;
-  let tabId = page?.tabId;
+  const { page: pageInfo } = (await platform.sendMessage({ type: "get-active-page" })) as GetActivePageResponse;
+  let tabId = pageInfo?.tabId;
   if (tabId === undefined) {
     tabId = (await platform.getActiveTab())?.id;
   }
@@ -207,16 +212,19 @@ async function activate(): Promise<void> {
     return;
   }
   // Each tab keeps its own draft: a question typed about one page never
-  // follows the panel to another.
-  el.chatInput.value = switchDraft(drafts, stream.watchedTabId(), tabId ?? null, el.chatInput.value);
+  // follows the panel to another tab or another page.
+  const page = pageInfo ? (pageKey(pageInfo.url) ?? pageInfo.url) : null;
+  const moved = switchDraft(drafts, draftPlace, tabId === undefined ? null : { tabId, page }, el.chatInput.value);
+  el.chatInput.value = moved.text;
+  draftPlace = moved.place;
   if (tabId === undefined) {
     stream.clear();
     renderTabState(null);
     return;
   }
   const command: SummarizeCommand = { type: "watch", tabId, watchId: stream.beginWatch(tabId) };
-  if (page) {
-    command.url = page.url;
+  if (pageInfo) {
+    command.url = pageInfo.url;
   }
   ensurePort().postMessage(command);
   autoRun.trigger();
@@ -709,9 +717,9 @@ function handleRunEvent(event: SummarizeEvent): void {
       // A new turn supersedes any stop still waiting for its confirmation.
       stopRequested = null;
       renderChat();
-      // The box sits below the new turn, so bringing it into view shows the
-      // whole turn, its status line, and Stop.
-      el.chatForm.scrollIntoView({ block: "nearest", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+      // The box ends the card, just below the new turn, so bringing the card's
+      // end into view shows the whole turn, its status line, and Stop.
+      el.chat.scrollIntoView({ block: "end", behavior: prefersReducedMotion() ? "auto" : "smooth" });
       return;
     case "answer-start":
     case "answer-chunk":
@@ -884,11 +892,11 @@ function ask(text: string, { fromBox }: { fromBox: boolean }): void {
  * the end of the panel; a reader who scrolled up is left where they are.
  */
 function followingAnswer(render: () => void): void {
-  const scroller = el.chatForm.closest("main");
+  const scroller = el.chat.closest("main");
   const follow = scroller !== null && atScrollEnd(scroller);
   render();
   if (follow) {
-    el.chatForm.scrollIntoView({ block: "nearest" });
+    el.chat.scrollIntoView({ block: "end" });
   }
 }
 
