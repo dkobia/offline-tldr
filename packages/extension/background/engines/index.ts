@@ -17,7 +17,7 @@ export interface EngineDeps {
 
 export function createEngineClient(settings: Settings, deps: EngineDeps = {}): EngineClient {
   if (settings.engine === "builtin") {
-    return new BuiltInEngine(deps.builtIn);
+    return new BuiltInEngine(deps.builtIn, settings.summaryLanguage);
   }
   // Bound for the same reason as in the engine constructors: this default is
   // forwarded to them and would otherwise bypass their own bound defaults.

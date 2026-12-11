@@ -34,6 +34,12 @@ export interface Settings {
   maxWords: number;
   /** Summarize automatically while the panel is open and the active page changes. */
   autoSummarize: boolean;
+  /**
+   * The language summaries are written in: a code from core's
+   * SUMMARY_LANGUAGES, or "" for the article's own (the default). Answers to
+   * questions follow the question's language whatever this says.
+   */
+  summaryLanguage: string;
 }
 
 /** The formats the extension writes on its own, without a reader's instructions. */
@@ -56,7 +62,16 @@ export interface Preset {
 
 /** Result of probing the configured engine: a local server's endpoint, or the browser's built-in model. */
 export type EngineStatus =
-  | { state: "ok"; models: string[] }
+  | {
+      state: "ok";
+      models: string[];
+      /**
+       * The chosen summary language (a code), when the browser's built-in
+       * model cannot be told to write it: summaries still ask for it in the
+       * prompt, and the panel says the model may not manage it.
+       */
+      unsupportedLanguage?: string;
+    }
   | { state: "unreachable"; detail?: string }
   /** Reachable but the server rejects browser-extension origins (Ollama without OLLAMA_ORIGINS). */
   | { state: "forbidden" }
@@ -74,7 +89,6 @@ export type EngineStatus =
 
 export type BackgroundRequest =
   | { type: "get-settings" }
-  | { type: "save-settings"; settings: Settings }
   /**
    * Changes only the fields given, over the settings as stored now. A panel
    * that changes one field (the format menu, the auto switch) sends this, so

@@ -67,6 +67,22 @@
         }
       ]
     },
+    "cooperative/bullets-in-fr": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 965429c582428638": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-9ve88g1tesmzfc1x7ndqm8\",\"object\":\"chat.completion.chunk\",\"created\":1797004179,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"*   **Infrastructures et Équipements :** La coopérative a inauguré un nouveau entrepôt frigorifique (capacité de 180 tonnes), une ligne de tri plus douce et une presse à jus pour transformer les pommes abîmées.\\n*   **Production et Ventes :** La saison des asperges a atteint un record de 38 tonnes. Le nouveau système de stockage permet de vendre les racines en fin de printemps plutôt qu'en automne.\\n*   **Développement Commercial :** Lancement d'un système de paniers de légumes avec 240 abonnés et renégociation du contrat avec une chaîne de supermarchés, augmentant le prix des carottes et oignons de 6 %.\\n*   **Gestion Financière :** Les dépenses sont restées dans les limites du budget (malgré de légers dépassements pour le carburant et l'emballage), générant un surplus de £41,300 pour les dividendes.\\n*   **Expansion :** Pour la première fois en une décennie, 12 nouveaux producteurs ont été admis dans la coopérative.\\n*   **Logistique et Formation :** Embauchage d'un deuxième responsable de packhouse pour gérer deux rotations et programmes continus sur la manipulation sécuritaire des machines.\\n\\n| Élément | Impact / Résultat |\\n| :--- | :--- |\\n| **Nouveau Cold Store** | Permet de stocker 180 tonnes et de vendre les racines au printemps. |\\n| **Nouvelle Ligne de Tri** | Manipule les produits plus délicatement, réduisant les refus pour meurtrissures. |\\n| **Panels Solaires** | Couvrent la majeure partie de l'électricité du cold store en été. |\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-9ve88g1tesmzfc1x7ndqm8\",\"object\":\"chat.completion.chunk\",\"created\":1797004179,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
     "cooperative/executive": {
       "GET /api/v0/models": [
         {
@@ -227,6 +243,22 @@
         }
       ]
     },
+    "lighthouse/bullets-in-es": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 390645cbb52e09aa": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-uurhznmatgsu6a5pyhb8g\",\"object\":\"chat.completion.chunk\",\"created\":1797004170,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* Skerry Light fue encendida en 1871 tras que 4 barcos naufragaran en el arrecife en un solo invierno.\\n* Durante 94 años, la luz fue mantenida por equipos rotativos de tres personas.\\n* Los cuidadores cumplían turnos de seis semanas en la roca y dos semanas en tierra.\\n* Las tareas principales incluían recortar la lámpara de parafina, pulir la lente y dar cuerda al mecanismo de relojería.\\n* En 1965, la automatización reemplazó el quemador de parafina por una lámpara eléctrica con generador.\\n* Los registros históricos muestran tormentas y datos sobre aves marinas, como el anidamiento de puffins hasta la década de 1950.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-uurhznmatgsu6a5pyhb8g\",\"object\":\"chat.completion.chunk\",\"created\":1797004170,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
     "lighthouse/custom": {
       "GET /api/v0/models": [
         {
@@ -275,6 +307,22 @@
         }
       ]
     },
+    "lighthouse/one-liner-in-fr": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions e100da251a8a91d3": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-wsiiyxsaq33fmcj4a8s0r\",\"object\":\"chat.completion.chunk\",\"created\":1797004177,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"Après avoir été entretenue par des gardiens pendant 94 ans depuis 1871, la lanterne de Skerry Light est devenue automatisée en 1965 et surveillée depuis le continent.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-wsiiyxsaq33fmcj4a8s0r\",\"object\":\"chat.completion.chunk\",\"created\":1797004177,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
     "nachtzuege/bullets": {
       "GET /api/v0/models": [
         {
@@ -288,6 +336,22 @@
           "status": 200,
           "contentType": "text/event-stream",
           "body": "data: {\"id\":\"chatcmpl-8kpz4h4hm8voxzi441oncn\",\"object\":\"chat.completion.chunk\",\"created\":1796901435,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* Nachtzüge galten lange als Auslaufmodell aufgrund von Billigflügen und hohen Unterhaltskosten.\\n* Seit 2019 gibt es eine Rückkehr der Nachtzüge mit neuen Linien und hoher Nachfrage.\\n* Ein Hauptgrund für die Beliebtheit ist der geringere CO2-Ausstoß im Vergleich zum Flugverkehr.\\n* Reisende profitieren von Kostenersparnissen bei Hotelübernachtungen und Ankunft im Stadtzentrum.\\n* Der Mangel an Fahrzeugen und lange Lieferzeiten behindern den Ausbau.\\n* Hohe Gebühren für die Schienennutzung benachteiligen Nachtzüge gegenüber Flugzeugen.\\n* Experten fordern niedrigere Gebühren und vereinfachte Zulassungsverfahren für neue Wagen.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-8kpz4h4hm8voxzi441oncn\",\"object\":\"chat.completion.chunk\",\"created\":1796901435,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "nachtzuege/bullets-in-en": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions b8695eb7a234d0e5": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-annbzvldqf5c5pva3ne1u\",\"object\":\"chat.completion.chunk\",\"created\":1797004166,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* Night trains were previously declining in Europe due to low-cost flights and high maintenance costs for aging carriages.\\n* Since 2019, the trend has reversed with new lines and high demand for sleeper cars.\\n* Travelers favor night trains due to lower CO2 emissions compared to airplanes.\\n* Benefits include saving on hotel costs and arriving directly in city centers.\\n* Key obstacles include a shortage of vehicles, long delivery times for new carriages, and high track fees.\\n* Experts advocate for lower track fees and simplified cross-border licensing procedures.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-annbzvldqf5c5pva3ne1u\",\"object\":\"chat.completion.chunk\",\"created\":1797004166,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
         }
       ]
     },
@@ -368,6 +432,22 @@
           "status": 200,
           "contentType": "text/event-stream",
           "body": "data: {\"id\":\"chatcmpl-47226b6v0vlutg0n390ka\",\"object\":\"chat.completion.chunk\",\"created\":1796997081,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"**Survey Findings**\\n*   **Water Quality:** Phosphate levels exceeded standards near the Dunmore sewage works, causing dense algae. Fine sediment from the Glenroe quarry smothered 60% of gravel beds in the middle reach.\\n*   **Biodiversity:** Mayfly counts dropped by one-third, particularly in sediment and phosphate-affected areas. However, otter populations increased, kingfishers were nesting in the lower reach, and salmon are breeding successfully in upper reaches.\\n*   **Invasive Species:** Himalayan balsam is widespread along the lower riverbank, and Japanese knotweed was identified at six sites.\\n*   **Barriers:** The Carrick weir blocks migrating salmon and prevents them from reaching spawning grounds upstream.\\n\\n**Recommendations & Next Steps**\\n*   **Weir Removal:** Remove the Carrick weir (estimated cost: £1.2 million) to reopen 18km of spawning river.\\n*   **Forestry:** Implement a broadleaf buffer of at least 20 meters on each bank when felling conifer plantations.\\n*   **Monitoring:** The water company will upgrade phosphate treatment at Dunmore within three years; the next full survey is scheduled for 2031 to measure progress.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-47226b6v0vlutg0n390ka\",\"object\":\"chat.completion.chunk\",\"created\":1796997081,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "river/custom-in-de": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions ec6ab7a9def26a42": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-1ylnpnqwyrkgwblnrzxrcm\",\"object\":\"chat.completion.chunk\",\"created\":1797004203,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"Die Umfrage am River Avenmore ergab folgende Ergebnisse:\\n\\n*   **Bestandteile:** Bachforellen brüten erfolgreich im Oberlauf; Otterzahlen stiegen auf 14 Standorte an, und Eisvögel wurden erstmals im Unterlauf gesichtet.\\n*   **Probleme:** Feinsedimente bedecken 60 % der Kies<audio|>en unterhalb des Glenroe-Steinbruchs. Phosphatwerte überschreiten die Grenzwerte nahe der Dunmore-Kläranlage, und invasive Pflanzen wie Japanischer Knötwid wurden gefunden. Die Bachfliegenpopulation sank um ein Drittel.\\n*   **Barrieren:** Der Carrick weir blockiert Lachse; keine Laich<audio|> wurden oberhalb davon gefunden.\\n\\n**Empfehlungen und nächste Schritte:**\\n*   **Maßnahmen:** Entfernung des Carrick weir (geschätzte Kosten: 1,2 Millionen Pfund) oder Bau eines Fischpasses (ca. 400.000 Pfund).\\n*   **Waldwirtschaft:** Anlage eines Laubbaum-Pufferstreifens von mindestens 20 Metern an den Ufern bei Abholzungen.\\n*   **Folgeplan:** Die Wassergesellschaft wird die Phosphatbehandlung in Dunmore innerhalb von drei Jahren verbessern. Die nächste Gesamtumfrage ist für 2031 geplant.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1ylnpnqwyrkgwblnrzxrcm\",\"object\":\"chat.completion.chunk\",\"created\":1797004203,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
         }
       ]
     },

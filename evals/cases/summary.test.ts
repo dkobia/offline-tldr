@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { mentions } from "offline-evals";
 import { loadHtml } from "offline-evals/dom";
-import { MIN_SELECTION_CHARS, extractArticle, normalizeSelection } from "../../packages/core/src/index";
+import { MIN_SELECTION_CHARS, extractArticle, normalizeSelection, summaryLanguageName } from "../../packages/core/src/index";
 import { selectedText, summaryCases } from "./summary";
 
 function articleText(page: string): string {
@@ -21,6 +21,27 @@ describe("summary cases", () => {
         expect(text, `${c.id}: "${fact.anchor}"`).toContain(fact.anchor);
       }
     }
+  });
+
+  const languages = summaryCases.filter((c) => c.tags?.includes("summary-language"));
+
+  it("set a language from the list on every summary-language case, never the article's own, with each name in the article's title or text", () => {
+    expect(languages.length).toBeGreaterThanOrEqual(5);
+    expect(new Set(languages.map((c) => c.input.format))).toEqual(new Set(["bullets", "one-liner", "custom"]));
+    for (const c of languages) {
+      const language = c.input.language;
+      expect(summaryLanguageName(language), c.id).toBeDefined();
+      const doc = loadHtml(new URL(`../fixtures/articles/${c.input.page}`, import.meta.url));
+      expect(doc.documentElement.getAttribute("lang")?.split("-")[0], c.id).not.toBe(language);
+      expect(c.expected.facts.some((fact) => fact.core), c.id).toBe(true);
+      // A name may be in the title, which every prompt sends with the text.
+      const extracted = extractArticle(doc);
+      for (const name of c.expected.names ?? []) {
+        expect(`${extracted?.title}\n${extracted?.text}`, `${c.id}: "${name}"`).toContain(name);
+      }
+    }
+    // Every other case asks for the article's own language, as before the setting existed.
+    expect(summaryCases.filter((c) => c.input.language !== undefined).every((c) => c.tags?.includes("summary-language"))).toBe(true);
   });
 
   const selections = summaryCases.flatMap((c) => ("selection" in c.input && c.input.selection ? [{ c, selection: c.input.selection }] : []));

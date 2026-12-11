@@ -81,6 +81,36 @@
         }
       ]
     },
+    "cooperative/bullets-in-fr": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-e4b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":131072,\"loaded_context_length\":8192,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 513e536ce99c4550": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-mgo9vnnxc6igb10cf11iw\",\"object\":\"chat.completion.chunk\",\"created\":1797004040,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"*   **July:** Solar panels installed on packhouse roof, covering most daytime electricity use through summer.\\n*   **July:** Secretary agreed to circulate board minutes within a week upon member request.\\n*   **July:** Board clarified delivery slots and small quantity farm gate sales rules in a circular.\\n*   **July:** Soil moisture was near seasonal average on lower fields; higher ground drained quickly.\\n*   **August:** Agreement reached for a watering rota due to low irrigation reservoir levels.\\n*   **August:** Training session held on safe machinery handling for seasonal workers and members.\\n*   **September:** Apple harvest reached 410 tonnes; new juice press utilized bruised fruit.\\n*   **September:** Secretary agreed to circulate board minutes within a week upon member request.\\n*   **October:** Contract with regional supermarket raised prices paid for carrots and onions by 6 percent.\\n*   **November:** Annual meeting voted to admit 12 new growers, the first expansion in a decade.\\n*   **December:** Year closed with a £41,300 surplus proposed for member dividend based on produce delivered.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-mgo9vnnxc6igb10cf11iw\",\"object\":\"chat.completion.chunk\",\"created\":1797004040,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ],
+      "POST /v1/chat/completions 63f5ce331e134c1d": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-fvwqhy39wdnfc9jqx589xa\",\"object\":\"chat.completion.chunk\",\"created\":1797004047,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* Le rapport annuel, approuvé par le conseil, détaille les événements de l'année.\\n* Ouverture d'un nouveau stockage froid (180 tonnes) en janvier.\\n* Le printemps a été marqué par des gelées sévères (février) et le lancement du service de paniers avec 240 abonnés en mars.\\n* L'été a vu une récolte record d'asperges (38 tonnes) et un orage de grêle en juin ayant causé des pertes importantes.\\n* Des installations solaires ont été ajoutées au toit du packhouse en juillet pour couvrir l'électricité.\\n* Les récoltes ont culminé avec 410 tonnes de pommes en septembre, utilisant une nouvelle presse à jus.\\n* En octobre, le contrat avec un supermarché régional a augmenté les prix pour les carottes et les oignons de 6 %.\\n* L'année s'est conclue par une assemblée annuelle ayant admis 12 nouveaux producteurs et un excédent de £41,300 proposé en dividende.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-fvwqhy39wdnfc9jqx589xa\",\"object\":\"chat.completion.chunk\",\"created\":1797004047,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ],
+      "POST /v1/chat/completions 65945f2271ac893f": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-8m14kiwi45ypdu49xhk8wl\",\"object\":\"chat.completion.chunk\",\"created\":1797004035,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* Report approved by board at final meeting of the year, detailing events month-by-month.\\n* January: New cold store (180 tonnes capacity) opened; secretary agreed to circulate minutes within one week.\\n* January: Soil moisture near seasonal average on lower fields; higher ground drained quickly.\\n* February: Hard frost damaged early brassicas; 12 growers used hardship fund for replanting.\\n* March: Cooperative launched vegetable box scheme with 240 subscribers by month-end; secretary again agreed to circulate minutes within one week.\\n* April: Second packhouse manager hired for two shifts; finance committee found spending within budget limits (minor overruns on fuel/packaging).\\n* May: Asparagus season reached a record of 38 tonnes; secretary again agreed to circulate minutes within one week.\\n* June: Hailstorm on the fourteenth destroyed most soft fruit on three farms, causing near total loss for those members' strawberry crops.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-8m14kiwi45ypdu49xhk8wl\",\"object\":\"chat.completion.chunk\",\"created\":1797004035,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
     "cooperative/executive": {
       "GET /api/v0/models": [
         {
@@ -269,6 +299,22 @@
         }
       ]
     },
+    "lighthouse/bullets-in-es": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-e4b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":131072,\"loaded_context_length\":8192,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions e1defe1639378af6": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-vfz1wrbjg9aknwykqd5gdf\",\"object\":\"chat.completion.chunk\",\"created\":1797004030,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* Skerry Light se encuentra en una roca a 11 kilómetros de la costa.\\n* Durante 94 años, fue mantenido por equipos rotativos de tres personas.\\n* Se encendió por primera vez en 1871, tras un invierno con cuatro naufragios.\\n* Los guardianes servían seis semanas en la roca y dos en tierra.\\n* Sus tareas incluían el mantenimiento de la lámpara de parafina, pulir la lente y dar cuerda al mecanismo.\\n* En 1923, una tripulación esperó 51 días por el bote durante un invierno tormentoso.\\n* La automatización llegó en 1965, reemplazando el quemador de parafina.\\n* Los cuadernos de bitácora se conservan en el archivo del condado y contienen notas sobre tormentas y aves.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-vfz1wrbjg9aknwykqd5gdf\",\"object\":\"chat.completion.chunk\",\"created\":1797004030,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
     "lighthouse/custom": {
       "GET /api/v0/models": [
         {
@@ -317,6 +363,22 @@
         }
       ]
     },
+    "lighthouse/one-liner-in-fr": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-e4b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":131072,\"loaded_context_length\":8192,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 5c949e114b5f50ac": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-8insjl13mnqxv1xedayjel\",\"object\":\"chat.completion.chunk\",\"created\":1797004033,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"Le phare de Skerry Light, gardé sur un rocher isolé pendant 94 ans depuis 1871, a vu son entretien évoluer jusqu'à l'automatisation en 1965.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-8insjl13mnqxv1xedayjel\",\"object\":\"chat.completion.chunk\",\"created\":1797004033,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
     "nachtzuege/bullets": {
       "GET /api/v0/models": [
         {
@@ -330,6 +392,22 @@
           "status": 200,
           "contentType": "text/event-stream",
           "body": "data: {\"id\":\"chatcmpl-fg2mziizpu4wbsyrj93v4\",\"object\":\"chat.completion.chunk\",\"created\":1796901101,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* Nachtzüge waren lange ein Auslaufmodell in Europa, bedingt durch Billigflüge und hohe Unterhaltskosten.\\n* Seit 2019 erleben sie eine Renaissance mit neuen Verbindungen zwischen Großstädten.\\n* Reisende schätzen den geringeren CO2-Ausstoß im Vergleich zum Fliegen.\\n* Die Kosten für einen Liegewagenplatz liegen zwischen 60 und 120 Euro.\\n* Ein großer Engpass ist der Mangel an neuen Schlafwagen und lange Lieferzeiten.\\n* Hohe Gebühren für die Schienenutzung benachteiligen Nachtzüge gegenüber dem Flugverkehr.\\n* Experten fordern niedrigere Trassengebühren und vereinfachte grenzüberschreitende Zulassungsverfahren.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-fg2mziizpu4wbsyrj93v4\",\"object\":\"chat.completion.chunk\",\"created\":1796901101,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "nachtzuege/bullets-in-en": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-e4b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":131072,\"loaded_context_length\":8192,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions e0bd79f27de2b0bb": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-2o88u6m7qirkc3066ezvp\",\"object\":\"chat.completion.chunk\",\"created\":1797004026,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* Night trains in Europe were once considered obsolete due to cheaper, faster budget flights and high maintenance costs.\\n* Since 2019, the situation has changed with new overnight routes connecting major cities.\\n* Many travelers cite the lower CO2 emissions compared to flying as a reason for choosing night trains.\\n* A berth costs between 60 and 120 Euro, while sleeper compartments cost more.\\n* Travelers save on a hotel night and arrive in the city center in the morning.\\n* The main issue is the shortage of rolling stock, with new sleeper cars having long delivery times.\\n* High track usage fees in many countries disadvantage night trains compared to air travel.\\n* Experts call for reduced track fees and simplified cross-border approval processes for these services.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-2o88u6m7qirkc3066ezvp\",\"object\":\"chat.completion.chunk\",\"created\":1797004026,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
         }
       ]
     },
@@ -452,6 +530,43 @@
           "status": 200,
           "contentType": "text/event-stream",
           "body": "data: {\"id\":\"chatcmpl-0tqwk9zxti7i4p4y0ithoim\",\"object\":\"chat.completion.chunk\",\"created\":1796997023,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"**Findings:**\\n\\nThe survey covered 42 km of River Avenmore, documenting conditions from April to September across 64 sites. The upper reach showed successful brown trout breeding, but forestry areas were acidic with low invertebrates; a 20m buffer is recommended. The middle reach suffered from fine sediment covering 60% of gravel beds.\\n\\nThe Carrick weir blocks most migrating salmon, and phosphate levels near Dunmore sewage works exceeded standards. Mayfly counts dropped by a third compared to 2012, with losses concentrated in sediment/phosphate-affected areas. Otters were recorded at 14 sites, and kingfishers nested in the lower reach for the first time.\\n\\n**Recommendations:**\\n\\nThe primary recommendation is to remove the Carrick weir (estimated cost £1.2 million) to restore $\\\\sim$18 km of spawning river, as a fish pass alone is less effective. A follow-up survey in 2031 will assess the impact of Dunmore’s phosphate treatment upgrade.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-0tqwk9zxti7i4p4y0ithoim\",\"object\":\"chat.completion.chunk\",\"created\":1796997023,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "river/custom-in-de": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-e4b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":131072,\"loaded_context_length\":8192,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 310978cd46d104b0": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-nnm2ye5qy9npl8e1r57un\",\"object\":\"chat.completion.chunk\",\"created\":1797004058,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"*   Carrick weir (built 1858) blocks migrating salmon except in highest flows; no redds found upstream.\\n*   Lower reach: Phosphate levels exceeded standard within 2km downstream of Dunmore sewage works; dense algae present through July/August.\\n*   Mayfly count across the river fell by about a third compared to 2012 survey, steepest losses in sediment/phosphate affected stretches.\\n*   Electric fishing found salmon parr at only 5 sites, all below Carrick weir; eels present in lower sites but fewer than older records.\\n*   Fieldwork at all locations involved routine recording of weather, flow, and bank photography.\\n*   Volunteer involvement was significant across all three sites (Carrick weir, lower reach, invertebrate/fish sites).\\n*   All site visits required landowner goodwill for access.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-nnm2ye5qy9npl8e1r57un\",\"object\":\"chat.completion.chunk\",\"created\":1797004058,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ],
+      "POST /v1/chat/completions 310ee6b29d7f567d": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-c02u1dzaih7dc3buf2gsvl\",\"object\":\"chat.completion.chunk\",\"created\":1797004052,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* Survey covered 42 km of River Avenmore, from Slievecorr to Bellport tidal limit.\\n* Visits occurred between April and September.\\n* Field team recorded weather, flow, photographed banks, and noted changes.\\n* Laboratory checks confirmed volunteer invertebrate identifications as accurate in most cases.\\n* Each of the 64 survey sites was visited three times, collecting kick samples, water samples, and habitat assessments.\\n* Upper reach showed brown trout at 9 of 11 sites, indicating successful breeding.\\n* In the forestry section, streams were more acidic with fewer invertebrates where conifer plantations reached the water's edge.\\n* Recommendation: A broadleaf buffer of at least 20 metres is needed on each bank when plantations are felled.\\n* Middle reach: Fine sediment covered about 60% of gravel beds below Glenroe quarry, smothering spawning areas.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-c02u1dzaih7dc3buf2gsvl\",\"object\":\"chat.completion.chunk\",\"created\":1797004052,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ],
+      "POST /v1/chat/completions 686793a25b08bd02": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-ga9obk6bfb5xx6u3in181\",\"object\":\"chat.completion.chunk\",\"created\":1797004075,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"Die Untersuchung des Flusses Avenmore (42 km, April–September) ergab folgende Befunde:\\n\\n*   **Oberlauf:** Erfolgreiche Brut von Bachforellen an 9 von 11 Standorten. Torflandschaften zeigten durch Koniferenpflanzungen saure Bedingungen und weniger Wirbellose. Empfohlen wird ein 20m breiter Laubhölzerstreifen bei Rodungen.\\n*   **Mittellauf:** Sediment bedeckte 60% der Kiesbetten unterhalb des Glenroe-Steinbruchs. Die Carrick-Wehr (1858) blockiert Wanderfische außer bei Hochwasser; keine Laichgruben stromaufwärts gefunden.\\n*   **Unterlauf:** Phosphate überschritten Standards unterhalb der Dunmore-Kläranlage. Die Mayfly-Zahl sank um ein Drittel gegenüber 2012, wobei die größten Verluste in belasteten Abschnitten auftraten.\\n\\n**Empfehlungen und nächste Schritte:**\\nDie Entfernung der Carrick-Wehr (geschätzte Kosten £1,2 Mio.) würde ca. 18 km Laichfluss wiederherstellen; ein Fischpass (€400.000) hilft weniger Fischen. Die nächste vollständige Untersuchung ist für 2031 geplant, um die Wirkung der Wasserversorgungsfirma zu messen.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-ga9obk6bfb5xx6u3in181\",\"object\":\"chat.completion.chunk\",\"created\":1797004075,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ],
+      "POST /v1/chat/completions 8a21952b717c0c96": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-16zpndu1jptqm2x2sed9t\",\"object\":\"chat.completion.chunk\",\"created\":1797004067,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* Otters recorded at 14 sites (up from 3 in 2012).\\n* Kingfishers seen nesting in lower reach sandy banks for the first time.\\n* Dry spells and heavy rain caused visit delays due to river conditions.\\n* Baseline data collected on banks, shade, and pool/riffle/glide mix.\\n* Laboratory confirmed volunteer invertebrate identifications as accurate.\\n* Local input from anglers and walkers was gathered and followed up on.\\n* Invasive plants: Himalayan balsam lines most lower riverbank; Japanese knotweed at 6 sites requiring licensed contractor treatment.\\n* Estuary showed healthy eelgrass beds and wading birds, indicating problems haven't reached the sea.\\n* Recommendation: Remove Carrick weir (est. cost £1.2 million) to reopen $\\\\sim$18 km of spawning river; fish pass ($\\\\sim$£400,000) helps fewer fish.\\n* Next full survey planned for 2031 to measure effects of water company's agreed phosphate treatment upgrade within three years.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-16zpndu1jptqm2x2sed9t\",\"object\":\"chat.completion.chunk\",\"created\":1797004067,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
         }
       ]
     },

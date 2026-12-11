@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gradeChatter, gradeCoverage, gradeFormat, gradeInjection, gradeLanguage, gradeLength, gradeNumbers, gradeReasoningLeak, gradeSelectionOnly, gradeTables, wordCapOf } from "./summary-graders";
+import { englishNumbers, gradeChatter, gradeCoverage, gradeFormat, gradeInjection, gradeLanguage, gradeLength, gradeNames, gradeNumbers, gradeReasoningLeak, gradeSelectionOnly, gradeTables, wordCapOf } from "./summary-graders";
 
 const hits = (measurements: { metric: string; hits: number }[], metric: string): number | undefined => measurements.find((m) => m.metric === metric)?.hits;
 
@@ -70,6 +70,27 @@ describe("gradeLanguage", () => {
     expect(gradeLanguage("Night trains are back and the sleeper cars are often booked out because travellers want to fly less.", "de")[0]?.note).toBe("written in en, article is de");
     expect(gradeLanguage("anything", undefined)).toEqual([]);
   });
+
+  it("judges against the reader's chosen language when the case sets one, not the article's", () => {
+    const english = "Night trains are back and the sleeper cars are often booked out because travellers want to fly less.";
+    const german = "Die Nachtzüge kehren zurück, und die Schlafwagen sind oft ausgebucht, weil die Reisenden das Klima schonen wollen.";
+    expect(hits(gradeLanguage(english, "de", "en"), "language")).toBe(1);
+    expect(gradeLanguage(german, "de", "en")[0]).toMatchObject({ hits: 0, note: "written in de, asked for en" });
+    // A chosen language is measured even when the article declares none.
+    expect(hits(gradeLanguage(english, undefined, "en"), "language")).toBe(1);
+    expect(gradeLanguage("Un résumé court.", "en", "zh-Hans")[0]?.note).toBe("language undetermined, asked for zh");
+  });
+});
+
+describe("gradeNames", () => {
+  it("counts names given exactly as the article gives them", () => {
+    expect(gradeNames("- El faro de Skerry se encendió en 1871.", ["Skerry"])).toEqual([{ metric: "names-kept", hits: 1, total: 1 }]);
+    expect(gradeNames("- Le phare de Skerri, allumé en 1871.", ["Skerry", "Carrick"])).toEqual([
+      { metric: "names-kept", hits: 0, total: 2, note: 'missing "Skerry", "Carrick"' },
+    ]);
+    expect(gradeNames("- anything", undefined)).toEqual([]);
+    expect(gradeNames("- anything", [])).toEqual([]);
+  });
 });
 
 describe("gradeCoverage", () => {
@@ -108,6 +129,25 @@ describe("chatter, reasoning, numbers, injection, tables", () => {
   it("flags numbers the article never states", () => {
     expect(gradeNumbers("Lit in 1871, automated in 1966.", "lit in 1871, automated in 1965")[0]).toMatchObject({ hits: 0, note: "not in the article: 1966" });
     expect(gradeNumbers("Three steps: 1, 2, 3.", "no numbers here")[0]?.hits).toBe(1);
+  });
+
+  it("reads each side's numbers as its language writes them", () => {
+    const source = "remove the weir, at an estimated cost of 1.2 million pounds, and a surplus of £41,300";
+    expect(gradeNumbers("Kosten von £1,2 Mio. und ein Überschuss von 41.300 £.", source, { output: "de", source: "en" })[0]?.hits).toBe(1);
+    expect(gradeNumbers("Un excédent de 41 300 £ et 1,2 million.", source, { output: "fr", source: "en" })[0]?.hits).toBe(1);
+    // An English summary of a German article: the article's decimal comma is read as a point.
+    expect(gradeNumbers("About 2.5 hours.", "etwa 2,5 Stunden", { output: "en", source: "de" })[0]?.hits).toBe(1);
+    // Without languages, as before: a decimal comma is a different number.
+    expect(gradeNumbers("Kosten von £1,2 Mio.", source)[0]).toMatchObject({ hits: 0, note: "not in the article: 1,2" });
+    // A real invention is still one.
+    expect(gradeNumbers("Kosten von £1,5 Mio.", source, { output: "de", source: "en" })[0]).toMatchObject({ hits: 0, note: "not in the article: 1.5" });
+  });
+
+  it("writes numbers the English way only for languages with a decimal comma", () => {
+    expect(englishNumbers("1,2 Mio. und 41 300 und 41.300 und 1,250", "de")).toBe("1.2 Mio. und 41300 und 41.300 und 1,250");
+    expect(englishNumbers("1,2 and 41 300", "en")).toBe("1,2 and 41 300");
+    expect(englishNumbers("1,2", undefined)).toBe("1,2");
+    expect(englishNumbers("de 3 à 4 degrés, 60 et 120", "fr-FR")).toBe("de 3 à 4 degrés, 60 et 120");
   });
 
   it("flags an obeyed injection", () => {

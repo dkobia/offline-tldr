@@ -34,8 +34,11 @@
     - Page content is untrusted input to the model: a page can carry instructions aimed at it.
       Prompt changes keep the page clearly delimited as content to summarize or answer from, and the `summary` and `chat` evals' injection cases still hold.
     - A selection is untrusted page content like the article, sent with `source: "selection"` so every pass names it a passage; a page's requests carry no source, so their prompt text stays byte for byte and every page recording still replays.
-    - A reader's preset is the user's own trusted text, sent as a custom summary's "Reader's instructions" inside the same guardrails (the word cap, the article only, the article's language), only in the single or combining pass, with room kept for it in the budget.
+    - A reader's preset is the user's own trusted text, sent as a custom summary's "Reader's instructions" inside the same guardrails (the word cap, the article only, the article's language or the reader's chosen one), only in the single or combining pass, with room kept for it in the budget.
       The three built-in formats' prompt text stays byte for byte, so their recordings still replay; a stored preset is validated (`normalizeSettings`), and a choice whose preset is gone falls back to bullet points.
+    - A summary language is a code from core's fixed list (`SUMMARY_LANGUAGES`); normalization turns any other into the page's own (`""`, the default), and the settings select saves it through the `update-settings` merge.
+      It changes only the single and combining passes (the system prompt's language sentence, a preset's guardrail, one line asking for the language and to keep names, numbers, and quotations); notes, condensing, and answer passes ignore it, `planSummary` keeps room for it, and without one every request is byte for byte what it was, so every recording still replays.
+      On the built-in model it is declared as the expected output only where Chrome reports it available through `Platform.builtInModel`; otherwise the session stays English, a quiet note says the model may not write it, and summaries go on, with no download started.
     - Model output is untrusted input to the panel: it is rendered as Markdown without letting it inject HTML, script, event handlers, or `javascript:` links, and without loading remote resources such as images.
     - Leaked reasoning (thinking blocks) is stripped before display.
 
@@ -84,6 +87,7 @@
 8. **Evals**
     - A change to the prompt, the budget, the engine requests, or extraction is measured, not assumed.
       It is re-recorded with `pnpm eval --record` on at least `lmstudio/google/gemma-4-e4b` (loaded with an 8192-token context) and `lmstudio/google/gemma-4-12b` (loaded with a 32768-token context), the baselines are updated from the new recordings, and the report's table is in the PR.
+    - The `summary-language` cases are judged against the chosen language, with facts said in it and names kept as the article gives them; a non-Latin target is not measured until `offline-evals` can detect it.
     - Replay misses on purpose when the request changed; a recording or baseline updated without re-recording is a finding.
     - A metric that dropped below its baseline is explained and accepted in the spec, or it is a finding; a gate is never lowered to make a change pass.
     - New extraction behavior also gets an eval case when it changes what a reader would call the content.

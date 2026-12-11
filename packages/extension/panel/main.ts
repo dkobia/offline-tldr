@@ -24,7 +24,18 @@ import {
   type ChatTurn,
   type TabSummaryState,
 } from "@offline-tldr/shared";
-import { DEFAULT_ENDPOINTS, ENGINE_LABELS, acceptsApiKey, availableEngines, defaultSettings, isLocalEndpoint, isServerEngine, normalizeSettings } from "../lib/settings";
+import {
+  DEFAULT_ENDPOINTS,
+  ENGINE_LABELS,
+  acceptsApiKey,
+  availableEngines,
+  defaultSettings,
+  isLocalEndpoint,
+  isServerEngine,
+  normalizeSettings,
+  summaryLanguageOptions,
+  formChanges,
+} from "../lib/settings";
 import { pageKey } from "@offline-tldr/core";
 import { createAutoRun } from "./auto";
 import { applyRunEvent, awaitingSummary, createTabStream, emptyView, runStatusText, settled, viewFromState, type RunView } from "./tab-stream";
@@ -84,6 +95,10 @@ const el = {
   summaryView: byId<HTMLElement>("summary-view"),
   settingsView: byId<HTMLElement>("settings-view"),
   statusBanner: byId<HTMLDivElement>("status-banner"),
+  statusNote: byId<HTMLParagraphElement>("status-note"),
+  // The note again, inside the header's status region, which is rendered in
+  // both views: a screen reader hears it when it appears, settings open or not.
+  statusNoteAnnounce: byId<HTMLSpanElement>("status-note-announce"),
   formatSelect: byId<HTMLSelectElement>("format-select"),
   summarizeButton: byId<HTMLButtonElement>("summarize-button"),
   selectionButton: byId<HTMLButtonElement>("selection-button"),
@@ -106,6 +121,7 @@ const el = {
   apiKeyInput: byId<HTMLInputElement>("api-key-input"),
   apiKeyHint: byId<HTMLSpanElement>("api-key-hint"),
   maxWordsInput: byId<HTMLInputElement>("max-words-input"),
+  summaryLanguageSelect: byId<HTMLSelectElement>("summary-language-select"),
   presetExamples: byId<HTMLDivElement>("preset-examples"),
   presetExampleChips: byId<HTMLDivElement>("preset-example-chips"),
   presetList: byId<HTMLOListElement>("preset-list"),
@@ -209,6 +225,16 @@ async function init(): Promise<void> {
     option.value = kind;
     option.textContent = ENGINE_LABELS[kind];
     el.engineSelect.append(option);
+  }
+  for (const { value, label } of summaryLanguageOptions()) {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = label;
+    if (value) {
+      // Each name is in its own language; saying so lets a screen reader pronounce it.
+      option.lang = value;
+    }
+    el.summaryLanguageSelect.append(option);
   }
   buildPresetExamples();
   syncSettingsForm();
@@ -352,6 +378,17 @@ function wireEvents(): void {
     void updateSettings({ autoSummarize: settings.autoSummarize });
   });
 
+  // Applies at once, like the auto switch, through the update merge, so
+  // another window's panel changing other settings meanwhile is kept. The
+  // built-in model is asked again whether it can write the new language.
+  el.summaryLanguageSelect.addEventListener("change", () => {
+    void updateSettings({ summaryLanguage: el.summaryLanguageSelect.value }).then(() => {
+      if (!isServerEngine(settings.engine)) {
+        void probeAndRender();
+      }
+    });
+  });
+
   el.engineSelect.addEventListener("change", () => {
     const engine = el.engineSelect.value as EngineKind;
     el.endpointInput.value = DEFAULT_ENDPOINTS[engine];
@@ -416,6 +453,7 @@ function syncSettingsForm(): void {
   el.modelInput.value = settings.model;
   el.apiKeyInput.value = settings.apiKey;
   el.maxWordsInput.value = String(settings.maxWords);
+  el.summaryLanguageSelect.value = settings.summaryLanguage;
   el.autoSummarizeInput.checked = settings.autoSummarize;
   // Unsaved preset edits are dropped with the rest of the form's.
   presetDrafts = settings.presets.map((preset) => ({ ...preset }));
@@ -449,6 +487,7 @@ function settingsFromForm(): Settings {
       presets: presetsToSave(presetDrafts),
       maxWords: Number(el.maxWordsInput.value),
       autoSummarize: el.autoSummarizeInput.checked,
+      summaryLanguage: el.summaryLanguageSelect.value,
     },
     defaultSettings(hasBuiltIn),
   );
@@ -542,7 +581,10 @@ async function saveSettings(next: Settings): Promise<void> {
   settings = next;
   renderFormatMenu();
   const seq = ++settingsSeq;
-  const response = (await platform.sendMessage({ type: "save-settings", settings: next })) as GetSettingsResponse;
+  // Only the form's own fields: the format, auto switch, and summary
+  // language apply at once (update-settings) and may have just been changed
+  // in another window, which a whole-settings save would undo.
+  const response = (await platform.sendMessage({ type: "update-settings", changes: formChanges(next) })) as GetSettingsResponse;
   if (seq !== settingsSeq) {
     return;
   }
@@ -573,15 +615,21 @@ async function updateSettings(changes: Partial<Settings>, when?: Partial<Pick<Se
  */
 function adoptStoredSettings(stored: Settings): void {
   const engineChanged = stored.engine !== settings.engine || stored.endpoint !== settings.endpoint || stored.apiKey !== settings.apiKey || stored.model !== settings.model;
+  // Whether the built-in model can write the summary language is part of its status.
+  const languageChanged = stored.summaryLanguage !== settings.summaryLanguage && !isServerEngine(stored.engine);
   settings = stored;
   renderFormatMenu();
+  // Like the auto switch, the language select applies at once, so it follows what is stored even while the form is open.
   el.autoSummarizeInput.checked = settings.autoSummarize;
+  el.summaryLanguageSelect.value = settings.summaryLanguage;
   if (el.settingsView.hidden) {
     syncSettingsForm();
   }
   if (engineChanged) {
     engineSeq += 1;
     status = null;
+    void probeAndRender();
+  } else if (languageChanged) {
     void probeAndRender();
   } else {
     renderStatus();
@@ -913,11 +961,15 @@ function renderStatus(): void {
     // Probing: the banner and the button keep their last state until the answer.
     el.statusDot.dataset["state"] = "probing";
     el.statusText.textContent = "Checking";
+    el.statusNoteAnnounce.textContent = "";
     return;
   }
   const header = statusView(settings, shown, platform.name);
   el.statusDot.dataset["state"] = header.dot;
   el.statusText.textContent = header.label;
+  el.statusNote.textContent = header.note ?? "";
+  el.statusNote.hidden = header.note === undefined;
+  el.statusNoteAnnounce.textContent = header.note === undefined ? "" : ` ${header.note}`;
   el.summarizeButton.disabled = !header.summarizeEnabled;
   engineReady = header.summarizeEnabled;
   renderSelectionButton();

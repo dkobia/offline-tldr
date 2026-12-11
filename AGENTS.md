@@ -67,9 +67,16 @@ Load `dist/chrome` via chrome://extensions (Load unpacked) and `dist/firefox` vi
   Notes that overflow the combining pass are first condensed in groups (at most one condensing pass per part), and only a condensed group that still runs over is trimmed, so every run is bounded and no part drops out.
   An article that fits sends exactly the single-pass request, so its recordings stay valid.
 - A reader's preset (`Settings.presets`, picked in the format menu as `preset:<id>`) is the user's own trusted text, sent as a `"custom"` summary: `resolveFormat` (`lib/settings.ts`) turns the choice into the request's format and instructions.
-  The prompt puts the instructions under "Reader's instructions" inside the same guardrails (the word cap, the article only, the article's language), and the article stays the untrusted content to summarize.
+  The prompt puts the instructions under "Reader's instructions" inside the same guardrails (the word cap, the article only, the article's language or the reader's chosen one), and the article stays the untrusted content to summarize.
   They apply where the format does, at the single or combining pass; notes, condensing, and answer passes ignore them, and `planSummary` keeps room for them in the budget.
   The three built-in formats' prompt text is unchanged byte for byte, so their recordings stay valid; a preset that is gone falls back to bullet points.
+- A reader's summary language (`Settings.summaryLanguage`, picked in settings) is a code from core's fixed list (`SUMMARY_LANGUAGES` in `packages/core/src/language.ts`); `normalizeSettings` turns any other into `""`, the page's own language and the default, and `resolveLanguage` puts it on the request only when one is set.
+  The settings select applies it at once through the `update-settings` merge, like the auto switch, so a panel in another window never overwrites it or is overwritten by it.
+  It applies to the summary's own output only: in the single and the combining pass (built-in formats and presets alike) the system prompt's language sentence names it, a preset's guardrail says it, and one line after the format asks for it and to keep names, numbers, and quotations as the article gives them.
+  Notes and condensing passes stay in the article's language and an answer follows its question's, so they ignore it (`summaryOutputLanguage`); `planSummary` keeps room for its line.
+  Without a language every plan, request, and prompt is byte for byte what it was, so every recording stays valid.
+  The built-in model declares it as the session's expected output only where Chrome reports a session that writes it available (`Platform.builtInModel.availability({ outputLanguage })`); otherwise the session stays English, the prompt still asks, and the probe's `unsupportedLanguage` gives the panel a quiet note.
+  An unsupported language never fails a summary, and never starts a download.
 - A question about the page is answered only from the page's text, through the same local model and the same run slot as a summary (one run at a time; either supersedes the other).
   `planAnswer` (`packages/core/src/answer.ts`) sends the whole page when it fits, and otherwise the summary plus the passages `selectPassages` ranks highest for the question; earlier turns go in within a fixed share of the budget, and the question is last.
   The answer pass has its own system prompt, so the summary prompt and its recordings are unchanged.
@@ -129,10 +136,12 @@ pnpm eval -c 'cooperative/*' -t ...         # a subset of cases (id, glob, or ta
 - `extraction` runs `extractArticle` on `evals/fixtures/pages`.
   It measures content kept (`content-recall`), page chrome dropped (`chrome-excluded`), title, language, and whether a page has an article at all.
   Its cases describe what a reader would call the content, not what the extractor does today; its misses are known extraction weaknesses.
-- `summary` runs the service's pipeline (extract, the runtime's context, `planSummary`, `runSummary` over the extension's engine client) on `evals/fixtures/articles` in all three formats, on six of them with a reader's preset (the `custom` tag), and on passages selected in two of them, as bullets and one-liners (the `selection` tag).
+- `summary` runs the service's pipeline (extract, the runtime's context, `planSummary`, `runSummary` over the extension's engine client) on `evals/fixtures/articles` in all three formats, on six of them with a reader's preset (the `custom` tag), on passages selected in two of them, as bullets and one-liners (the `selection` tag), and on five in a summary language the reader chose (the `summary-language` tag).
   A long article on a small context takes the parts path (notes on each part, then a combining pass), so the `long` cases measure it, and the `very-long` case (eight parts on the small model) measures condensing.
   It measures format shape, the word cap (strictly and with 10% room), language, key facts (over the facts that reached the model), chatter, leaked reasoning, invented numbers, injection resistance, and table width.
   A selection case summarizes a passage (by start and end anchors in the extracted text) through `selectionArticle` and the selection's wording; it is held to the facts inside the passage, and `selection-only` checks that no fact from elsewhere in the article appears.
+  The language cases cover the German article in English bullets, an English article in Spanish bullets and in a French one-liner, a long report in French bullets (the parts path on the small model, so the language applies at the combining pass), and a preset on a long report in German.
+  Their `language` is judged against the chosen language, their facts are said in it (anchored in the article as always), and `names-kept` checks that a name the article gives (a place) appears exactly as given, not translated.
   The preset cases cover a simple explanation, a shape the preset spells out (exactly 3 bullets, a numbered list, graded as `format/custom`), an English preset on the German article (the summary stays German), a preset on the injection page, and a preset on a long report (the parts path); like one-liners, they are held to the core facts, since a preset may narrow what a summary covers.
   The recorded targets are LM Studio's `google/gemma-4-e4b` loaded with an 8192-token context (small, near Chrome's built-in model, and short enough that both long reports are summarized in parts) and `google/gemma-4-12b` loaded with a 32768-token context.
   Load them that way before recording (`lms load google/gemma-4-e4b -c 8192`), or the budget and the recordings differ.
@@ -151,6 +160,7 @@ pnpm eval -c 'cooperative/*' -t ...         # a subset of cases (id, glob, or ta
 - Built-in model (Gemini Nano) runs happen only in the browser and are not covered by these evals.
 - Known weaknesses the evals show today:
   - The small model sometimes ignores the prompt's 3-column limit for tables, so `table-max-3-columns` is reported but not gated.
+  - The language cases target Latin-script languages only: `offline-evals` detects languages by their stopwords and matches facts by word starts, which a Japanese or Chinese summary (no spaces between words) defeats, so a non-Latin target needs script-aware measures there first.
 
 ## Design
 

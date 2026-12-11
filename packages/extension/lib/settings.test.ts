@@ -5,6 +5,7 @@ import {
   acceptsApiKey,
   availableEngines,
   defaultSettings,
+  formChanges,
   isLocalEndpoint,
   isModelAvailable,
   isServerEngine,
@@ -13,6 +14,8 @@ import {
   presetFormat,
   presetIdOf,
   resolveFormat,
+  resolveLanguage,
+  summaryLanguageOptions,
 } from "./settings";
 
 describe("isModelAvailable", () => {
@@ -76,6 +79,7 @@ describe("normalizeSettings", () => {
       presets: [{ id: "p1", name: "Simple", instructions: "Explain it simply." }],
       maxWords: 200,
       autoSummarize: true,
+      summaryLanguage: "zh-Hant",
     };
     expect(normalizeSettings(settings)).toEqual({ ...settings, endpoint: "http://localhost:1234" });
   });
@@ -132,7 +136,7 @@ describe("presets", () => {
 
   it("normalizes settings stored before presets existed", () => {
     const old = { engine: "lmstudio", endpoint: "http://localhost:1234", model: "phi3", apiKey: "", format: "one-liner", maxWords: 120, autoSummarize: false };
-    expect(normalizeSettings(old)).toEqual({ ...old, presets: [] });
+    expect(normalizeSettings(old)).toEqual({ ...old, presets: [], summaryLanguage: "" });
     expect(normalizeSettings({ format: "executive" })).toMatchObject({ format: "executive", presets: [] });
   });
 
@@ -232,5 +236,44 @@ describe("isServerEngine", () => {
     expect(isServerEngine("builtin")).toBe(false);
     expect(isServerEngine("ollama")).toBe(true);
     expect(isServerEngine("custom")).toBe(true);
+  });
+});
+
+describe("summary language", () => {
+  it("defaults to the page's own language, also for settings stored before the setting existed", () => {
+    expect(DEFAULT_SETTINGS.summaryLanguage).toBe("");
+    expect(normalizeSettings({ engine: "ollama", model: "llama3.2" }).summaryLanguage).toBe("");
+  });
+
+  it("keeps a code on the list and drops anything else to the page's own", () => {
+    expect(normalizeSettings({ summaryLanguage: "ja" }).summaryLanguage).toBe("ja");
+    expect(normalizeSettings({ summaryLanguage: "zh-Hans" }).summaryLanguage).toBe("zh-Hans");
+    for (const value of ["xx", "DE", "de-DE", "German", " de", "toString", "__proto__", 7, null, true, {}]) {
+      expect(normalizeSettings({ summaryLanguage: value }).summaryLanguage, String(value)).toBe("");
+    }
+  });
+
+  it("puts the language on the request only when one is chosen", () => {
+    expect(resolveLanguage({ summaryLanguage: "es" })).toEqual({ language: "es" });
+    expect(resolveLanguage({ summaryLanguage: "" })).toEqual({});
+    expect(resolveLanguage({ summaryLanguage: "xx" })).toEqual({});
+  });
+
+  it("lists the page's own language first, then each language by its native name, with the English name where it differs", () => {
+    const options = summaryLanguageOptions();
+    expect(options[0]).toEqual({ value: "", label: "Same as the page" });
+    expect(options).toContainEqual({ value: "en", label: "English" });
+    expect(options).toContainEqual({ value: "de", label: "Deutsch (German)" });
+    expect(options).toContainEqual({ value: "zh-Hans", label: "简体中文 (Simplified Chinese)" });
+    expect(options.slice(1).every((option) => normalizeSettings({ summaryLanguage: option.value }).summaryLanguage === option.value)).toBe(true);
+  });
+});
+
+describe("formChanges", () => {
+  it("carries only the form's own fields, never the ones that apply at once", () => {
+    const settings = normalizeSettings({ format: "executive", autoSummarize: true, summaryLanguage: "de", maxWords: 200 }, defaultSettings(false));
+    const changes = formChanges(settings);
+    expect(Object.keys(changes).sort()).toEqual(["apiKey", "endpoint", "engine", "maxWords", "model", "presets"]);
+    expect(changes.maxWords).toBe(200);
   });
 });

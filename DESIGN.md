@@ -99,6 +99,7 @@ It is the panel's empty-state glyph, which pulses top to bottom while a summary 
 
 The header dot reads a short human label ("Ready", "Offline").
 A model that cannot be reached says what to start or install, with the command in a mono block.
+What does not stop a summary is a quiet line where the banner goes, in muted display type with no box and no state color: when Chrome's built-in model cannot be told to write the chosen summary language, it says "The built-in model may not write Swahili; try a local server.", and Summarize stays ready.
 
 ### The summary
 
@@ -118,6 +119,12 @@ Three quiet outlined chips (Key numbers, Main criticisms, Action items) offer a 
 The Ask button is quiet, since Summarize stays the panel's one primary action; while an answer is written it reads Stop and the box dims.
 Clear is a quiet text button beside the label.
 The card hides while a summary is being written and returns with it.
+
+### Summary language
+
+In settings, a "Summary language" select sits below the length cap: "Same as the page" first, then each language by its native name with the English name in parentheses where it differs ("Deutsch (German)"), each option marked with its own `lang`.
+One hint line says that answers to questions follow the question's language.
+It applies at once, like the auto switch, rather than waiting for Save; nothing in the summary view changes.
 
 ### Presets
 

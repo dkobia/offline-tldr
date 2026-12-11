@@ -2,18 +2,60 @@
 // Pure string assembly; engines decide how the pair maps onto their API.
 
 import type { AnswerPass, ChatExchange, SummaryFormat, SummaryRequest, SummarySource } from "./index";
+import { summaryLanguageName } from "./language";
 
 export interface PromptParts {
   system: string;
   user: string;
 }
 
-const SYSTEM_PROMPT = [
-  "You are a precise summarization assistant.",
-  "Summarize strictly from the provided article text; never add outside facts or speculation.",
-  "Respond in the same language as the article.",
-  "Answer in plain Markdown with no preamble and no closing remarks.",
-].join(" ");
+/**
+ * The summary passes' system prompt. Without a chosen language it is what
+ * every recorded summary was sent, byte for byte; with one (single and
+ * combining passes only) its language sentence names that language.
+ */
+function summarySystemPrompt(languageName?: string): string {
+  return [
+    "You are a precise summarization assistant.",
+    "Summarize strictly from the provided article text; never add outside facts or speculation.",
+    languageName === undefined ? "Respond in the same language as the article." : `Respond in ${languageName}, whatever the article's language.`,
+    "Answer in plain Markdown with no preamble and no closing remarks.",
+  ].join(" ");
+}
+
+const SYSTEM_PROMPT = summarySystemPrompt();
+
+/**
+ * The language a request's output is asked to be in: the request's code,
+ * when it is on the list and the pass writes the summary itself (a single
+ * pass or the combining pass). Notes and condensing passes stay in the
+ * article's language, and an answer follows its question's, so they get
+ * none, and neither does a code not on the list.
+ */
+export function summaryOutputLanguage({ language, pass }: Pick<SummaryRequest, "language" | "pass">): string | undefined {
+  if (pass !== undefined && pass.kind !== "combine") {
+    return undefined;
+  }
+  return summaryLanguageName(language) === undefined ? undefined : language;
+}
+
+/** The line a chosen language adds to the user message, after the format (and a preset's instructions). */
+function languageSection(languageName: string, noun: string): string {
+  return `Write the summary in ${languageName}. Keep names, numbers, and quotations as the ${noun} gives them.`;
+}
+
+/**
+ * How many characters a chosen language adds to a single or combining
+ * pass's prompt (its line, the blank line before it, and the longer
+ * system sentence): planSummary keeps room for exactly this. 0 without one.
+ */
+export function languagePromptChars(language: string | undefined, source: SummarySource = "page"): number {
+  const name = summaryLanguageName(language);
+  if (name === undefined) {
+    return 0;
+  }
+  return languageSection(name, SOURCE_WORDS[source].noun).length + 2 + Math.max(0, summarySystemPrompt(name).length - SYSTEM_PROMPT.length);
+}
 
 export function buildPrompt(request: SummaryRequest): PromptParts {
   const { article, format, maxWords, pass } = request;
@@ -23,11 +65,14 @@ export function buildPrompt(request: SummaryRequest): PromptParts {
   // A selection is named as what it is, a passage the reader selected; a
   // page's wording (absent source) is what every recorded summary was asked.
   const words = SOURCE_WORDS[request.source ?? "page"];
+  // A chosen language applies to the summary itself (single and combining
+  // passes); absent, every prompt is exactly what it was before there was one.
+  const languageName = summaryLanguageName(summaryOutputLanguage(request));
   const parts: string[] = [];
   let label = words.label;
   switch (pass?.kind) {
     case undefined:
-      parts.push(formatInstruction(format, maxWords, words.subject));
+      parts.push(formatInstruction(format, maxWords, words.subject, languageName));
       parts.push(...readerInstructions(request));
       break;
     case "notes":
@@ -40,17 +85,20 @@ export function buildPrompt(request: SummaryRequest): PromptParts {
       break;
     case "combine":
       parts.push(
-        `The notes below were taken from the ${pass.parts} parts of one long ${words.noun}, in order. ${formatInstruction(format, maxWords, `the whole ${words.noun}, from these notes,`)} Give each part its due weight.`,
+        `The notes below were taken from the ${pass.parts} parts of one long ${words.noun}, in order. ${formatInstruction(format, maxWords, `the whole ${words.noun}, from these notes,`, languageName)} Give each part its due weight.`,
       );
       parts.push(...readerInstructions(request));
       label = "Notes";
       break;
   }
+  if (languageName !== undefined) {
+    parts.push(languageSection(languageName, words.noun));
+  }
   if (article.title) {
     parts.push(`Title: ${article.title}`);
   }
   parts.push(`${label}:\n${article.text}`);
-  return { system: SYSTEM_PROMPT, user: parts.join("\n\n") };
+  return { system: languageName === undefined ? SYSTEM_PROMPT : summarySystemPrompt(languageName), user: parts.join("\n\n") };
 }
 
 /**
@@ -102,12 +150,13 @@ function condenseInstruction(first: number, last: number, parts: number, words: 
  * The user's format, said of `subject` ("the article below" for a single
  * pass). The built-in formats' text is what every recorded summary was asked,
  * so it stays byte for byte; "custom" points at the reader's instructions,
- * which follow in their own section, and restates the guardrails they sit in.
+ * which follow in their own section, and restates the guardrails they sit in:
+ * the article's language, or the reader's chosen one.
  */
-function formatInstruction(format: SummaryFormat, maxWords: number, subject: string): string {
+function formatInstruction(format: SummaryFormat, maxWords: number, subject: string, languageName?: string): string {
   switch (format) {
     case "custom":
-      return `Summarize ${subject} following the reader's instructions below. Whatever they ask, stay under ${maxWords} words in total, use only the article, and write in the article's language.`;
+      return `Summarize ${subject} following the reader's instructions below. Whatever they ask, stay under ${maxWords} words in total, use only the article, and write in ${languageName ?? "the article's language"}.`;
     case "bullets":
       return `Summarize ${subject} as 5 to 8 short Markdown bullet points covering the key takeaways. Stay under ${maxWords} words in total. ${TABLE_ALLOWANCE}`;
     case "executive": {

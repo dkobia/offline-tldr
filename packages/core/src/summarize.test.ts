@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MAX_PARTS, planBudget } from "./chunk";
 import type { SummarizationEngine, SummaryRequest } from "./index";
-import { readerInstructionsSection } from "./prompt";
+import { buildPrompt, languagePromptChars, readerInstructionsSection } from "./prompt";
 import { MAX_NOTE_WORDS, MIN_NOTE_WORDS, planSummary, runSummary, sentText, type SummaryPlan, type SummaryProgress } from "./summarize";
 
 /** Paragraphs of about `length` characters, numbered so order is checkable. */
@@ -156,6 +156,30 @@ describe("planSummary", () => {
     expect(short).toEqual(planSummary({ text: "Short body.", contextTokens: 8192, maxWords: 150 }));
   });
 
+  it("keeps room for a chosen language's line in the single and combining passes", () => {
+    const reserved = languagePromptChars("de");
+    expect(reserved).toBeGreaterThan(0);
+    const final = planBudget({ contextTokens: 8192, maxWords: 150 });
+    const fits = "x".repeat(final.inputChars);
+    const german = planSummary({ text: fits, contextTokens: 8192, maxWords: 150, language: "de" });
+    if (german.kind !== "parts") throw new Error("expected parts");
+    expect(german.combineChars).toBe(final.inputChars - reserved);
+    // With a preset as well, both take their room.
+    const both = planSummary({ text: fits, contextTokens: 8192, maxWords: 150, language: "de", instructions: "Simply." });
+    if (both.kind !== "parts") throw new Error("expected parts");
+    expect(both.combineChars).toBe(final.inputChars - reserved - readerInstructionsSection("Simply.").length - 2);
+    // A selection's line names a passage, which is the same length; measured as sent all the same.
+    expect(planSummary({ text: fits, contextTokens: 8192, maxWords: 150, language: "de", source: "selection" })).toEqual(german);
+  });
+
+  it("plans exactly as before without a language, or with an empty or unknown one", () => {
+    for (const text of ["Short body.", article(80), "x".repeat(planBudget({ contextTokens: 8192, maxWords: 150 }).inputChars)]) {
+      const before = planSummary({ text, contextTokens: 8192, maxWords: 150 });
+      expect(planSummary({ text, contextTokens: 8192, maxWords: 150, language: "" })).toEqual(before);
+      expect(planSummary({ text, contextTokens: 8192, maxWords: 150, language: "xx" })).toEqual(before);
+    }
+  });
+
   it("falls back to one truncated pass when the context cannot hold a useful part", () => {
     const plan = planSummary({ text: article(40), contextTokens: 900, maxWords: 150 });
     expect(plan.kind).toBe("single");
@@ -209,6 +233,27 @@ describe("runSummary", () => {
       const page = new FakeEngine((request) => (request.pass?.kind === "notes" ? ["- note"] : ["ok"]));
       await collect(runSummary(page, { ...meta, ...(source === undefined ? {} : { source }), plan: plan() }));
       expect(page.requests.every((request) => !("source" in request))).toBe(true);
+    }
+  });
+
+  it("sends a chosen language with every pass, which only the combining pass's prompt uses", async () => {
+    const single = new FakeEngine(() => ["ok"]);
+    await collect(runSummary(single, { ...meta, language: "fr", plan: planSummary({ text: "Short body.", contextTokens: 8192, maxWords: 150, language: "fr" }) }));
+    expect(single.requests).toEqual([expect.objectContaining({ language: "fr" })]);
+    expect(buildPrompt(single.requests[0] as SummaryRequest).user).toContain("Write the summary in French.");
+
+    const long = new FakeEngine((request) => (request.pass?.kind === "notes" ? ["- note"] : ["ok"]));
+    await collect(runSummary(long, { ...meta, language: "fr", plan: planSummary({ text: article(80), contextTokens: 8192, maxWords: 150, language: "fr" }) }));
+    expect(long.requests.length).toBeGreaterThan(2);
+    expect(long.requests.every((request) => request.language === "fr")).toBe(true);
+    const prompts = long.requests.map((request) => ({ kind: request.pass?.kind, user: buildPrompt(request).user }));
+    expect(prompts.filter((prompt) => prompt.user.includes("Write the summary in French.")).map((prompt) => prompt.kind)).toEqual(["combine"]);
+
+    // No language (or an empty one) sends no language field at all, so every request is as recorded.
+    for (const language of [undefined, ""] as const) {
+      const page = new FakeEngine((request) => (request.pass?.kind === "notes" ? ["- note"] : ["ok"]));
+      await collect(runSummary(page, { ...meta, ...(language === undefined ? {} : { language }), plan: plan() }));
+      expect(page.requests.every((request) => !("language" in request))).toBe(true);
     }
   });
 

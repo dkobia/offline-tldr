@@ -72,6 +72,23 @@ describe("builtInModelOf", () => {
     expect(session.destroy).toHaveBeenCalledOnce();
   });
 
+  it("declares an output language when asked, for availability and the session alike, and English otherwise", async () => {
+    const { api } = fakeApi("available");
+    const model = builtInModelOf(api);
+    await model.availability({ outputLanguage: "ja" });
+    expect(api.availability).toHaveBeenLastCalledWith({
+      expectedInputs: [{ type: "text", languages: ["en"] }],
+      expectedOutputs: [{ type: "text", languages: ["ja"] }],
+    });
+    await model.create({ system: "S", outputLanguage: "ja" });
+    expect(vi.mocked(api.create).mock.calls[0]![0]).toMatchObject({
+      expectedInputs: [{ type: "text", languages: ["en"] }],
+      expectedOutputs: [{ type: "text", languages: ["ja"] }],
+    });
+    await model.create({ system: "S" });
+    expect(vi.mocked(api.create).mock.calls[1]![0]).toMatchObject({ expectedOutputs: [{ type: "text", languages: ["en"] }] });
+  });
+
   it("passes the abort signal through and reports download progress", async () => {
     const { api, session } = fakeApi("downloadable");
     const model = builtInModelOf(api);

@@ -304,12 +304,12 @@ describe("messages", () => {
     expect(await platform.dispatch({ type: "get-settings" })).toEqual({ settings: DEFAULT_SETTINGS });
   });
 
-  it("normalizes on save and persists", async () => {
+  it("normalizes an update and persists", async () => {
     const platform = new FakePlatform();
     start(platform, new FakeEngine());
     const saved = (await platform.dispatch({
-      type: "save-settings",
-      settings: { ...DEFAULT_SETTINGS, endpoint: "http://evil.example.com", maxWords: 5 },
+      type: "update-settings",
+      changes: { ...DEFAULT_SETTINGS, endpoint: "http://evil.example.com", maxWords: 5 },
     })) as { settings: Settings };
     expect(saved.settings.endpoint).toBe("http://localhost:11434");
     expect(saved.settings.maxWords).toBe(30);
@@ -320,7 +320,7 @@ describe("messages", () => {
     const platform = new FakePlatform();
     start(platform, new FakeEngine());
     const presets = [{ id: "p1", name: "Simply", instructions: "Explain it simply." }];
-    await platform.dispatch({ type: "save-settings", settings: { ...DEFAULT_SETTINGS, presets } });
+    await platform.dispatch({ type: "update-settings", changes: { ...DEFAULT_SETTINGS, presets } });
     // A panel whose copy predates the presets changes only the format.
     const updated = (await platform.dispatch({ type: "update-settings", changes: { format: "preset:p1" } })) as { settings: Settings };
     expect(updated.settings.presets).toEqual(presets);
@@ -340,18 +340,32 @@ describe("messages", () => {
     expect(settings.autoSummarize).toBe(true);
   });
 
+  it("lands a summary language changed in one panel beside another panel's format change, and drops an unknown one", async () => {
+    const platform = new FakePlatform();
+    start(platform, new FakeEngine());
+    await Promise.all([
+      platform.dispatch({ type: "update-settings", changes: { summaryLanguage: "de" } }),
+      platform.dispatch({ type: "update-settings", changes: { format: "one-liner" } }),
+    ]);
+    const { settings } = (await platform.dispatch({ type: "get-settings" })) as { settings: Settings };
+    expect(settings.summaryLanguage).toBe("de");
+    expect(settings.format).toBe("one-liner");
+    const unknown = (await platform.dispatch({ type: "update-settings", changes: { summaryLanguage: "xx" } })) as { settings: Settings };
+    expect(unknown.settings.summaryLanguage).toBe("");
+  });
+
   it("tells every open panel after a settings write", async () => {
     const platform = new FakePlatform();
     start(platform, new FakeEngine());
     await platform.dispatch({ type: "update-settings", changes: { autoSummarize: false } });
-    await platform.dispatch({ type: "save-settings", settings: DEFAULT_SETTINGS });
+    await platform.dispatch({ type: "update-settings", changes: DEFAULT_SETTINGS });
     expect(platform.broadcasts).toEqual([{ type: "settings-changed" }, { type: "settings-changed" }]);
   });
 
   it("drops a conditional update whose condition no longer holds, and writes nothing", async () => {
     const platform = new FakePlatform();
     start(platform, new FakeEngine());
-    await platform.dispatch({ type: "save-settings", settings: { ...DEFAULT_SETTINGS, engine: "ollama", model: "llama3.2" } });
+    await platform.dispatch({ type: "update-settings", changes: { ...DEFAULT_SETTINGS, engine: "ollama", model: "llama3.2" } });
     const broadcastsBefore = platform.broadcasts.length;
     // A panel still on LM Studio adopts that server's first model.
     const stale = (await platform.dispatch({
@@ -372,7 +386,7 @@ describe("messages", () => {
   it("keeps a model chosen in another window over a first-run pick", async () => {
     const platform = new FakePlatform();
     start(platform, new FakeEngine());
-    await platform.dispatch({ type: "save-settings", settings: { ...DEFAULT_SETTINGS, model: "qwen3" } });
+    await platform.dispatch({ type: "update-settings", changes: { ...DEFAULT_SETTINGS, model: "qwen3" } });
     const picked = (await platform.dispatch({
       type: "update-settings",
       changes: { model: "llama3.2" },
@@ -406,10 +420,10 @@ describe("messages", () => {
     const { engineSettings } = start(platform, new FakeEngine());
     expect(await platform.dispatch({ type: "get-settings" })).toEqual({ settings: { ...DEFAULT_SETTINGS, engine: "builtin" } });
     // Garbage in storage falls back to the same default.
-    await platform.dispatch({ type: "save-settings", settings: { engine: "cloud" } });
+    await platform.dispatch({ type: "update-settings", changes: { engine: "cloud" } });
     expect(await platform.dispatch({ type: "get-settings" })).toEqual({ settings: { ...DEFAULT_SETTINGS, engine: "builtin" } });
     // A saved server stays.
-    await platform.dispatch({ type: "save-settings", settings: { ...DEFAULT_SETTINGS, model: "llama3.2" } });
+    await platform.dispatch({ type: "update-settings", changes: { ...DEFAULT_SETTINGS, model: "llama3.2" } });
     expect(await platform.dispatch({ type: "get-settings" })).toEqual({ settings: { ...DEFAULT_SETTINGS, model: "llama3.2" } });
     await platform.dispatch({ type: "probe-engine", settings: {} });
     expect(engineSettings.at(-1)?.engine).toBe("builtin");
@@ -690,13 +704,40 @@ describe("summarize runs", () => {
     expect(combine).toMatchObject({ format: "custom", instructions: "Explain it simply." });
   });
 
+  it("asks for the chosen summary language, and sends none for the page's own", async () => {
+    const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, ARTICLE, URL_RESPONSE, ARTICLE] });
+    platform.storage.set("settings", { ...DEFAULT_SETTINGS, summaryLanguage: "es" });
+    const engine = new FakeEngine(["ok"]);
+    start(platform, engine);
+    const port = await summarizeAndWait(platform);
+    expect(engine.requests[0]).toMatchObject({ format: "bullets", language: "es" });
+
+    await platform.dispatch({ type: "update-settings", changes: { summaryLanguage: "" } });
+    const before = port.runEvents().length;
+    port.send({ type: "start", tabId: 1, auto: false });
+    await waitFor(() => port.runEvents().slice(before).some((event) => event.type === "done"));
+    expect(engine.requests).toHaveLength(2);
+    expect(engine.requests[1]).not.toHaveProperty("language");
+  });
+
+  it("carries the summary language into the combining pass of a long page", async () => {
+    const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, { ok: true, article: { title: "T", text: "x".repeat(30_000) } }] });
+    platform.storage.set("settings", { ...DEFAULT_SETTINGS, summaryLanguage: "ja" });
+    const engine = new FakeEngine(["ok"]);
+    start(platform, engine);
+    await summarizeAndWait(platform);
+    const combine = engine.requests.at(-1);
+    expect(combine?.pass?.kind).toBe("combine");
+    expect(combine?.language).toBe("ja");
+  });
+
   it("falls back to bullet points once the chosen preset is deleted", async () => {
     const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, ARTICLE] });
     const engine = new FakeEngine(["ok"]);
     start(platform, engine);
     const preset = { id: "a", name: "Simple", instructions: "Explain it simply." };
-    await platform.dispatch({ type: "save-settings", settings: { ...DEFAULT_SETTINGS, presets: [preset], format: "preset:a" } });
-    const saved = (await platform.dispatch({ type: "save-settings", settings: { ...DEFAULT_SETTINGS, presets: [], format: "preset:a" } })) as { settings: Settings };
+    await platform.dispatch({ type: "update-settings", changes: { ...DEFAULT_SETTINGS, presets: [preset], format: "preset:a" } });
+    const saved = (await platform.dispatch({ type: "update-settings", changes: { ...DEFAULT_SETTINGS, presets: [], format: "preset:a" } })) as { settings: Settings };
     expect(saved.settings.format).toBe("bullets");
     await summarizeAndWait(platform);
     expect(engine.requests[0]?.format).toBe("bullets");
@@ -1041,6 +1082,19 @@ describe("questions about the page", () => {
     expect(stored?.markdown).toBe("Lit in 1871.");
     expect(stored?.status).toEqual({ kind: "done" });
     expect(stored?.chat).toEqual([{ question: "When was it lit?", answer: "Lit in 1871.", status: "done", excerpted: false }]);
+  });
+
+  it("answers in the question's language whatever summary language is chosen", async () => {
+    const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, ARTICLE, URL_RESPONSE, ARTICLE] });
+    platform.storage.set("settings", { ...DEFAULT_SETTINGS, summaryLanguage: "fr" });
+    const engine = new FakeEngine(["Answer."]);
+    start(platform, engine);
+    const port = await summarizeAndWait(platform);
+    expect(engine.requests[0]?.language).toBe("fr");
+    await askAndWait(port, "When was it lit?");
+    const request = engine.requests.at(-1);
+    expect(request?.pass?.kind).toBe("answer");
+    expect(request).not.toHaveProperty("language");
   });
 
   it("sends earlier answered turns as history, oldest first, and the summary only for an excerpted page", async () => {

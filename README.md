@@ -30,6 +30,7 @@ Everything here runs on hardware you control:
 - **Summarize a selection.** Select text and pick **Summarize selection** from the right-click menu or the panel. **Summarize page** in the right-click menu summarizes the page without opening the panel first.
 - **Your format.** Bullet points, a structured executive summary (bold takeaway, then short paragraphs), or a TL;DR one-liner, with a configurable length cap - plus a small comparison table when the article calls for one.
 - **Your own presets.** Save instructions you use often ("Explain simply", "3 bullets for Slack") in settings and pick them from the format menu.
+- **Your language.** Summaries follow the page's language, or one you pick in settings (20 languages). Chrome's built-in model writes only a few of them; the panel says when to try a local server.
 - **Auto mode.** An optional switch summarizes each page as you browse while the panel is open.
 - **Per-tab memory.** Each tab keeps its own summary and questions; switching tabs restores them, and a run keeps going if you close the panel.
 
