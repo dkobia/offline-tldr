@@ -26,9 +26,10 @@ Everything here runs on hardware you control:
 - **Distraction-free extraction.** DOM clutter (sidebars, ads, navigation) is stripped before text reaches the model.
 - **Fits your model.** The article budget follows the context length the runtime has loaded (Ollama, LM Studio, and oMLX report it); runtimes that do not report one get a conservative default.
 - **Reads long pages in full.** A page too long for one pass is summarized in parts (up to 8), and the notes from each part are combined into one summary.
+- **Ask about the page.** After a summary, ask your own question or start from Key numbers, Main criticisms, or Action items. Answers come from the page's text only, on the same local model; a long page is answered from the summary and the passages that best match the question.
 - **Your format.** Bullet points, a structured executive summary (bold takeaway, then short paragraphs), or a TL;DR one-liner, with a configurable length cap - plus a small comparison table when the article calls for one.
 - **Auto mode.** An optional switch summarizes each page as you browse while the panel is open.
-- **Per-tab memory.** Each tab keeps its own summary; switching tabs restores what was summarized there, and a run keeps going if you close the panel.
+- **Per-tab memory.** Each tab keeps its own summary and questions; switching tabs restores them, and a run keeps going if you close the panel.
 
 ## How it works
 
@@ -131,7 +132,7 @@ packages/
   shared/          # protocol types only
 manifests/         # base.json + chrome.json / firefox.json overlays, merged at build
 fixtures/          # static HTML pages core is unit-tested against
-evals/             # extraction and summary evals, with recorded model replies
+evals/             # extraction, summary, and chat evals, with recorded model replies
 scripts/           # esbuild-based build
 ```
 
@@ -148,7 +149,7 @@ pnpm typecheck
 
 ## Evals
 
-Evals measure extraction on authored pages and summaries from a real local model.
+Evals measure extraction on authored pages, and the summaries and answers a real local model writes.
 They use [offline-evals](https://github.com/dkobia/offline-evals).
 
 ```sh

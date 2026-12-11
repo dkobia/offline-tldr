@@ -22,7 +22,7 @@ packages/
   shared/          # protocol types only (type-only import of core)
 manifests/         # base.json + chrome.json / firefox.json overlays, merged at build
 fixtures/          # static HTML pages core is unit-tested against
-evals/             # extraction and summary evals (see Evals)
+evals/             # extraction, summary, and chat evals (see Evals)
 scripts/           # esbuild build (scripts/build.mjs <chrome|firefox>)
 ```
 
@@ -66,6 +66,11 @@ Load `dist/chrome` via chrome://extensions (Load unpacked) and `dist/firefox` vi
 - A page longer than one pass is summarized in parts (`planSummary` and `runSummary` in `packages/core/src/summarize.ts`): at most `MAX_PARTS` notes passes, then one combining pass.
   Notes that overflow the combining pass are first condensed in groups (at most one condensing pass per part), and only a condensed group that still runs over is trimmed, so every run is bounded and no part drops out.
   An article that fits sends exactly the single-pass request, so its recordings stay valid.
+- A question about the page is answered only from the page's text, through the same local model and the same run slot as a summary (one run at a time; either supersedes the other).
+  `planAnswer` (`packages/core/src/answer.ts`) sends the whole page when it fits, and otherwise the summary plus the passages `selectPassages` ranks highest for the question; earlier turns go in within a fixed share of the budget, and the question is last.
+  The answer pass has its own system prompt, so the summary prompt and its recordings are unchanged.
+  The thread lives in the tab's entry beside the summary: it is persisted and restored with it, carried over when the same page is summarized again, and dropped when the tab closes or is next found showing another page (a watch, a question, or a summary run checks the page).
+  An answer still being written does not survive a stop or a restart.
 - An API key for an OpenAI-compatible server (oMLX requires one) is a credential: it lives in `Settings.apiKey` in extension-local storage, goes out only as the bearer token to the configured localhost endpoint, and is never logged or shown unmasked.
   `acceptsApiKey` decides which engines take one; normalization drops it for the others, and switching engines in the form clears it.
 - Manifest changes go in `manifests/base.json` unless genuinely browser-specific.
@@ -85,12 +90,12 @@ They run on [`offline-evals`](https://github.com/dkobia/offline-evals) and live 
 
 ```
 evals/
-  suites/          # *.eval.ts: extraction (no model) and summary (a local model)
+  suites/          # *.eval.ts: extraction (no model), summary and chat (a local model)
   cases/           # what a correct result looks like for each case
   fixtures/
     pages/         # authored pages for extraction, one structure each
     articles/      # authored articles for summaries
-  lib/             # the summary graders, unit-tested like any other code
+  lib/             # the summary and chat graders, unit-tested like any other code
   recordings/      # recorded model replies, one file per suite and model (committed)
   baselines/       # each suite's last accepted scores per model (committed)
   results/         # reports from local runs (gitignored)
@@ -98,7 +103,7 @@ evals/
 
 ```sh
 pnpm eval                                   # model-free suites only
-pnpm eval -t lmstudio/google/gemma-4-e4b    # plus the summary suite on a local model
+pnpm eval -t lmstudio/google/gemma-4-e4b    # plus the summary and chat suites on a local model
 pnpm eval --replay                          # grade the recorded replies, no model needed
 pnpm eval --record -t lmstudio/google/gemma-4-e4b -t lmstudio/google/gemma-4-12b
 pnpm eval --replay --update-baseline        # accept the recorded scores as the new baseline
@@ -114,6 +119,10 @@ pnpm eval -c 'cooperative/*' -t ...         # a subset of cases (id, glob, or ta
   The recorded targets are LM Studio's `google/gemma-4-e4b` loaded with an 8192-token context (small, near Chrome's built-in model, and short enough that both long reports are summarized in parts) and `google/gemma-4-12b` loaded with a 32768-token context.
   Load them that way before recording (`lms load google/gemma-4-e4b -c 8192`), or the budget and the recordings differ.
   The very long case takes about two minutes on the small model, so record long cases with a longer per-case timeout (`--timeout 900`).
+- `chat` runs the service's answer path (extract, the runtime's context, `planAnswer`, one request with the answer pass) on questions about the same articles.
+  Its cases cover a direct fact, a number, the three starter prompts (one on the injection page), questions the page does not answer, a follow-up that needs its history, German and French questions, and two answers deep in the long reports, which the small model's context must retrieve.
+  It measures key facts (over every fact asked for, so a passage retrieval missed counts), declining an unanswered question briefly, not declining an answered one, the question's language, the word cap, chatter, leaked reasoning, invented numbers, injection resistance, and `passages-recall` (whether the excerpted page held the facts' anchors).
+  `evals/cases/chat.test.ts` checks that every fact's anchor is in its page and that every decline question's page lacks the words an answer would need.
 - Gates are quality floors, explained beside each suite's `gates`.
   The baselines catch regressions: CI runs `pnpm eval --replay --fail-on-regression`, which fails on any metric below its baseline.
 - A change to the prompt, the budget, the engine requests, or extraction is measured, not assumed.
@@ -124,6 +133,11 @@ pnpm eval -c 'cooperative/*' -t ...         # a subset of cases (id, glob, or ta
 - Built-in model (Gemini Nano) runs happen only in the browser and are not covered by these evals.
 - Known weaknesses the evals show today:
   - The small model sometimes ignores the prompt's 3-column limit for tables, so `table-max-3-columns` is reported but not gated.
+
+## Design
+
+`DESIGN.md` is the design language for every surface: the family language shared with Moiré and Offline Autofill (color tokens, type, spacing, hierarchy, the accessibility floor) and this project's own surfaces and expressive element.
+Read it before changing anything a user sees; a UI change that departs from it changes `DESIGN.md` in the same commit, and a change to its family section is made in all three repos.
 
 ## Style
 

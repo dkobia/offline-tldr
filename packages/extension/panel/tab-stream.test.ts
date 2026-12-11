@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { SummarizePortEvent, TabSummaryState } from "@offline-tldr/shared";
-import { applyRunEvent, awaitingSummary, createTabStream, emptyView, runStatusText, viewFromState, type RunView } from "./tab-stream";
+import type { ChatTurn, SummarizePortEvent, TabSummaryState } from "@offline-tldr/shared";
+import { applyRunEvent, awaitingSummary, createTabStream, emptyView, runStatusText, settled, viewFromState, type RunView } from "./tab-stream";
 
 function snapshot(tabId: number, watchId: number, state: TabSummaryState | null = null): SummarizePortEvent {
   return { type: "tab-state", tabId, watchId, state };
@@ -27,18 +27,34 @@ describe("viewFromState", () => {
   it("maps a stored state onto the view, running only while the run streams", () => {
     expect(viewFromState(DONE_STATE)).toEqual({
       running: false,
+      done: true,
       auto: true,
       title: "T",
       truncated: true,
       markdown: "Old summary",
+      chat: [],
     });
     expect(viewFromState({ ...DONE_STATE, status: { kind: "running", phase: "summarizing" } }).running).toBe(true);
     expect(viewFromState({ ...DONE_STATE, status: { kind: "error", code: "no-content", message: "" } }).running).toBe(false);
   });
+
+  it("is done only for a finished summary", () => {
+    expect(viewFromState({ ...DONE_STATE, status: { kind: "running", phase: "summarizing" } }).done).toBe(false);
+    expect(viewFromState({ ...DONE_STATE, status: { kind: "error", code: "no-content", message: "" } }).done).toBe(false);
+  });
+
+  it("copies the thread, including a turn still being answered, and reads an older entry without one as empty", () => {
+    const chat: ChatTurn[] = [
+      { question: "Q1?", answer: "A1.", status: "done", excerpted: false },
+      { question: "Q2?", answer: "Half", status: "answering", excerpted: true },
+    ];
+    expect(viewFromState({ ...DONE_STATE, chat }).chat).toEqual(chat);
+    expect(viewFromState(DONE_STATE).chat).toEqual([]);
+  });
 });
 
 describe("applyRunEvent", () => {
-  const oldView: RunView = { running: false, auto: true, title: "T", truncated: true, markdown: "Old summary" };
+  const oldView: RunView = { running: false, done: true, auto: true, title: "T", truncated: true, markdown: "Old summary", chat: [] };
 
   it("resets the accumulation when a run opens, adopting the new run's mode", () => {
     // The old view came from an auto run; the new run is manual (and vice
@@ -71,16 +87,79 @@ describe("applyRunEvent", () => {
 
   it("keeps content on the summarizing phase and marks the view running", () => {
     const view = { ...oldView, markdown: "partial" };
-    expect(applyRunEvent(view, { type: "phase", phase: "summarizing" })).toEqual({ ...view, running: true });
+    expect(applyRunEvent(view, { type: "phase", phase: "summarizing" })).toEqual({ ...view, running: true, done: false });
   });
 
-  it("stops running on done and error, keeping what streamed", () => {
+  it("stops running on done and error, keeping what streamed; only done unlocks questions", () => {
     const view = { ...emptyView(), running: true, markdown: "kept" };
-    expect(applyRunEvent(view, { type: "done" })).toEqual({ ...view, running: false });
+    expect(applyRunEvent(view, { type: "done" })).toEqual({ ...view, running: false, done: true });
     expect(applyRunEvent(view, { type: "error", code: "engine-error", message: "x" })).toEqual({
       ...view,
       running: false,
+      done: false,
     });
+  });
+});
+
+describe("applyRunEvent for questions", () => {
+  const doneTurn: ChatTurn = { question: "Q1?", answer: "A1.", status: "done", excerpted: false };
+  const failedTurn: ChatTurn = { question: "Q2?", answer: "", status: "error", excerpted: false, error: { code: "engine-error", message: "x" } };
+  const summarized: RunView = { ...emptyView(), done: true, title: "T", markdown: "Summary", chat: [doneTurn] };
+
+  it("opens a turn, sets it answering, streams it, and finishes it", () => {
+    let view = applyRunEvent(summarized, { type: "ask", question: "Q2?" });
+    expect(view.chat.at(-1)).toEqual({ question: "Q2?", answer: "", status: "reading", excerpted: false });
+    view = applyRunEvent(view, { type: "answer-start", excerpted: true });
+    expect(view.chat.at(-1)).toMatchObject({ status: "answering", excerpted: true });
+    view = applyRunEvent(view, { type: "answer-chunk", text: "Two " });
+    view = applyRunEvent(view, { type: "answer-chunk", text: "things." });
+    view = applyRunEvent(view, { type: "answer-done" });
+    expect(view.chat).toEqual([doneTurn, { question: "Q2?", answer: "Two things.", status: "done", excerpted: true }]);
+    // The summary is untouched throughout.
+    expect(view).toMatchObject({ done: true, markdown: "Summary", running: false });
+  });
+
+  it("records a failed answer on its turn", () => {
+    let view = applyRunEvent(summarized, { type: "ask", question: "Q2?" });
+    view = applyRunEvent(view, { type: "answer-error", code: "model-missing", message: "m" });
+    expect(view.chat.at(-1)).toEqual({ question: "Q2?", answer: "", status: "error", excerpted: false, error: { code: "model-missing", message: "m" } });
+  });
+
+  it("never applies an answer event to a finished turn (the event raced a stop)", () => {
+    for (const event of [
+      { type: "answer-start", excerpted: true },
+      { type: "answer-chunk", text: "late" },
+      { type: "answer-done" },
+      { type: "answer-error", code: "engine-error", message: "x" },
+    ] as const) {
+      expect(applyRunEvent(summarized, event)).toBe(summarized);
+      expect(applyRunEvent(emptyView(), event)).toEqual(emptyView());
+    }
+  });
+
+  it("drops an unfinished turn when it is stopped, when another question supersedes it, and when a summary run opens", () => {
+    const open = applyRunEvent(applyRunEvent(summarized, { type: "ask", question: "Q2?" }), { type: "answer-chunk", text: "half" });
+    expect(applyRunEvent(open, { type: "answer-stopped" }).chat).toEqual([doneTurn]);
+    expect(applyRunEvent(open, { type: "ask", question: "Q3?" }).chat.map((turn) => turn.question)).toEqual(["Q1?", "Q3?"]);
+    const resummarized = applyRunEvent(open, { type: "phase", phase: "extracting", auto: false });
+    expect(resummarized.chat).toEqual([doneTurn]);
+    expect(resummarized).toMatchObject({ running: true, done: false, markdown: "" });
+  });
+
+  it("keeps only answered turns when a summary run opens, as the background carries them over", () => {
+    const view = { ...summarized, chat: [doneTurn, failedTurn] };
+    expect(applyRunEvent(view, { type: "phase", phase: "extracting", auto: true }).chat).toEqual([doneTurn]);
+  });
+
+  it("empties the thread when it is cleared", () => {
+    expect(applyRunEvent(summarized, { type: "chat-cleared" }).chat).toEqual([]);
+  });
+
+  it("calls a turn settled once done or failed", () => {
+    expect(settled(doneTurn)).toBe(true);
+    expect(settled(failedTurn)).toBe(true);
+    expect(settled({ ...doneTurn, status: "reading" })).toBe(false);
+    expect(settled({ ...doneTurn, status: "answering" })).toBe(false);
   });
 });
 

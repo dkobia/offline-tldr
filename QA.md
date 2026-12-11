@@ -30,7 +30,7 @@
 
 3. **Model input and output**
     - Page content is untrusted input to the model: a page can carry instructions aimed at it.
-      Prompt changes keep the page clearly delimited as content to summarize, and the `summary` eval's injection cases still hold.
+      Prompt changes keep the page clearly delimited as content to summarize or answer from, and the `summary` and `chat` evals' injection cases still hold.
     - Model output is untrusted input to the panel: it is rendered as Markdown without letting it inject HTML, script, event handlers, or `javascript:` links, and without loading remote resources such as images.
     - Leaked reasoning (thinking blocks) is stripped before display.
 
@@ -40,6 +40,9 @@
       `isServerEngine` is the one rule for which settings apply.
     - A long page is summarized in parts (`planSummary` and `runSummary` in `packages/core/src/summarize.ts`): at most `MAX_PARTS` notes passes, condensing passes only when the notes overflow the combining pass (at most one per part), then one combining pass, so every run is bounded and no part's notes are cut from the end unread.
     - An article that fits sends exactly the single-pass request it sent before, so its recordings stay valid.
+    - A question about the page is answered only from the page's text, through the same local model and the same single run slot as a summary.
+      `planAnswer` sends the whole page when it fits, and otherwise the summary plus the passages `selectPassages` ranks highest, with earlier turns within a fixed share of the budget, all within the same budget a summary gets; the answer pass has its own system prompt, so the summary prompt is unchanged.
+      The thread lives in the tab's entry and goes where it goes: restored after a restart, carried over when the same page is summarized again, dropped when the tab closes or is next found showing another page; an unfinished answer never survives a stop, a superseding run, or a restart.
     - `EngineClient.reasoning` decides whether thinking headroom is reserved; the built-in model does not think and gets the page its window can hold.
     - Errors from a runtime (unreachable, wrong model, context too small, a quota error from the built-in model) reach the user as plain words that say what to do next, and a cancelled or superseded run never writes its result into the panel.
 
@@ -56,11 +59,11 @@
     - Naming: "Offline TL;DR" in prose and UI, `offline-tldr` everywhere else, never mixed.
 
 6. **Panel and tab state**
-    - Panel logic that decides what to show lives in pure, DOM-free, unit-tested modules (`status-view.ts`, `auto.ts`, `tab-stream.ts`, `markdown.ts`); `main.ts` only renders and wires.
+    - Panel logic that decides what to show lives in pure, DOM-free, unit-tested modules (`status-view.ts`, `auto.ts`, `tab-stream.ts`, `chat-view.ts`, `markdown.ts`); `main.ts` only renders and wires.
     - A summary is tied to the tab and page it came from: a tab switch, navigation, or a closed tab during a run must not show one page's summary under another, and auto-summarize triggers coalesce instead of racing.
     - Ports, listeners, timers, and abort controllers are released when a run ends, the panel closes, or a tab closes.
-    - The design language holds: near-monochrome inks on `#1f2328`, hairline borders, a 4/8 spacing scale, a 10px card radius, semantic color for state only (ok, warn, down), solid ink only for the primary action, and one expressive element (the logo's page lines).
-      Space Grotesk and JetBrains Mono, bundled as woff2, never loaded remotely.
+    - The change holds to `DESIGN.md`: the family tokens rather than raw colors, Space Grotesk and JetBrains Mono bundled as woff2, a 4/8 rhythm, hairline borders, a 10px card radius, color for state only, solid ink only for the primary action, and one expressive element (the logo's page lines).
+      A UI change that departs from it updates `DESIGN.md` in the same change.
     - Explicit light and dark palettes through `prefers-color-scheme` with `color-scheme: light dark`, and the `[hidden] { display: none !important; }` guard kept.
     - Accessibility floor: visible `:focus-visible` rings, `prefers-reduced-motion` respected, real labeled form controls, buttons at least 28px tall.
     - Look at the panel in both color schemes at sidepanel width and report alignment, spacing, clipping, and contrast problems.

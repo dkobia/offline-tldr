@@ -1,4 +1,4 @@
-// Panel entry point: summary view + settings view.
+// Panel entry point: summary view (with questions about the page) + settings view.
 // The panel owns no summary state (issue #7): the background keeps one entry
 // per tab, and the panel is a view over the active tab's entry. On every
 // activation (open, tab switch, navigation) it watches that tab over the
@@ -19,11 +19,30 @@ import {
   type SummarizeErrorCode,
   type SummarizeEvent,
   type SummarizePortEvent,
+  type ChatTurn,
   type TabSummaryState,
 } from "@offline-tldr/shared";
 import { DEFAULT_ENDPOINTS, ENGINE_LABELS, acceptsApiKey, availableEngines, defaultSettings, isLocalEndpoint, isServerEngine, normalizeSettings } from "../lib/settings";
 import { createAutoRun } from "./auto";
-import { applyRunEvent, awaitingSummary, createTabStream, emptyView, runStatusText, viewFromState, type RunView } from "./tab-stream";
+import { applyRunEvent, awaitingSummary, createTabStream, emptyView, runStatusText, settled, viewFromState, type RunView } from "./tab-stream";
+import {
+  EXCERPTED_NOTE,
+  MAX_QUESTION_CHARS,
+  STARTER_PROMPTS,
+  answering,
+  canAsk,
+  chatVisible,
+  questionToSend,
+  reprobesEngine,
+  startersVisible,
+  submitsOnKey,
+  turnErrorText,
+  turnStatusText,
+  asksEnabled,
+  questionAfterStop,
+  atScrollEnd,
+  switchDraft,
+} from "./chat-view";
 import { describeStatusShort, effectiveStatus, statusView, type DownloadState } from "./status-view";
 import { renderMarkdown } from "./markdown";
 import type { PlatformPort } from "../platform/types";
@@ -39,6 +58,13 @@ const el = {
   summarizeButton: byId<HTMLButtonElement>("summarize-button"),
   runStatus: byId<HTMLParagraphElement>("run-status"),
   summaryOutput: byId<HTMLElement>("summary-output"),
+  chat: byId<HTMLElement>("chat"),
+  chatClear: byId<HTMLButtonElement>("chat-clear"),
+  chatThread: byId<HTMLOListElement>("chat-thread"),
+  chatStarters: byId<HTMLDivElement>("chat-starters"),
+  chatForm: byId<HTMLFormElement>("chat-form"),
+  chatInput: byId<HTMLTextAreaElement>("chat-input"),
+  chatAsk: byId<HTMLButtonElement>("chat-ask"),
   engineSelect: byId<HTMLSelectElement>("engine-select"),
   engineHint: byId<HTMLSpanElement>("engine-hint"),
   serverSettings: byId<HTMLDivElement>("server-settings"),
@@ -59,6 +85,8 @@ const el = {
 const hasBuiltIn = platform.builtInModel !== undefined;
 let settings: Settings;
 let status: EngineStatus | null = null;
+/** Whether the engine can run, as the last probe said; it gates questions exactly as it gates Summarize. Off until the first probe, like the Summarize button. */
+let engineReady = false;
 /** A download the browser is running on its own is watched by asking again now and then. */
 const DOWNLOAD_POLL_MS = 5_000;
 let downloadPoll: ReturnType<typeof setTimeout> | undefined;
@@ -84,6 +112,15 @@ const stream = createTabStream();
 /** Discards activations that resolve after a newer one began. */
 let activationSeq = 0;
 let view: RunView = emptyView();
+/** Per tab, the question typed but not yet asked while another tab was on screen. */
+const drafts = new Map<number, string>();
+
+/**
+ * The question of the answer this panel asked to stop, until the background
+ * confirms the stop ("answer-stopped"). The turn goes only then: a Stop that
+ * crosses a finished answer stops nothing, and the answer stays.
+ */
+let stopRequested: string | null = null;
 
 // Auto-summarize policy lives in auto.ts (pure, tested); this only wires its
 // effects to the panel: page and stored-state lookups via the background,
@@ -135,6 +172,7 @@ async function init(): Promise<void> {
   }
   syncSettingsForm();
   el.formatSelect.value = settings.format;
+  buildChatControls();
 
   wireEvents();
   platform.onActiveTabChanged(() => void activate());
@@ -168,6 +206,9 @@ async function activate(): Promise<void> {
   if (seq !== activationSeq) {
     return;
   }
+  // Each tab keeps its own draft: a question typed about one page never
+  // follows the panel to another.
+  el.chatInput.value = switchDraft(drafts, stream.watchedTabId(), tabId ?? null, el.chatInput.value);
   if (tabId === undefined) {
     stream.clear();
     renderTabState(null);
@@ -256,6 +297,24 @@ function wireEvents(): void {
       startSummarize();
     }
   });
+
+  el.chatForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (answering(view)) {
+      stopAnswer();
+    } else {
+      ask(el.chatInput.value, { fromBox: true });
+    }
+  });
+  el.chatInput.addEventListener("keydown", (event) => {
+    if (submitsOnKey(event)) {
+      event.preventDefault();
+      if (!answering(view)) {
+        ask(el.chatInput.value, { fromBox: true });
+      }
+    }
+  });
+  el.chatClear.addEventListener("click", () => clearChat());
 }
 
 // ---- Settings form ------------------------------------------------------------------
@@ -477,6 +536,8 @@ function renderStatus(): void {
   el.statusDot.dataset["state"] = header.dot;
   el.statusText.textContent = header.label;
   el.summarizeButton.disabled = !header.summarizeEnabled;
+  engineReady = header.summarizeEnabled;
+  renderChatControls();
 
   const banner = el.statusBanner;
   banner.replaceChildren();
@@ -553,10 +614,11 @@ function startSummarize({ auto = false, tabId }: { auto?: boolean; tabId?: numbe
   // Auto runs pin the tab they qualified; show the working state only when it
   // is still the tab on screen (the events are filtered the same way).
   if (target === stream.watchedTabId()) {
-    view = { ...emptyView(), running: true, auto };
+    view = { ...emptyView(), running: true, auto, chat: view.chat.filter((turn) => turn.status === "done") };
     el.summaryOutput.replaceChildren(emptyState(true));
     setRunStatus("Reading page…");
     el.summarizeButton.textContent = "Stop";
+    renderChat();
   }
   const command: SummarizeCommand = { type: "start", tabId: target, auto };
   ensurePort().postMessage(command);
@@ -565,7 +627,8 @@ function startSummarize({ auto = false, tabId }: { auto?: boolean; tabId?: numbe
 /**
  * Runs are stopped explicitly, not by disconnecting: the port outlives runs
  * and closing the panel deliberately leaves the run going. Whatever streamed
- * so far stays on screen; the background forgets the unfinished entry.
+ * so far stays on screen; the background forgets the unfinished entry, and
+ * the questions asked about the page with it.
  */
 function stopSummarize(): void {
   const tabId = stream.watchedTabId();
@@ -573,13 +636,17 @@ function stopSummarize(): void {
     const command: SummarizeCommand = { type: "cancel", tabId };
     ensurePort().postMessage(command);
   }
-  view = { ...view, running: false };
+  view = { ...view, running: false, chat: [] };
   finishRunUi();
+  renderChat();
 }
 
 /** Renders one tab's stored state, the panel's whole world after a switch. */
 function renderTabState(state: TabSummaryState | null): void {
+  // A stop asked for on what was on screen before is settled by this snapshot: its question never returns elsewhere.
+  stopRequested = null;
   view = viewFromState(state);
+  renderChat();
   if (!state) {
     el.summaryOutput.replaceChildren(emptyState(false));
     finishRunUi();
@@ -626,8 +693,9 @@ function handleRunEvent(event: SummarizeEvent): void {
       break;
     case "article":
     case "chunk":
+      // The section is already hidden while the summary is written.
       renderSummary();
-      break;
+      return;
     case "done":
       renderSummary();
       renderCopyAction();
@@ -637,7 +705,46 @@ function handleRunEvent(event: SummarizeEvent): void {
       renderRunError(event.code, event.message, view.auto);
       finishRunUi();
       break;
+    case "ask":
+      // A new turn supersedes any stop still waiting for its confirmation.
+      stopRequested = null;
+      renderChat();
+      // The box sits below the new turn, so bringing it into view shows the
+      // whole turn, its status line, and Stop.
+      el.chatForm.scrollIntoView({ block: "nearest", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+      return;
+    case "answer-start":
+    case "answer-chunk":
+      followingAnswer(renderLastTurn);
+      return;
+    case "answer-done":
+      stopRequested = null;
+      followingAnswer(renderLastTurn);
+      return;
+    case "answer-error":
+      stopRequested = null;
+      renderLastTurn();
+      if (reprobesEngine(event.code)) {
+        void probeAndRender();
+      }
+      return;
+    case "answer-stopped": {
+      const restored = questionAfterStop(stopRequested, el.chatInput.value);
+      stopRequested = null;
+      renderChat();
+      if (restored !== null) {
+        el.chatInput.value = restored;
+        el.chatInput.focus();
+      }
+      return;
+    }
+    case "chat-cleared":
+      stopRequested = null;
+      renderChat();
+      return;
   }
+  // A summary event: the section hides while a summary is written and returns when it is done.
+  renderChat();
 }
 
 function finishRunUi(): void {
@@ -727,9 +834,167 @@ function renderRunError(code: SummarizeErrorCode, message: string, auto: boolean
   p.textContent = friendly[code] ?? message;
   el.summaryOutput.querySelector(".summary-empty")?.remove();
   el.summaryOutput.append(p);
-  if (code === "engine-unreachable" || code === "origin-forbidden" || code === "unauthorized" || code === "model-unavailable") {
+  if (reprobesEngine(code)) {
     void probeAndRender();
   }
+}
+
+// ---- Questions about the page -------------------------------------------------------
+
+// When the section shows, when a question can be asked, and what each turn
+// says are pure policy in chat-view.ts; this only paints and wires.
+
+const starterButtons: HTMLButtonElement[] = [];
+
+function buildChatControls(): void {
+  el.chatInput.maxLength = MAX_QUESTION_CHARS;
+  for (const starter of STARTER_PROMPTS) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "chip";
+    button.textContent = starter.label;
+    button.title = starter.question;
+    button.addEventListener("click", () => ask(starter.question, { fromBox: false }));
+    starterButtons.push(button);
+  }
+  el.chatStarters.replaceChildren(...starterButtons);
+}
+
+/**
+ * Sends a question about the watched tab's page. A question typed in the box
+ * clears it at once; a starter leaves any draft there alone. The turn appears
+ * when the background opens it (the "ask" event), after it has checked the
+ * page is still the one summarized.
+ */
+function ask(text: string, { fromBox }: { fromBox: boolean }): void {
+  const question = questionToSend(text);
+  const tabId = stream.watchedTabId();
+  if (question === null || tabId === null || !canAsk(view) || !asksEnabled(view, engineReady)) {
+    return;
+  }
+  const command: SummarizeCommand = { type: "ask", tabId, question };
+  ensurePort().postMessage(command);
+  if (fromBox) {
+    el.chatInput.value = "";
+  }
+}
+
+/**
+ * Renders a growing answer and keeps its end in view while the reader is at
+ * the end of the panel; a reader who scrolled up is left where they are.
+ */
+function followingAnswer(render: () => void): void {
+  const scroller = el.chatForm.closest("main");
+  const follow = scroller !== null && atScrollEnd(scroller);
+  render();
+  if (follow) {
+    el.chatForm.scrollIntoView({ block: "nearest" });
+  }
+}
+
+/** Asks the background to stop the answer being written; its question returns to an empty box once it has. */
+function stopAnswer(): void {
+  const tabId = stream.watchedTabId();
+  const open = view.chat.at(-1);
+  if (tabId === null || !open || settled(open)) {
+    return;
+  }
+  stopRequested = open.question;
+  const command: SummarizeCommand = { type: "cancel", tabId };
+  ensurePort().postMessage(command);
+}
+
+function clearChat(): void {
+  const tabId = stream.watchedTabId();
+  if (tabId !== null) {
+    const command: SummarizeCommand = { type: "clear-chat", tabId };
+    ensurePort().postMessage(command);
+  }
+  view = { ...view, chat: [] };
+  renderChat();
+}
+
+function renderChat(): void {
+  el.chat.hidden = !chatVisible(view);
+  el.chatThread.replaceChildren(...view.chat.map(renderTurn));
+  renderChatControls();
+}
+
+/** Repaints only the turn being answered: streaming chunks never rebuild the whole thread. */
+function renderLastTurn(): void {
+  const last = view.chat.at(-1);
+  const node = el.chatThread.lastElementChild;
+  if (last && node) {
+    node.replaceWith(renderTurn(last));
+  } else {
+    el.chatThread.replaceChildren(...view.chat.map(renderTurn));
+  }
+  renderChatControls();
+}
+
+function renderChatControls(): void {
+  const busy = answering(view);
+  el.chatThread.hidden = view.chat.length === 0;
+  // Screen readers wait for the whole answer instead of reading each chunk.
+  el.chatThread.setAttribute("aria-busy", String(busy));
+  el.chatClear.hidden = view.chat.length === 0;
+  el.chatStarters.hidden = !startersVisible(view);
+  el.chatForm.hidden = !canAsk(view);
+  const enabled = asksEnabled(view, engineReady);
+  el.chatInput.disabled = !enabled;
+  for (const button of starterButtons) {
+    button.disabled = !enabled;
+  }
+  // Stop always works; Ask needs an engine that can run.
+  el.chatAsk.disabled = !busy && !enabled;
+  el.chatAsk.textContent = busy ? "Stop" : "Ask";
+}
+
+function renderTurn(turn: ChatTurn): HTMLLIElement {
+  const item = document.createElement("li");
+  item.className = "chat-turn";
+
+  const question = document.createElement("p");
+  question.className = "chat-question";
+  const marker = document.createElement("span");
+  marker.className = "chat-marker";
+  marker.setAttribute("aria-hidden", "true");
+  marker.textContent = "Q";
+  const text = document.createElement("span");
+  text.textContent = turn.question;
+  question.append(marker, text);
+  item.append(question);
+
+  if (turn.answer.length > 0) {
+    const answer = document.createElement("div");
+    answer.className = "chat-answer";
+    answer.append(renderMarkdown(turn.answer, document));
+    item.append(answer);
+  }
+  const status = turnStatusText(turn);
+  if (status) {
+    const line = document.createElement("p");
+    line.className = "chat-status";
+    line.textContent = status;
+    item.append(line);
+  }
+  if (turn.status === "error" && turn.error) {
+    const error = document.createElement("p");
+    error.className = "error";
+    error.textContent = turnErrorText(turn.error.code, turn.error.message);
+    item.append(error);
+  }
+  if (turn.excerpted && turn.status !== "error") {
+    const note = document.createElement("p");
+    note.className = "truncated-note";
+    note.textContent = EXCERPTED_NOTE;
+    item.append(note);
+  }
+  return item;
+}
+
+function prefersReducedMotion(): boolean {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 function byId<T extends HTMLElement>(id: string): T {

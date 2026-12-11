@@ -440,46 +440,61 @@ button.primary:disabled {
   margin: 0 0 8px;
 }
 
+/* Model Markdown: the summary body, and each answer in the conversation. */
 .summary p,
 .summary ul,
-.summary ol {
+.summary ol,
+.chat-answer p,
+.chat-answer ul,
+.chat-answer ol {
   margin: 0 0 10px;
 }
 
-.summary > :last-child {
+.summary > :last-child,
+.chat-answer > :last-child {
   margin-bottom: 0;
 }
 
 .summary ul,
-.summary ol {
+.summary ol,
+.chat-answer ul,
+.chat-answer ol {
   padding-left: 1.3em;
 }
 
-.summary li {
+.summary li,
+.chat-answer li {
   margin-bottom: 4px;
 }
 
 .summary h3,
 .summary h4,
 .summary h5,
-.summary h6 {
+.summary h6,
+.chat-answer h3,
+.chat-answer h4,
+.chat-answer h5,
+.chat-answer h6 {
   font: 600 13px/1.4 var(--font-display);
   margin: 12px 0 6px;
 }
 
 /* Tables scroll inside their own container; the panel never scrolls sideways. */
-.summary .table-wrap {
+.summary .table-wrap,
+.chat-answer .table-wrap {
   overflow-x: auto;
   margin: 0 0 10px;
 }
 
-.summary table {
+.summary table,
+.chat-answer table {
   border-collapse: collapse;
   width: 100%;
   font-size: 12px;
 }
 
-.summary th {
+.summary th,
+.chat-answer th {
   font: 600 10px/1.4 var(--font-mono);
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -488,22 +503,38 @@ button.primary:disabled {
 }
 
 .summary th,
-.summary td {
+.summary td,
+.chat-answer th,
+.chat-answer td {
   padding: 6px 10px 6px 0;
   border-bottom: 1px solid var(--line);
   vertical-align: top;
 }
 
+/* Words in a cell stay whole: a table too wide for the panel scrolls in its
+   wrapper instead of breaking words mid-word (the card's anywhere-wrapping
+   would otherwise reach the cells). */
+.summary th,
+.summary td,
+.chat-answer th,
+.chat-answer td {
+  overflow-wrap: normal;
+}
+
 .summary th:last-child,
-.summary td:last-child {
+.summary td:last-child,
+.chat-answer th:last-child,
+.chat-answer td:last-child {
   padding-right: 0;
 }
 
-.summary tbody tr:last-child td {
+.summary tbody tr:last-child td,
+.chat-answer tbody tr:last-child td {
   border-bottom: none;
 }
 
-.summary code {
+.summary code,
+.chat-answer code {
   font: 400 0.88em/1.5 var(--font-mono);
   background: var(--surface-2);
   border-radius: 4px;
@@ -519,6 +550,175 @@ button.primary:disabled {
   display: flex;
   justify-content: flex-end;
   margin-top: 12px;
+}
+
+/* ---- Questions about the page ---- */
+
+/* A second card under the summary: the thread, the starters, the question box. */
+.chat {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: 12px 16px 14px;
+  overflow-wrap: anywhere;
+}
+
+.chat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+}
+
+/* A quiet text action beside a label; still a 28px target. */
+.link-button {
+  min-height: 28px;
+  padding: 0 8px;
+  margin-right: -8px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+}
+
+.link-button:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.chat-thread {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* An answer's lists sit inside the thread's list; keep the summary's markers, not nested ones. */
+.chat-answer ul {
+  list-style-type: disc;
+}
+
+.chat-answer ol {
+  list-style-type: decimal;
+}
+
+.chat-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+.chat-turn:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+
+/* The section's own gap separates the last turn from what follows. */
+.chat-turn:last-child {
+  padding-bottom: 0;
+}
+
+/* The thread and the box below it are separated by a hairline, like the turns. */
+.chat-thread:not([hidden]) ~ .chat-form {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+.chat-question {
+  display: flex;
+  align-items: first baseline;
+  gap: 8px;
+  margin: 0;
+  font: 500 13px/1.45 var(--font-display);
+  color: var(--muted);
+}
+
+.chat-marker {
+  flex: none;
+  font: 600 10px/1 var(--font-mono);
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 2px 4px;
+}
+
+.chat-status {
+  margin: 0;
+  font: 500 10px/1.4 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.chat .truncated-note {
+  font: 400 10.5px/1.5 var(--font-mono);
+  color: var(--muted);
+  margin: 0;
+}
+
+.chat .error {
+  color: var(--down);
+  margin: 0;
+}
+
+.chat-starters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Quiet outlined chips: one-click questions. */
+button.chip {
+  min-height: 28px;
+  padding: 7px 10px;
+  border-radius: 4px;
+}
+
+.chat-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+
+/* A question is a sentence: display font, unlike the data fields in settings. */
+.chat-form textarea {
+  display: block;
+  font: 400 13px/1.5 var(--font-display);
+  min-height: 60px;
+  max-height: 40vh;
+  resize: vertical;
+}
+
+/* Locked while an answer is written, like a disabled button. */
+.chat-form textarea:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.chat-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.chat-actions button {
+  min-width: 64px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* ---- Settings ---- */
@@ -548,7 +748,8 @@ button.primary:disabled {
 }
 
 input,
-select {
+select,
+textarea {
   font: 400 12px/1.5 var(--font-display);
   color: var(--ink);
   background: var(--surface);

@@ -70,6 +70,23 @@
             <p>The summary of the current page will appear here.</p>
           </div>
         </article>
+
+        <!-- Questions about the page, answered from its text by the same local model; shown under a finished summary. -->
+        <section id="chat" class="chat" aria-label="Ask about this page" hidden>
+          <div class="chat-header">
+            <span class="field-label">Ask about this page</span>
+            <button id="chat-clear" class="link-button" type="button" hidden>Clear</button>
+          </div>
+          <ol id="chat-thread" class="chat-thread" aria-live="polite" hidden></ol>
+          <div id="chat-starters" class="chat-starters"></div>
+          <form id="chat-form" class="chat-form">
+            <label class="visually-hidden" for="chat-input">Question</label>
+            <textarea id="chat-input" rows="2" maxlength="1000" placeholder="Ask a question about this page"></textarea>
+            <div class="chat-actions">
+              <button id="chat-ask" type="submit">Ask</button>
+            </div>
+          </form>
+        </section>
       </section>
 
       <section id="settings-view" hidden>
