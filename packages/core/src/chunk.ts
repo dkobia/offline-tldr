@@ -154,8 +154,14 @@ export function splitIntoParts(text: string, maxChars: number, { fill = false }:
       paragraphs.push(paragraph);
       continue;
     }
-    for (let start = 0; start < paragraph.length; start += maxChars) {
-      paragraphs.push(paragraph.slice(start, start + maxChars));
+    // An oversized paragraph is cut at the bound. A short paragraph right
+    // before it (a heading, a label) goes into its first piece rather than
+    // making a part of its own, which would spend a model call on it.
+    const previous = paragraphs.at(-1);
+    const lead = previous !== undefined && previous.length < maxChars / 4 ? `${paragraphs.pop()}\n\n` : "";
+    const whole = lead + paragraph;
+    for (let start = 0; start < whole.length; start += maxChars) {
+      paragraphs.push(whole.slice(start, start + maxChars));
     }
   }
   const count = paragraphs.length;

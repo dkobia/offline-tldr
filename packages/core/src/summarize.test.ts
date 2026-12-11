@@ -99,6 +99,22 @@ describe("planSummary", () => {
     expect(plan.parts).toHaveLength(MAX_PARTS);
     expect(plan.truncated).toBe(true);
     expect(sentText(plan).length).toBeGreaterThan(MAX_PARTS * 3_000);
+    // The short label rides with the block it introduces, not in a part of its own.
+    expect(plan.parts[0]?.startsWith("Transcript\n\nxxx")).toBe(true);
+    expect(plan.parts.every((part) => part.length > 3_000)).toBe(true);
+  });
+
+  it("fills the parts when paragraph sizes need more than MAX_PARTS though the characters fit", () => {
+    const sentence = `${"w".repeat(98)}.`;
+    const bound = planBudget({ contextTokens: 8192, maxWords: MAX_NOTE_WORDS }).inputChars;
+    const perPart = Math.floor((bound + 2) / (sentence.length + 2));
+    // A few paragraphs past eight full parts: the characters still fit eight parts' bound, the paragraphs do not.
+    const text = Array.from({ length: perPart * MAX_PARTS + 3 }, () => sentence).join("\n\n");
+    expect(text.length).toBeLessThanOrEqual(bound * MAX_PARTS);
+    const plan = planSummary({ text, contextTokens: 8192, maxWords: 150 });
+    if (plan.kind !== "parts") throw new Error("expected parts");
+    expect(plan.truncated).toBe(true);
+    expect(plan.parts.every((part) => part.split("\n\n").length === perPart)).toBe(true);
   });
 
   it("makes at least two parts when the word cap is above what notes use", () => {

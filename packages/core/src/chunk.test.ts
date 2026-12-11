@@ -188,6 +188,12 @@ describe("splitIntoParts", () => {
     expect(splitIntoParts(text, 700).some((part) => part.startsWith("It rained."))).toBe(false);
   });
 
+  it("keeps a short paragraph with the oversized one after it", () => {
+    const parts = splitIntoParts(`Label\n\n${"x".repeat(250)}`, 100);
+    expect(parts[0]).toBe(`Label\n\n${"x".repeat(93)}`);
+    expect(parts.join("")).toBe(`Label\n\n${"x".repeat(250)}`);
+  });
+
   it("cuts only a paragraph larger than a whole part", () => {
     const text = ["a".repeat(50), "b".repeat(250), "c".repeat(50)].join("\n\n");
     const parts = splitIntoParts(text, 100);
@@ -195,6 +201,7 @@ describe("splitIntoParts", () => {
       expect(part.length).toBeLessThanOrEqual(100);
     }
     expect(parts.join("").replace(/\n/g, "")).toBe(text.replace(/\n/g, ""));
+    // 50 characters is no short label at this bound: it keeps its own part.
     expect(parts[0]).toBe("a".repeat(50));
   });
 
