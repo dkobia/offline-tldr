@@ -24,7 +24,8 @@ Everything here runs on hardware you control:
 - **Local backends you already run.** Point the extension at oMLX (`127.0.0.1:8000`), Ollama (`localhost:11434`), LM Studio (`localhost:1234`), a llama.cpp server, or any compatible localhost endpoint.
 - **Offline ready.** Fully operational without an internet connection once a model is pulled.
 - **Distraction-free extraction.** DOM clutter (sidebars, ads, navigation) is stripped before text reaches the model.
-- **Fits your model.** The article budget follows the context length the runtime has loaded (Ollama, LM Studio, and oMLX report it), up to about 160k characters per run; runtimes that do not report one get a conservative default.
+- **Fits your model.** The article budget follows the context length the runtime has loaded (Ollama, LM Studio, and oMLX report it); runtimes that do not report one get a conservative default.
+- **Reads long pages in full.** A page too long for one pass is summarized in parts (up to 8), and the notes from each part are combined into one summary.
 - **Your format.** Bullet points, a structured executive summary (bold takeaway, then short paragraphs), or a TL;DR one-liner, with a configurable length cap - plus a small comparison table when the article calls for one.
 - **Auto mode.** An optional switch summarizes each page as you browse while the panel is open.
 - **Per-tab memory.** Each tab keeps its own summary; switching tabs restores what was summarized there, and a run keeps going if you close the panel.
@@ -62,7 +63,7 @@ Nothing in any code path sends page content, prompts, or metadata to a remote ho
 Chrome's built-in model is the default on Chrome: nothing to install or run.
 Chrome downloads Gemini Nano once (a few GB) when you click **Download model** in the panel's status, and keeps it for every site and extension that uses it.
 It needs about 22 GB of free disk space and either a GPU with more than 4 GB of memory or 16 GB of RAM with 4 cores; on a machine below that, the panel says so and you can pick a local server instead.
-Its context is small (about 6k tokens), so long pages are cut to what fits; a local server with a bigger context takes more of the page.
+Its context is small (about 6k tokens), so long pages are summarized in parts; a local server with a bigger context takes more of the page in each pass.
 Firefox has no built-in model.
 
 ### Choosing a local runtime

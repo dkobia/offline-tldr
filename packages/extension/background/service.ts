@@ -11,7 +11,7 @@
 // summaries; handlers that touch it await the restore first.
 
 import type { Platform, PlatformPort } from "../platform/types";
-import { fitToBudget, pageKey, planBudget } from "@offline-tldr/core";
+import { pageKey, planSummary, runSummary } from "@offline-tldr/core";
 import {
   SUMMARIZE_PORT,
   type BackgroundRequest,
@@ -356,27 +356,36 @@ export function startBackground({ platform, createEngine }: BackgroundDeps): voi
       });
       post({ type: "phase", phase: "summarizing" });
 
-      // The article is fitted to what the loaded model can actually take,
-      // with the generation cap planned alongside it so the two never overlap;
-      // runtimes that report nothing get the fixed defaults. A model that
-      // cannot think gets no reasoning headroom reserved out of its context.
+      // The article is planned against what the loaded model can actually
+      // take, with the generation cap planned alongside it so the two never
+      // overlap; runtimes that report nothing get the fixed defaults, and a
+      // model that cannot think gets no reasoning headroom out of its context.
+      // An article that fits is one request; a longer one is summarized in
+      // parts whose notes are then combined, and only text past the most
+      // parts a run takes is dropped.
       const contextTokens = await engine.contextLength(signal);
       if (signal.aborted) {
         return;
       }
-      const budget = planBudget({ contextTokens, maxWords: settings.maxWords, reasoning: engine.reasoning });
-      const fitted = fitToBudget(article.text, budget.inputChars);
+      const plan = planSummary({ text: article.text, contextTokens, maxWords: settings.maxWords, reasoning: engine.reasoning });
       write((entry) => {
-        entry.truncated = fitted.truncated;
+        entry.truncated = plan.truncated;
       });
-      post({ type: "article", title: article.title, truncated: fitted.truncated });
+      post({ type: "article", title: article.title, truncated: plan.truncated });
 
-      const stream = engine.summarize(
+      const stream = runSummary(
+        engine,
         {
-          article: { ...article, text: fitted.text },
+          article,
           format: settings.format,
           maxWords: settings.maxWords,
-          maxOutputTokens: budget.outputTokens,
+          plan,
+          onProgress: (progress) => {
+            write((entry) => {
+              entry.status = { kind: "running", phase: "summarizing", progress };
+            });
+            post({ type: "phase", phase: "summarizing", progress });
+          },
         },
         signal,
       );

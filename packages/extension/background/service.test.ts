@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { outputTokenCap, type SummaryRequest } from "@offline-tldr/core";
+import { MAX_PARTS, outputTokenCap, type SummaryRequest } from "@offline-tldr/core";
 import type {
   EngineStatus,
   Settings,
@@ -355,14 +355,15 @@ describe("get-active-page", () => {
 describe("input budget", () => {
   const LONG_ARTICLE = { ok: true, article: { title: "T", text: "x".repeat(30_000) } };
 
-  it("fits the article to the fixed default when the runtime reports no context", async () => {
+  it("summarizes a long article in parts when the runtime reports no context", async () => {
     const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, LONG_ARTICLE] });
     const engine = new FakeEngine(["ok"]);
     start(platform, engine);
     const port = await summarizeAndWait(platform);
-    expect(port.runEvents()).toContainEqual({ type: "article", title: "T", truncated: true });
-    expect(engine.requests[0]?.article.text).toHaveLength(20_000);
-    expect(platform.persistedStates()["1"]?.truncated).toBe(true);
+    expect(port.runEvents()).toContainEqual({ type: "article", title: "T", truncated: false });
+    expect(engine.requests.map((request) => request.pass?.kind)).toEqual(["notes", "notes", "combine"]);
+    expect(engine.requests.slice(0, 2).map((request) => request.article.text.length)).toEqual([20_000, 10_000]);
+    expect(platform.persistedStates()["1"]?.truncated).toBe(false);
   });
 
   it("sends the whole article when the loaded model's context has room for it", async () => {
@@ -375,16 +376,17 @@ describe("input budget", () => {
     expect(engine.requests[0]?.article.text).toHaveLength(30_000);
   });
 
-  it("shrinks both the article and the output cap for a small loaded context", async () => {
+  it("keeps every pass inside a small loaded context", async () => {
     const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, LONG_ARTICLE] });
     const engine = new FakeEngine(["ok"]);
     engine.contextTokens = 4096;
     start(platform, engine);
     await summarizeAndWait(platform);
-    const request = engine.requests[0]!;
-    expect(request.article.text.length).toBeLessThan(20_000);
-    expect(request.maxOutputTokens).toBeLessThan(outputTokenCap(DEFAULT_SETTINGS.maxWords));
-    expect(Math.ceil(request.article.text.length / 4) + request.maxOutputTokens!).toBeLessThan(4096);
+    expect(engine.requests.length).toBeGreaterThan(2);
+    for (const request of engine.requests) {
+      expect(request.maxOutputTokens).toBeLessThan(outputTokenCap(DEFAULT_SETTINGS.maxWords));
+      expect(Math.ceil(request.article.text.length / 4) + request.maxOutputTokens!).toBeLessThan(4096);
+    }
   });
 
   it("reserves no thinking headroom for an engine that does not reason", async () => {
@@ -394,9 +396,25 @@ describe("input budget", () => {
     engine.contextTokens = 6144;
     start(platform, engine);
     await summarizeAndWait(platform);
-    const request = engine.requests[0]!;
-    expect(request.maxOutputTokens).toBe(DEFAULT_SETTINGS.maxWords * 4);
-    expect(request.article.text.length).toBe((6144 - DEFAULT_SETTINGS.maxWords * 4 - 256) * 4);
+    const combine = engine.requests.at(-1)!;
+    expect(combine.pass?.kind).toBe("combine");
+    expect(combine.maxOutputTokens).toBe(DEFAULT_SETTINGS.maxWords * 4);
+    for (const notes of engine.requests.slice(0, -1)) {
+      expect(notes.maxOutputTokens).toBe(250 * 4);
+      expect(notes.article.text.length).toBeLessThanOrEqual((6144 - 250 * 4 - 256) * 4);
+    }
+  });
+
+  it("sends an article that fits the built-in model's window in one pass", async () => {
+    const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, { ok: true, article: { title: "T", text: "x".repeat(20_000) } }] });
+    const engine = new FakeEngine(["ok"]);
+    engine.reasoning = false;
+    engine.contextTokens = 6144;
+    start(platform, engine);
+    await summarizeAndWait(platform);
+    expect(engine.requests).toHaveLength(1);
+    expect(engine.requests[0]?.pass).toBeUndefined();
+    expect(engine.requests[0]?.maxOutputTokens).toBe(DEFAULT_SETTINGS.maxWords * 4);
   });
 
   it("requests the full output cap when the context has room", async () => {
@@ -406,6 +424,83 @@ describe("input budget", () => {
     start(platform, engine);
     await summarizeAndWait(platform);
     expect(engine.requests[0]?.maxOutputTokens).toBe(outputTokenCap(DEFAULT_SETTINGS.maxWords));
+  });
+});
+
+describe("long pages in parts", () => {
+  const paragraphs = Array.from({ length: 40 }, (_, i) => `Paragraph ${i + 1}. ${"word ".repeat(150).trim()}.`);
+  const LONG = { ok: true, article: { title: "T", text: paragraphs.join("\n\n") } };
+
+  it("posts each part's progress, then combining, and streams only the final pass", async () => {
+    const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, LONG] });
+    const engine = new FakeEngine(["ok"]);
+    engine.contextTokens = 8192;
+    start(platform, engine);
+    const port = await summarizeAndWait(platform);
+    const parts = engine.requests.length - 1;
+    expect(parts).toBeGreaterThan(1);
+    const progress = port.runEvents().filter((event) => event.type === "phase" && event.phase === "summarizing" && event.progress);
+    expect(progress).toEqual([
+      ...Array.from({ length: parts }, (_, i) => ({ type: "phase", phase: "summarizing", progress: { kind: "part", part: i + 1, parts } })),
+      { type: "phase", phase: "summarizing", progress: { kind: "combine", parts } },
+    ]);
+    expect(port.runEvents().filter((event) => event.type === "chunk")).toEqual([{ type: "chunk", text: "ok" }]);
+    expect(platform.persistedStates()["1"]?.markdown).toBe("ok");
+  });
+
+  it("drops only the text past the most parts a run takes, and says so", async () => {
+    const huge = { ok: true, article: { title: "T", text: Array.from({ length: 60 }, () => paragraphs[0]).join("\n\n") } };
+    const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, huge] });
+    const engine = new FakeEngine(["ok"]);
+    engine.contextTokens = 4096;
+    start(platform, engine);
+    const port = await summarizeAndWait(platform);
+    expect(engine.requests).toHaveLength(MAX_PARTS + 1);
+    expect(port.runEvents()).toContainEqual({ type: "article", title: "T", truncated: true });
+  });
+
+  it("shows a re-attaching watcher the part the run is on", async () => {
+    const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, LONG] });
+    const releases: (() => void)[] = [];
+    const gate = () => new Promise<void>((resolve) => releases.push(resolve));
+    const engine = new FakeEngine(["notes"], undefined, { state: "ok", models: [] }, gate);
+    engine.contextTokens = 8192;
+    start(platform, engine);
+
+    const port = platform.openPort();
+    port.send({ type: "watch", tabId: 1, url: PAGE_URL, watchId: 1 });
+    port.send({ type: "start", tabId: 1, auto: false });
+    await waitFor(() => releases.length === 1);
+    releases[0]?.();
+    await waitFor(() => releases.length === 2);
+
+    const later = platform.openPort();
+    later.send({ type: "watch", tabId: 1, url: PAGE_URL, watchId: 7 });
+    await waitFor(() => later.snapshots().length === 1);
+    const status = later.snapshots()[0]?.status;
+    expect(status).toMatchObject({ kind: "running", phase: "summarizing", progress: { kind: "part", part: 2 } });
+    port.send({ type: "cancel", tabId: 1 });
+  });
+
+  it("cancel during a part stops the run with no further passes and no error", async () => {
+    const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, LONG] });
+    const releases: (() => void)[] = [];
+    const gate = () => new Promise<void>((resolve) => releases.push(resolve));
+    const engine = new FakeEngine(["notes"], undefined, { state: "ok", models: [] }, gate);
+    engine.contextTokens = 8192;
+    start(platform, engine);
+
+    const port = platform.openPort();
+    port.send({ type: "watch", tabId: 1, url: PAGE_URL, watchId: 1 });
+    port.send({ type: "start", tabId: 1, auto: false });
+    await waitFor(() => releases.length === 1);
+    port.send({ type: "cancel", tabId: 1 });
+    await waitFor(() => engine.signal?.aborted === true);
+    releases[0]?.();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(engine.requests).toHaveLength(1);
+    expect(port.runEvents().some((event) => event.type === "error" || event.type === "done")).toBe(false);
+    expect(platform.persistedStates()).toEqual({});
   });
 });
 

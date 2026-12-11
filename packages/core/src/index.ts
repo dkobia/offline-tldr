@@ -1,5 +1,8 @@
 // Entry point for the summarization pipeline:
-// extractArticle(document) -> fitToBudget(text, planBudget(...).inputChars) -> buildPrompt(request) -> engine.summarize(request).
+// extractArticle(document) -> planSummary(text, context) -> runSummary(engine, plan),
+// which sends one request for an article that fits, or notes on each part and
+// then one combining request for a long one; engines turn each request into a
+// prompt with buildPrompt(request).
 // Core is pure logic: standard DOM types on documents handed to it are fine,
 // chrome.* / browser.* and network calls are not.
 
@@ -24,7 +27,17 @@ export interface SummaryRequest {
    * context is known. Engines fall back to outputTokenCap(maxWords).
    */
   maxOutputTokens?: number;
+  /** Which pass of a long article this is; absent for a single-pass summary. */
+  pass?: SummaryPass;
 }
+
+/**
+ * A pass over a long article: notes on one part (collected, not shown), or
+ * the summary combining every part's notes in the requested format.
+ */
+export type SummaryPass =
+  | { kind: "notes"; part: number; parts: number; /** Soft cap on the notes' length. */ words: number }
+  | { kind: "combine"; parts: number };
 
 /**
  * A local inference backend (Ollama, LM Studio, llama.cpp server, ...).
@@ -39,6 +52,9 @@ export interface SummarizationEngine {
 export { extractArticle } from "./extract";
 export {
   fitToBudget,
+  fitLines,
+  splitIntoParts,
+  MAX_PARTS,
   planBudget,
   outputTokenCap,
   THINKING_HEADROOM_TOKENS,
@@ -50,4 +66,16 @@ export {
   type FittedText,
 } from "./chunk";
 export { buildPrompt, type PromptParts } from "./prompt";
+export {
+  planSummary,
+  runSummary,
+  sentText,
+  MAX_NOTE_WORDS,
+  MIN_NOTE_WORDS,
+  MIN_PART_CHARS,
+  type SummaryPlan,
+  type SummaryPlanInput,
+  type SummaryProgress,
+  type SummaryRun,
+} from "./summarize";
 export { pageKey } from "./page-key";

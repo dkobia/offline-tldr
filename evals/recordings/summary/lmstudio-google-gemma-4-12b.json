@@ -56,14 +56,14 @@
         {
           "status": 200,
           "contentType": "application/json; charset=utf-8",
-          "body": "{\"data\": [{\"id\": \"google/gemma-4-12b\", \"object\": \"model\", \"type\": \"vlm\", \"publisher\": \"google\", \"arch\": \"gemma4_unified\", \"compatibility_type\": \"mlx\", \"quantization\": \"4bit\", \"state\": \"loaded\", \"max_context_length\": 262144, \"loaded_context_length\": 32768, \"capabilities\": [\"tool_use\"]}], \"object\": \"list\"}"
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
         }
       ],
       "POST /v1/chat/completions c7b1dd722aa524e3": [
         {
           "status": 200,
           "contentType": "text/event-stream",
-          "body": "data: {\"id\":\"chatcmpl-azhg86gvcrnkshdbl29eqb\",\"object\":\"chat.completion.chunk\",\"created\":1796901467,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"*   **Infrastructure Improvements:** The cooperative installed a new cold store (180-tonne capacity), a new grading line to reduce bruising, and solar panels to cover summer electricity costs.\\n*   **Production & Sales:** The cooperative launched a vegetable box scheme with 240 subscribers and achieved a record asparagus harvest of 38 tonnes.\\n*   **Financial Success:** The year concluded with a £41,300 surplus, which the board proposed as a dividend for members.\\n*   **Contract & Growth:** A regional supermarket contract was renegotiated to increase prices for carrots and onions by 6%, and the cooperative admitted 12 new growers.\\n*   **Operational Efficiency:** A second packhouse manager was hired to manage two shifts, and a new juice press was installed to process undersized apples.\\n*   **Weather Challenges:** The cooperative managed various weather-related issues, including a hard frost, hailstorm, and drought, using a hardship fund for replanting.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-azhg86gvcrnkshdbl29eqb\",\"object\":\"chat.completion.chunk\",\"created\":1796901467,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+          "body": "data: {\"id\":\"chatcmpl-kairy307rh9q0dgc8g8tfr\",\"object\":\"chat.completion.chunk\",\"created\":1796988895,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"*   **Infrastructure Improvements:** The cooperative opened a new cold store (180-tonne capacity), installed solar panels to cover summer electricity costs, and acquired a new juice press for undersized fruit.\\n*   **Operational Efficiency:** A new grading line reduced produce bruising, and a second packhouse manager was hired to facilitate two shifts during peak periods.\\n*   **Financial Performance:** The cooperative achieved a £41,300 surplus, which will be distributed as dividends. A renegotiated contract also increased prices for carrots and onions by 6%.\\n*   **Production & Sales:** The cooperative launched a vegetable box scheme with 240 subscribers and achieved a record asparagus harvest of 38 tonnes.\\n*   **Membership Growth:** The cooperative admitted 12 new growers from a neighboring valley, marking the first expansion in a decade.\\n*   **Weather Challenges:** Operations faced hurdles including hard frosts, hailstorms, and a severe drought, requiring the use of a hardship fund for replanting.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-kairy307rh9q0dgc8g8tfr\",\"object\":\"chat.completion.chunk\",\"created\":1796988895,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
         }
       ]
     },
@@ -72,14 +72,14 @@
         {
           "status": 200,
           "contentType": "application/json; charset=utf-8",
-          "body": "{\"data\": [{\"id\": \"google/gemma-4-12b\", \"object\": \"model\", \"type\": \"vlm\", \"publisher\": \"google\", \"arch\": \"gemma4_unified\", \"compatibility_type\": \"mlx\", \"quantization\": \"4bit\", \"state\": \"loaded\", \"max_context_length\": 262144, \"loaded_context_length\": 32768, \"capabilities\": [\"tool_use\"]}], \"object\": \"list\"}"
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
         }
       ],
       "POST /v1/chat/completions 2ad7ad92261042c6": [
         {
           "status": 200,
           "contentType": "text/event-stream",
-          "body": "data: {\"id\":\"chatcmpl-t7o6vfoxz6kyi8jqukkh1\",\"object\":\"chat.completion.chunk\",\"created\":1796901484,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"**The Hollin Valley Growers' Cooperative achieved a successful year marked by infrastructure improvements, record production, and a financial surplus of £41,300.**\\n\\nThe cooperative invested in significant infrastructure, including a new cold store for late-season root sales, a more gentle grading line to reduce bruising, and solar panels to offset electricity costs. They also launched a vegetable box scheme and acquired a new juice press to process undersized fruit.\\n\\nOperational highlights included record-breaking asparagus yields and a successful renegotiation of a supermarket contract, which increased prices for carrots and onions by 6%. The cooperative also expanded its membership, admitting 12 new growers for the first time in a decade.\\n\\nDespite facing challenges such as frost, hailstorms, and drought, the cooperative maintained stable transport costs and stayed within budget. The year concluded with a surplus that will be distributed to members as dividends.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-t7o6vfoxz6kyi8jqukkh1\",\"object\":\"chat.completion.chunk\",\"created\":1796901484,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+          "body": "data: {\"id\":\"chatcmpl-idti4socj5w3c25r2zbld\",\"object\":\"chat.completion.chunk\",\"created\":1796988918,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"**The cooperative achieved a successful year marked by infrastructure improvements, record-breaking production, and a financial surplus of £41,300.**\\n\\nThe cooperative invested in significant infrastructure, including a new 180-tonne cold store and a juice press. These additions allowed for better storage of root crops, record asparagus yields (38 tonnes), and the conversion of bruised apples into juice. Additionally, solar panels were installed to offset electricity costs for the cold store.\\n\\nOperational efficiency was improved through a new grading line that reduced product bruising and the hiring of a second packhouse manager to manage multiple shifts. The cooperative also expanded its reach by launching a vegetable box scheme and successfully negotiating a 6% price increase for carrots and onions with a regional supermarket chain.\\n\\nDespite facing challenges such as frost, hailstorms, and drought, the cooperative maintained stable transport costs and stayed within budget. The year concluded with the admission of 12 new growers and a planned dividend payout to members based on their produce deliveries.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-idti4socj5w3c25r2zbld\",\"object\":\"chat.completion.chunk\",\"created\":1796988918,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
         }
       ]
     },
@@ -88,14 +88,14 @@
         {
           "status": 200,
           "contentType": "application/json; charset=utf-8",
-          "body": "{\"data\": [{\"id\": \"google/gemma-4-12b\", \"object\": \"model\", \"type\": \"vlm\", \"publisher\": \"google\", \"arch\": \"gemma4_unified\", \"compatibility_type\": \"mlx\", \"quantization\": \"4bit\", \"state\": \"loaded\", \"max_context_length\": 262144, \"loaded_context_length\": 32768, \"capabilities\": [\"tool_use\"]}], \"object\": \"list\"}"
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
         }
       ],
       "POST /v1/chat/completions 510fddf21aac74a6": [
         {
           "status": 200,
           "contentType": "text/event-stream",
-          "body": "data: {\"id\":\"chatcmpl-las2rchxw533ui6ip2f99\",\"object\":\"chat.completion.chunk\",\"created\":1796901502,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"The Hollin Valley Growers' Cooperative completed a productive year marked by infrastructure improvements, record harvests, and expanded membership, ultimately achieving a £41,300 surplus to be distributed as member dividends.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-las2rchxw533ui6ip2f99\",\"object\":\"chat.completion.chunk\",\"created\":1796901502,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+          "body": "data: {\"id\":\"chatcmpl-g1gpifbghsgudax5wjh66m\",\"object\":\"chat.completion.chunk\",\"created\":1796988939,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"The Hollin Valley Growers' Cooperative completed a productive year marked by infrastructure improvements, new membership expansion, and record harvests, ultimately achieving a £41,300 surplus to be distributed as member dividends.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-g1gpifbghsgudax5wjh66m\",\"object\":\"chat.completion.chunk\",\"created\":1796988939,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
         }
       ]
     },
@@ -288,6 +288,54 @@
           "status": 200,
           "contentType": "text/event-stream",
           "body": "data: {\"id\":\"chatcmpl-rbldhe3gaqhqgpuk1p5m4b\",\"object\":\"chat.completion.chunk\",\"created\":1796901448,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"Trotz wachsender Nachfrage nach klimafreundlichen Nachtzügen behindern Fahrzeugmangel und hohe Schienengebühren den Ausbau, weshalb Experten niedrigere Gebühren sowie vereinfachte Zulassungsverfahren fordern.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-rbldhe3gaqhqgpuk1p5m4b\",\"object\":\"chat.completion.chunk\",\"created\":1796901448,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "river/bullets": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions ea18af9806aad3cf": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-78k6zj5vqija1h9b9cm5ic\",\"object\":\"chat.completion.chunk\",\"created\":1796988953,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* The survey covered 42km of the River Avenmore, establishing a baseline for habitat and invertebrate health.\\n* Brown trout are breeding successfully in the upper reach, while otter populations have increased significantly since 2012.\\n* Fine sediment at the middle reach has smothered 60% of gravel beds used for fish spawning.\\n* High phosphate levels near the Dunmore sewage works have caused dense algae growth and reduced mayfly counts.\\n* The Carrick weir blocks migrating salmon; the trust recommends its removal over a less effective fish pass.\\n* Acidic water near conifer plantations has led to recommendations for broadleaf buffers.\\n\\n| Location | Key Finding/Impact |\\n| :--- | :--- |\\n| Upper Reach | Successful brown trout breeding |\\n| Middle Reach | 60% of gravel beds smothered by sediment |\\n| Lower Reach | High phosphate levels and dense algae |\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-78k6zj5vqija1h9b9cm5ic\",\"object\":\"chat.completion.chunk\",\"created\":1796988953,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "river/executive": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 3ad512db0e922a96": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-89pq1f0t1uh2newctn5372\",\"object\":\"chat.completion.chunk\",\"created\":1796988982,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"**The River Avenmore survey identifies significant ecological threats, including sediment and phosphate pollution, while highlighting successful breeding in upper reaches and a rise in otter populations.**\\n\\nThe survey reveals that while brown trout are breeding successfully in the upper reaches, the river faces significant threats. Fine sediment from a quarry has smothered 60% of gravel beds in the middle reach, and phosphate levels exceeding environmental standards have been recorded near the Dunmore sewage works. Additionally, conifer plantations were found to increase water acidity and reduce invertebrate populations.\\n\\nWildlife trends show mixed results: mayfly counts have dropped by one-third due to pollution, and eel numbers have decreased. However, otter sightings have increased significantly, and kingfishers were observed nesting in the lower reach for the first time.\\n\\nTo address these issues, the trust recommends removing the Carrick weir to reopen 18km of spawning river. The water company has committed to upgrading phosphate treatment at Dunmore within three years, with a follow-up survey scheduled for 2031.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-89pq1f0t1uh2newctn5372\",\"object\":\"chat.completion.chunk\",\"created\":1796988982,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "river/one-liner": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 42a36f4a8289f7d7": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-0pwo3rxv8jlzi6abtih35s\",\"object\":\"chat.completion.chunk\",\"created\":1796989011,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"The River Avenmore survey identifies habitat issues like sediment and high phosphate levels but notes successful fish breeding, increased otter populations, and healthy estuary conditions.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-0pwo3rxv8jlzi6abtih35s\",\"object\":\"chat.completion.chunk\",\"created\":1796989011,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
         }
       ]
     },

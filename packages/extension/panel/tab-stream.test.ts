@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SummarizePortEvent, TabSummaryState } from "@offline-tldr/shared";
-import { applyRunEvent, createTabStream, emptyView, viewFromState, type RunView } from "./tab-stream";
+import { applyRunEvent, createTabStream, emptyView, runStatusText, viewFromState, type RunView } from "./tab-stream";
 
 function snapshot(tabId: number, watchId: number, state: TabSummaryState | null = null): SummarizePortEvent {
   return { type: "tab-state", tabId, watchId, state };
@@ -133,5 +133,14 @@ describe("createTabStream", () => {
     expect(stream.watchedTabId()).toBeNull();
     expect(stream.classify(chunk(1, "x"))).toBe("ignore");
     expect(stream.classify(snapshot(1, watchId))).toBe("ignore");
+  });
+});
+
+describe("runStatusText", () => {
+  it("names the phase, and for a long page the pass it is on", () => {
+    expect(runStatusText("extracting")).toBe("Reading page…");
+    expect(runStatusText("summarizing")).toBe("Summarizing…");
+    expect(runStatusText("summarizing", { kind: "part", part: 2, parts: 4 })).toBe("Summarizing part 2 of 4…");
+    expect(runStatusText("summarizing", { kind: "combine", parts: 4 })).toBe("Combining 4 parts…");
   });
 });

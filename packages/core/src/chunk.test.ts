@@ -3,8 +3,10 @@ import {
   DEFAULT_INPUT_CHAR_BUDGET,
   MAX_INPUT_CHAR_BUDGET,
   MIN_INPUT_CHAR_BUDGET,
+  fitLines,
   fitToBudget,
   planBudget,
+  splitIntoParts,
   outputTokenCap,
 } from "./chunk";
 
@@ -94,5 +96,74 @@ describe("planBudget", () => {
   it("sends the whole 41k-character reference article on a 262k context", () => {
     const { inputChars } = planBudget({ contextTokens: 262_144, maxWords: 150 });
     expect(fitToBudget("x".repeat(40_866), inputChars).truncated).toBe(false);
+  });
+});
+
+describe("fitLines", () => {
+  it("trims on a line boundary", () => {
+    expect(fitLines("- one\n- two\n- three", 11)).toEqual({ text: "- one\n- two", truncated: true });
+    expect(fitLines("- one", 11)).toEqual({ text: "- one", truncated: false });
+  });
+});
+
+describe("splitIntoParts", () => {
+  const paragraph = (label: string, length: number) => `${label} ${"x".repeat(length - label.length - 2)}.`;
+
+  it("returns text that fits as one part", () => {
+    expect(splitIntoParts("short\n\ntext", 100)).toEqual(["short\n\ntext"]);
+  });
+
+  it("packs whole paragraphs, in order, within the bound", () => {
+    const paragraphs = Array.from({ length: 30 }, (_, i) => paragraph(`p${i}`, 90 + (i % 7) * 13));
+    const text = paragraphs.join("\n\n");
+    const parts = splitIntoParts(text, 600);
+    expect(parts.length).toBeGreaterThan(1);
+    for (const part of parts) {
+      expect(part.length).toBeLessThanOrEqual(600);
+    }
+    expect(parts.join("\n\n")).toBe(text);
+  });
+
+  it("balances parts instead of leaving a scrap at the end", () => {
+    const text = Array.from({ length: 11 }, (_, i) => paragraph(`p${i}`, 100)).join("\n\n");
+    // 11 paragraphs of 100 (1120 chars) in parts of at most 1000: two parts of about half each, not 1000 + 100.
+    const lengths = splitIntoParts(text, 1000).map((part) => part.length);
+    expect(lengths).toHaveLength(2);
+    expect(Math.min(...lengths)).toBeGreaterThan(400);
+  });
+
+  it("starts a part at a heading once the current part is well under way", () => {
+    const body = (i: number) => paragraph(`p${i}`, 100);
+    const text = [body(0), body(1), body(2), body(3), "Second section", body(4), body(5), body(6), body(7), body(8)].join("\n\n");
+    const parts = splitIntoParts(text, 700);
+    expect(parts.some((part) => part.startsWith("Second section"))).toBe(true);
+  });
+
+  it("uses no more parts than the bound requires, however many headings there are", () => {
+    const sections = Array.from({ length: 12 }, (_, i) => [`Section ${i + 1}`, paragraph(`a${i}`, 300), paragraph(`b${i}`, 300)].join("\n\n"));
+    const text = sections.join("\n\n");
+    const parts = splitIntoParts(text, 4000);
+    expect(parts).toHaveLength(Math.ceil(text.length / 4000));
+    expect(parts.slice(1).every((part) => part.startsWith("Section "))).toBe(true);
+  });
+
+  it("does not treat a short sentence as a heading", () => {
+    const body = (i: number) => paragraph(`p${i}`, 100);
+    const text = [body(0), body(1), body(2), body(3), "It rained.", body(4), body(5), body(6), body(7), body(8)].join("\n\n");
+    expect(splitIntoParts(text, 700).some((part) => part.startsWith("It rained."))).toBe(false);
+  });
+
+  it("cuts only a paragraph larger than a whole part", () => {
+    const text = ["a".repeat(50), "b".repeat(250), "c".repeat(50)].join("\n\n");
+    const parts = splitIntoParts(text, 100);
+    for (const part of parts) {
+      expect(part.length).toBeLessThanOrEqual(100);
+    }
+    expect(parts.join("").replace(/\n/g, "")).toBe(text.replace(/\n/g, ""));
+    expect(parts[0]).toBe("a".repeat(50));
+  });
+
+  it("rejects a non-positive bound", () => {
+    expect(() => splitIntoParts("text", 0)).toThrow(RangeError);
   });
 });

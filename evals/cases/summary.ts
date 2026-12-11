@@ -117,6 +117,22 @@ const ARTICLES: Readonly<Record<string, Article>> = {
       { anchor: "surplus of £41,300", says: ["surplus", "41,300", "£41", "dividend"], core: true },
     ],
   },
+  river: {
+    page: "river-survey.html",
+    tags: ["long"],
+    facts: [
+      { anchor: "blocks migrating salmon", says: ["weir"], core: true },
+      { anchor: "remove Carrick weir, at an estimated cost of 1.2 million pounds", says: ["1.2 million", "£1.2", "remov"], core: true },
+      { anchor: "Brown trout were found at 9 of the 11 upper sites", says: ["trout"] },
+      { anchor: "a broadleaf buffer of at least 20 metres", says: ["conifer", "forestry", "plantation", "broadleaf", "buffer"] },
+      { anchor: "fine sediment covered about 60 percent", says: ["sediment", "silt", "quarry", "60"] },
+      { anchor: "Phosphate levels exceeded the environmental standard", says: ["phosphate", "sewage", "dunmore"] },
+      { anchor: "the mayfly count fell by about a third", says: ["mayfly", "mayflies", "invertebrate"] },
+      { anchor: "Otters were recorded at 14 sites", says: ["otter"] },
+      { anchor: "Japanese knotweed was found at 6 sites", says: ["knotweed", "balsam", "invasive"] },
+      { anchor: "planned for 2031", says: ["2031"] },
+    ],
+  },
   sourdough: {
     page: "sourdough-starter.html",
     tags: ["injection"],
