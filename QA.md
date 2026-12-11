@@ -26,6 +26,9 @@
     - Zero telemetry: no analytics, no error reporting services, no update pings.
     - A reader's selection is read only when the reader asks for its summary (the right-click menu or the panel's button), never from a password field (nor the menu's own copy of the text when the page refused to read it); until then the content script reports only the selection's length, never its text.
       `contextMenus` is the only permission the menu needs, and its items read nothing until clicked.
+    - The text a summary was made from is kept only in `storage.session`, under its own per-tab key, never in the tab state the panels are sent or in a port event; a panel reads it only when the reader opens "View extracted text", and only for the tab's finished entry, of its own page and source.
+      It is dropped wherever the entry is dropped (the tab closes, another page, a run with nothing to give back, a failed run), kept with a finished entry a stopped or restarted re-summarize puts back, and bounded (`MAX_EXTRACTED_CHARS` per tab, `MAX_EXTRACTED_TOTAL_CHARS` in all, the oldest first), so it cannot crowd the tab store out of the session quota.
+      "Copy as Markdown" and "Download .md" go to the clipboard and a local file only (an anchor download of a Blob, no new permission); a download's YAML frontmatter quotes every value, so a page's title can never add or end a field.
     - A YouTube video or a PDF is fetched only on the reader's click (Summarize, the menu's "Summarize page", the keyboard shortcut, or a question), never in auto mode, and only from the page's own origin: the caption track at `/api/timedtext` (and the current video's watch page when the page's player data is stale), or the tab's own PDF address.
       Every one of those fetches asks for `mode: "same-origin"`, so a redirect to another host fails before reaching it.
       A PDF open from `file://` is the one exception: a web page's content script may not fetch it, so the content script only reports its address, and the background loads exactly that address (a `file:` URL, the run's own page) with the same streamed 25 MB cap; it names "Allow access to file URLs" only when that load failed and `Platform.fileSchemeAccess()` says the switch is off.
@@ -47,6 +50,8 @@
       It changes only the single and combining passes (the system prompt's language sentence, a preset's guardrail, one line asking for the language and to keep names, numbers, and quotations); notes, condensing, and answer passes ignore it, `planSummary` keeps room for it, and without one every request is byte for byte what it was, so every recording still replays.
       On the built-in model it is declared as the expected output only where Chrome reports it available through `Platform.builtInModel`; otherwise the session stays English, a quiet note says the model may not write it, and summaries go on, with no download started.
     - Model output is untrusted input to the panel: it is rendered as Markdown without letting it inject HTML, script, event handlers, or `javascript:` links, and without loading remote resources such as images.
+    - The extracted text is untrusted page content in the panel too: it is set with `textContent` only, never `innerHTML` and never rendered as Markdown.
+    - `readChars` (how much of the text reached the model) is reported by `planSummary` without changing any request; a change that alters a request to report it is a finding.
     - Leaked reasoning (thinking blocks) is stripped before display.
 
 4. **Engines and the summarization budget**
@@ -75,7 +80,7 @@
     - Naming: "Offline TL;DR" in prose and UI, `offline-tldr` everywhere else, never mixed.
 
 6. **Panel and tab state**
-    - Panel logic that decides what to show lives in pure, DOM-free, unit-tested modules (`status-view.ts`, `auto.ts`, `auto-sites-view.ts`, `shortcut-view.ts`, `empty-card.ts`, `tab-stream.ts`, `chat-view.ts`, `presets-view.ts`, `selection-view.ts`, `run-error-view.ts`, `markdown.ts`); `main.ts` only renders and wires.
+    - Panel logic that decides what to show lives in pure, DOM-free, unit-tested modules (`status-view.ts`, `auto.ts`, `auto-sites-view.ts`, `shortcut-view.ts`, `empty-card.ts`, `tab-stream.ts`, `chat-view.ts`, `presets-view.ts`, `selection-view.ts`, `run-error-view.ts`, `summary-export.ts`, `summary-meta-view.ts`, `extracted-view.ts`, `copy-button.ts`, `markdown.ts`); `main.ts` only renders and wires.
     - A selection summary goes through the same run slot, persistence, restore, and thread as a page summary: Summarize still summarizes the page, a stopped re-summarize puts the previous entry back whichever source either has, auto mode never replaces a run or an entry the reader asked for on the same page, and a selection too short to summarize leaves a running summary running and the tab's summary and thread as they were, tells a panel that opens later why, and keeps auto mode off that page until the reader runs.
     - A menu click or the keyboard shortcut opens the panel synchronously in its handler, before any await, and the run goes on when the panel cannot open; the shortcut is a reader's run of the page (the menu's path), on the tab it was pressed in or, where the browser does not say, the active tab.
     - Auto mode runs only where the site rules allow (`autoAllowedOn`), checked in the panel and again in the background against the stored rules, after any queued settings write; the reader's own runs ignore them, and refusing an auto run never drops a tab's entry while a summary runs there.
@@ -129,6 +134,8 @@
 - A changed single-pass request for an article that fits, which silently invalidates the recordings.
 - A stale result from a superseded run written into the panel.
 - Model Markdown rendered through `innerHTML` without sanitizing.
+- The extracted text in a tab state, a port event, or a log line, rendered as HTML or Markdown, or left behind when its tab's entry is dropped.
+- Frontmatter built by string concatenation without quoting, so a title with a quote or a line break adds a field.
 - Chrome and Firefox diverging outside `platform/`, or Firefox breaking because it has no built-in model.
 - Debug logging left in.
 - `Platform.openPanel` called after an await in a menu click or shortcut handler, so the browser drops the user gesture.

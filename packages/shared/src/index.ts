@@ -142,7 +142,9 @@ export type BackgroundRequest =
   | { type: "get-active-page" }
   | { type: "get-tab-state"; tabId: number; url: string }
   /** How long the tab's selection is, in characters; never its text. */
-  | { type: "get-selection-length"; tabId: number };
+  | { type: "get-selection-length"; tabId: number }
+  /** The text the tab's finished summary was made from, for the reader to look at; asked only when they open it. */
+  | { type: "get-extracted-text"; tabId: number };
 
 export interface GetSettingsResponse {
   settings: Settings;
@@ -173,6 +175,36 @@ export interface GetActivePageResponse {
 /** 0 when nothing is selected or the tab's content script is unreachable. */
 export interface SelectionLengthResponse {
   chars: number;
+}
+
+/**
+ * The text a tab's summary was made from (the page's extracted article, or
+ * the reader's selection), as the model was given it. Kept by the background
+ * in session storage under its own key, never in the broadcast tab state,
+ * and dropped wherever the tab's entry is dropped. Untrusted page text: the
+ * panel shows it as plain text only.
+ */
+export interface ExtractedText {
+  /** The page the summary is of. */
+  url: string;
+  /** Set when the summary is of the reader's selection. */
+  source?: "selection";
+  title: string;
+  /** The text, cut to MAX_EXTRACTED_CHARS when longer (totalChars says how long it was). */
+  text: string;
+  /** The whole text's length, before any cut to what is kept. */
+  totalChars: number;
+  /** How much of the whole text reached the model: all of it, or where a cut single pass or the last part kept stopped. */
+  readChars: number;
+  /** Words in the whole text. */
+  words: number;
+  /** Words in what reached the model. */
+  readWords: number;
+}
+
+/** Null when the tab has no finished summary, or its text is not kept (a summary from an older version). */
+export interface GetExtractedTextResponse {
+  extracted: ExtractedText | null;
 }
 
 // ---- Background -> content ----------------------------------------------------------
@@ -297,11 +329,27 @@ export interface ChatTurn {
 }
 
 /**
+ * What the panel says about a summary in its quiet line and a download's
+ * frontmatter. Each is absent in an entry stored by an older version (which
+ * then shows no line), and sourceWords until the text is read.
+ */
+export interface SummaryMeta {
+  /** Words in the text summarized (the page's article, or the selection). */
+  sourceWords?: number;
+  /** Words of it the model read, set only when a page too long to read whole was cut (fewer than sourceWords). */
+  readWords?: number;
+  /** The format as the format menu shows it: a built-in format's label, or a preset's name. */
+  format?: string;
+  /** What wrote the summary: "Gemini Nano" for the built-in model, a server's model name, or its engine's label when none is set. */
+  model?: string;
+}
+
+/**
  * Everything the background remembers about one tab: its summary, and the
  * questions asked about the page since. The panel's source of truth when it
  * activates a tab.
  */
-export interface TabSummaryState {
+export interface TabSummaryState extends SummaryMeta {
   /** URL the run was started for; a tab showing a different page invalidates the entry. */
   url: string;
   status:
@@ -383,7 +431,8 @@ export type SummarizeEvent =
   | { type: "phase"; phase: "extracting"; auto: boolean; source?: "selection" }
   /** Repeated with progress for each pass of a long page: each part's notes, then combining them. */
   | { type: "phase"; phase: "summarizing"; progress?: SummarizeProgress }
-  | { type: "article"; title: string; truncated: boolean; note?: string }
+  /** The text is read: its title, whether it was cut, and what the panel says about the summary (with the page it is of). */
+  | { type: "article"; title: string; truncated: boolean; note?: string; url?: string; meta?: SummaryMeta }
   | { type: "chunk"; text: string }
   | { type: "done" }
   | { type: "error"; code: SummarizeErrorCode; message: string }

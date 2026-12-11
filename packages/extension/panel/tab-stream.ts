@@ -4,7 +4,7 @@
 // navigations, stale snapshots, events racing a snapshot) are unit-testable;
 // main.ts only paints the result.
 
-import type { ChatTurn, SummarizeEvent, SummarizePortEvent, SummarizeProgress, TabSummaryState } from "@offline-tldr/shared";
+import type { ChatTurn, SummarizeEvent, SummarizePortEvent, SummarizeProgress, SummaryMeta, TabSummaryState } from "@offline-tldr/shared";
 
 /** What the panel shows for the watched tab. */
 export interface RunView {
@@ -21,12 +21,26 @@ export interface RunView {
   /** A note on what was read (a PDF longer than the pages read); empty for none. */
   note: string;
   markdown: string;
+  /** The page the summary is of; empty until known. */
+  url: string;
+  /** What the quiet line under the summary says (empty for an entry from an older version). */
+  meta: SummaryMeta;
   /** Questions about the page, oldest first; the last may still be answering. */
   chat: ChatTurn[];
 }
 
 export function emptyView(): RunView {
-  return { running: false, done: false, auto: false, selection: false, title: "", truncated: false, note: "", markdown: "", chat: [] };
+  return { running: false, done: false, auto: false, selection: false, title: "", truncated: false, note: "", markdown: "", url: "", meta: {}, chat: [] };
+}
+
+/** The metadata an entry holds: only the fields it has. */
+export function metaOf(state: SummaryMeta): SummaryMeta {
+  return {
+    ...(state.sourceWords === undefined ? {} : { sourceWords: state.sourceWords }),
+    ...(state.readWords === undefined ? {} : { readWords: state.readWords }),
+    ...(state.format === undefined ? {} : { format: state.format }),
+    ...(state.model === undefined ? {} : { model: state.model }),
+  };
 }
 
 export function viewFromState(state: TabSummaryState | null): RunView {
@@ -42,6 +56,8 @@ export function viewFromState(state: TabSummaryState | null): RunView {
     truncated: state.truncated,
     note: state.note ?? "",
     markdown: state.markdown,
+    url: state.url,
+    meta: metaOf(state),
     chat: state.chat ?? [],
   };
 }
@@ -66,7 +82,7 @@ export function applyRunEvent(view: RunView, event: SummarizeEvent): RunView {
         ? { ...emptyView(), running: true, auto: event.auto, selection: event.source === "selection", chat: view.chat.filter((turn) => turn.status === "done") }
         : { ...view, running: true, done: false };
     case "article":
-      return { ...view, title: event.title, truncated: event.truncated, note: event.note ?? "", markdown: "" };
+      return { ...view, title: event.title, truncated: event.truncated, note: event.note ?? "", markdown: "", url: event.url ?? view.url, meta: event.meta === undefined ? {} : metaOf(event.meta) };
     case "chunk":
       return { ...view, markdown: view.markdown + event.text };
     case "done":

@@ -7,6 +7,7 @@ import {
   fitToBudget,
   planBudget,
   splitIntoParts,
+  splitIntoSpans,
   outputTokenCap,
 } from "./chunk";
 
@@ -216,5 +217,46 @@ describe("splitIntoParts", () => {
 
   it("rejects a non-positive bound", () => {
     expect(() => splitIntoParts("text", 0)).toThrow(RangeError);
+  });
+});
+
+describe("splitIntoSpans", () => {
+  /** Every span ends where its part's last characters are in the text, and the parts' texts are splitIntoParts'. */
+  function expectEnds(text: string, maxChars: number, fill = false): void {
+    const spans = splitIntoSpans(text, maxChars, { fill });
+    expect(spans.map((span) => span.text)).toEqual(splitIntoParts(text, maxChars, { fill }));
+    let previous = 0;
+    for (const span of spans) {
+      expect(span.end).toBeGreaterThan(previous);
+      // A part's tail (after any blank line joining a cut paragraph's pieces) ends exactly at `end`.
+      const tail = span.text.split("\n\n").at(-1) ?? "";
+      expect(text.slice(span.end - tail.length, span.end)).toBe(tail);
+      previous = span.end;
+    }
+    expect(spans.at(-1)?.end).toBe(text.length);
+  }
+
+  it("ends one part that fits at the text's end", () => {
+    expect(splitIntoSpans("short", 100)).toEqual([{ text: "short", end: 5 }]);
+  });
+
+  it("ends each part where its last paragraph ends", () => {
+    const text = ["a".repeat(40), "b".repeat(40), "c".repeat(40), "d".repeat(40)].join("\n\n");
+    const spans = splitIntoSpans(text, 90);
+    expect(spans.map((span) => span.end)).toEqual([82, text.length]);
+    expect(text.slice(0, spans[0]?.end)).toBe(spans[0]?.text);
+    expectEnds(text, 90);
+  });
+
+  it("ends the pieces of a cut paragraph, and a lead that rides with one, where they are in the text", () => {
+    const text = `Intro paragraph.\n\nLabel\n\n${"x".repeat(250)}\n\nTail paragraph.`;
+    expectEnds(text, 100);
+    expectEnds(text, 100, true);
+    const single = "y".repeat(1_000);
+    expect(splitIntoSpans(single, 300, { fill: true }).map((span) => span.end)).toEqual([300, 600, 900, 1_000]);
+  });
+
+  it("keeps the ends right through blank runs and empty paragraphs", () => {
+    expectEnds(`one\n\n\n\ntwo\n\n\nthree ${"z".repeat(120)}\n\nfour`, 60);
   });
 });

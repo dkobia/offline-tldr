@@ -119,6 +119,7 @@ export {
   fitToBudget,
   fitLines,
   splitIntoParts,
+  splitIntoSpans,
   MAX_PARTS,
   planBudget,
   outputTokenCap,
@@ -129,6 +130,7 @@ export {
   type Budget,
   type BudgetInput,
   type FittedText,
+  type PartSpan,
 } from "./chunk";
 export {
   buildPrompt,
@@ -155,6 +157,7 @@ export {
   type SummaryRun,
 } from "./summarize";
 export { pageKey } from "./page-key";
+export { countWords, type WordSegmenter } from "./words";
 export { selectionArticle, normalizeSelection, readSelection, selectionBlocked, selectionNoticeDue, MIN_SELECTION_CHARS, type SelectionPage } from "./selection";
 export {
   planAnswer,

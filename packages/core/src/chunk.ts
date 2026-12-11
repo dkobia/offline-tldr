@@ -141,28 +141,58 @@ function looksLikeHeading(paragraph: string): boolean {
  * With `fill`, each part instead takes as much as the bound allows: for a
  * text longer than the parts that will be kept, so they carry the most.
  */
-export function splitIntoParts(text: string, maxChars: number, { fill = false }: { fill?: boolean } = {}): string[] {
+export function splitIntoParts(text: string, maxChars: number, options: { fill?: boolean } = {}): string[] {
+  return splitIntoSpans(text, maxChars, options).map((span) => span.text);
+}
+
+/** One part of a text, and where it ends in that text. */
+export interface PartSpan {
+  text: string;
+  /**
+   * The offset in the original text just past the part's last character, so
+   * `text.slice(0, end)` is everything up to and including this part. A part
+   * is not always a plain slice (the pieces of a paragraph cut at the bound
+   * are joined by a blank line), but where it ends always is.
+   */
+  end: number;
+}
+
+/** splitIntoParts, with where each part ends in the original text: how much of it a run that stops at a part has read. */
+export function splitIntoSpans(text: string, maxChars: number, { fill = false }: { fill?: boolean } = {}): PartSpan[] {
   if (maxChars <= 0) {
     throw new RangeError("maxChars must be positive");
   }
   if (text.length <= maxChars) {
-    return [text];
+    return [{ text, end: text.length }];
   }
 
+  // Each unit's end in the original text, beside it.
   const paragraphs: string[] = [];
+  const ends: number[] = [];
+  let offset = 0;
   for (const paragraph of text.split("\n\n")) {
+    const start = offset;
+    offset += paragraph.length + 2;
     if (paragraph.length <= maxChars) {
       paragraphs.push(paragraph);
+      ends.push(start + paragraph.length);
       continue;
     }
     // An oversized paragraph is cut at the bound. A short paragraph right
     // before it (a heading, a label) goes into its first piece rather than
     // making a part of its own, which would spend a model call on it.
     const previous = paragraphs.at(-1);
-    const lead = previous !== undefined && previous.length < maxChars / 4 ? `${paragraphs.pop()}\n\n` : "";
+    const leads = previous !== undefined && previous.length < maxChars / 4;
+    const lead = leads ? `${paragraphs.pop()}\n\n` : "";
+    if (leads) {
+      ends.pop();
+    }
+    // The lead is the unit just before, which ends where this paragraph's separator starts.
+    const wholeStart = start - lead.length;
     const whole = lead + paragraph;
-    for (let start = 0; start < whole.length; start += maxChars) {
-      paragraphs.push(whole.slice(start, start + maxChars));
+    for (let at = 0; at < whole.length; at += maxChars) {
+      paragraphs.push(whole.slice(at, at + maxChars));
+      ends.push(wholeStart + Math.min(at + maxChars, whole.length));
     }
   }
   const count = paragraphs.length;
@@ -190,7 +220,7 @@ export function splitIntoParts(text: string, maxChars: number, { fill = false }:
     needed[first] = 1 + (needed[furthest[first] ?? count] ?? 0);
   }
 
-  const parts: string[] = [];
+  const parts: PartSpan[] = [];
   let first = 0;
   while (first < count) {
     const last = furthest[first] ?? count;
@@ -216,7 +246,7 @@ export function splitIntoParts(text: string, maxChars: number, { fill = false }:
         partLength += 2 + (paragraphs[cut]?.length ?? 0);
       }
     }
-    parts.push(paragraphs.slice(first, best).join("\n\n"));
+    parts.push({ text: paragraphs.slice(first, best).join("\n\n"), end: ends[best - 1] ?? text.length });
     first = best;
   }
   return parts;

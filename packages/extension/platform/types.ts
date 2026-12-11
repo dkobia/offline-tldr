@@ -170,6 +170,8 @@ export interface Platform {
    */
   getSessionValue<T>(key: string, fallback: T): Promise<T>;
   setSessionValue<T>(key: string, value: T): Promise<void>;
+  /** Removes a session value, so a dropped one takes no room at all. */
+  removeSessionValue(key: string): Promise<void>;
 
   /** Sends a one-shot message to the background and awaits the response. */
   sendMessage(message: unknown): Promise<unknown>;

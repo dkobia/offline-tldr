@@ -13,6 +13,7 @@ import {
   type EngineKind,
   type EngineStatus,
   type GetActivePageResponse,
+  type GetExtractedTextResponse,
   type GetSettingsResponse,
   type GetTabStateResponse,
   type ProbeEngineResponse,
@@ -41,7 +42,7 @@ import {
   summaryLanguageOptions,
   formChanges,
 } from "../lib/settings";
-import { pageKey } from "@offline-tldr/core";
+import { countWords, pageKey } from "@offline-tldr/core";
 import { createAutoRun } from "./auto";
 import { applyRunEvent, awaitingSummary, createTabStream, emptyView, runStatusText, settled, viewFromState, type RunView } from "./tab-stream";
 import {
@@ -93,6 +94,10 @@ import {
 } from "./presets-view";
 import { emptyCard, repaintGuidance } from "./empty-card";
 import { renderMarkdown } from "./markdown";
+import { summaryDocument, summaryFileName, summaryMarkdown, type SummarySource } from "./summary-export";
+import { metaLine } from "./summary-meta-view";
+import { EXTRACTED_TOGGLE, extractedView, renderExtracted } from "./extracted-view";
+import { COPIED, COPIED_MS, createCopyButton, setCopied } from "./copy-button";
 import {
   AUTO_SITES_MODE_LABELS,
   QUICK_SWITCH_FULL,
@@ -1410,7 +1415,7 @@ function renderTabState(state: TabSummaryState | null): void {
       break;
     case "done":
       renderSummary();
-      renderCopyAction();
+      renderSummaryFooter();
       finishRunUi();
       break;
     case "error":
@@ -1445,7 +1450,7 @@ function handleRunEvent(event: SummarizeEvent): void {
       return;
     case "done":
       renderSummary();
-      renderCopyAction();
+      renderSummaryFooter();
       finishRunUi();
       break;
     case "error":
@@ -1554,26 +1559,127 @@ function renderSummary(): void {
   el.summaryOutput.append(awaitingSummary(view) ? emptyState(true) : renderMarkdown(view.markdown, document));
 }
 
-function renderCopyAction(): void {
+/**
+ * The finished summary's footer: the quiet line about it, its actions (copy
+ * it, copy it as Markdown with its title and address, download it as a .md
+ * file), and the text it was made from, asked of the background only when
+ * the reader opens it.
+ */
+function renderSummaryFooter(): void {
   const markdown = view.markdown.trim();
   if (markdown.length === 0) {
     return;
   }
+  const footer = document.createElement("div");
+  footer.className = "summary-footer";
+
+  const line = metaLine(view.meta, { selection: view.selection, summaryWords: countWords(markdown) });
+  if (line) {
+    const meta = document.createElement("p");
+    meta.className = "summary-meta";
+    meta.textContent = line.text;
+    meta.title = line.title;
+    footer.append(meta);
+  }
+
+  const source: SummarySource = { title: view.title, url: view.url, markdown, selection: view.selection };
   const actions = document.createElement("div");
   actions.className = "summary-actions";
-  const copy = document.createElement("button");
-  copy.type = "button";
-  copy.textContent = "Copy summary";
-  copy.addEventListener("click", () => {
-    void navigator.clipboard.writeText(markdown).then(() => {
-      copy.textContent = "Copied";
-      setTimeout(() => {
-        copy.textContent = "Copy summary";
-      }, 1500);
+  // The card is a polite live region; a button's label flipping is not
+  // announced from it, the status line below says "Copied" once instead.
+  actions.setAttribute("aria-live", "off");
+  const status = document.createElement("span");
+  status.className = "visually-hidden";
+  status.setAttribute("role", "status");
+  actions.append(
+    copyButton("Copy summary", () => markdown, status),
+    copyButton("Copy as Markdown", () => summaryMarkdown(source), status),
+    actionButton("Download .md", () => {
+      const details = { ...view.meta, date: new Date() };
+      downloadFile(summaryFileName(view.title), summaryDocument(source, details));
+    }),
+  );
+  footer.append(actions, status, extractedDetails());
+  el.summaryOutput.append(footer);
+}
+
+function actionButton(label: string, onClick: () => void): HTMLButtonElement {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = label;
+  button.addEventListener("click", onClick);
+  return button;
+}
+
+/**
+ * A button that copies text and says so for a moment, keeping its size (see
+ * copy-button.ts), and tells a screen reader through the footer's status line.
+ */
+function copyButton(label: string, text: () => string, status: HTMLElement): HTMLButtonElement {
+  const button = createCopyButton(document, label);
+  let reset: ReturnType<typeof setTimeout> | undefined;
+  button.addEventListener("click", () => {
+    void navigator.clipboard.writeText(text()).then(() => {
+      clearTimeout(reset);
+      setCopied(button, true);
+      status.textContent = COPIED;
+      reset = setTimeout(() => {
+        setCopied(button, false);
+        status.textContent = "";
+      }, COPIED_MS);
     });
   });
-  actions.append(copy);
-  el.summaryOutput.append(actions);
+  return button;
+}
+
+/**
+ * Saves text as a file through a link to a Blob, as any page can: no
+ * permission, and nothing leaves the device. The address is let go once the
+ * browser has had time to read it.
+ */
+function downloadFile(name: string, text: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/markdown;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.hidden = true;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+/**
+ * "View extracted text", collapsed. Opening it the first time asks the
+ * background for the text the summary was made from; an answer that comes
+ * after the card was drawn again (a new run, another tab) is dropped.
+ */
+function extractedDetails(): HTMLDetailsElement {
+  const details = document.createElement("details");
+  details.className = "extracted";
+  const toggle = document.createElement("summary");
+  toggle.textContent = EXTRACTED_TOGGLE;
+  details.append(toggle);
+  const tabId = stream.watchedTabId();
+  let asked = false;
+  details.addEventListener("toggle", () => {
+    if (!details.open || asked || tabId === null) {
+      return;
+    }
+    asked = true;
+    details.append(renderExtracted(document, { kind: "loading" }));
+    void platform.sendMessage({ type: "get-extracted-text", tabId }).then(
+      (response) => show((response as GetExtractedTextResponse | undefined)?.extracted ?? null),
+      () => show(null),
+    );
+  });
+  function show(extracted: GetExtractedTextResponse["extracted"]): void {
+    if (!details.isConnected || stream.watchedTabId() !== tabId) {
+      return;
+    }
+    details.querySelector(".extracted-body")?.replaceWith(renderExtracted(document, extractedView(extracted)));
+  }
+  return details;
 }
 
 function setRunStatus(text: string, { error = false } = {}): void {
