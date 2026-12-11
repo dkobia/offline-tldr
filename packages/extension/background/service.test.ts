@@ -3,6 +3,8 @@ import { MAX_PARTS, outputTokenCap, timestampPromptChars, type SummaryRequest } 
 import type {
   ChatTurn,
   EngineStatus,
+  ExtractedText,
+  GetExtractedTextResponse,
   Settings,
   SummarizeEvent,
   SummarizePortEvent,
@@ -23,6 +25,7 @@ import { DEFAULT_SETTINGS } from "../lib/settings";
 import type { EngineClient } from "./engines";
 import { EngineError } from "./engines";
 import { startBackground } from "./service";
+import { MAX_EXTRACTED_CHARS } from "./extracted-store";
 
 // ---- Fakes --------------------------------------------------------------------------
 
@@ -150,6 +153,16 @@ class FakePlatform implements Platform {
     // storage.session structured-clones; mirror that so later mutations of
     // live objects cannot mask missing writes.
     this.session.set(key, structuredClone(value));
+    this.inFlightSessionWrites -= 1;
+  }
+  async removeSessionValue(key: string): Promise<void> {
+    this.sessionWrites += 1;
+    this.inFlightSessionWrites += 1;
+    this.maxInFlightSessionWrites = Math.max(this.maxInFlightSessionWrites, this.inFlightSessionWrites);
+    if (!this.sessionGateOpen) {
+      await new Promise<void>((resolve) => this.pendingSessionWrites.push(resolve));
+    }
+    this.session.delete(key);
     this.inFlightSessionWrites -= 1;
   }
   /** Opens the write gate and completes writes as they are issued. */
@@ -528,7 +541,7 @@ describe("input budget", () => {
     const engine = new FakeEngine(["ok"]);
     start(platform, engine);
     const port = await summarizeAndWait(platform);
-    expect(port.runEvents()).toContainEqual({ type: "article", title: "T", truncated: false });
+    expect(port.runEvents()).toContainEqual(expect.objectContaining({ type: "article", title: "T", truncated: false }));
     expect(engine.requests.map((request) => request.pass?.kind)).toEqual(["notes", "notes", "combine"]);
     expect(engine.requests.slice(0, 2).map((request) => request.article.text.length)).toEqual([20_000, 10_000]);
     expect(platform.persistedStates()["1"]?.truncated).toBe(false);
@@ -553,7 +566,7 @@ describe("input budget", () => {
     engine.contextTokens = 32_768;
     start(platform, engine);
     const port = await summarizeAndWait(platform);
-    expect(port.runEvents()).toContainEqual({ type: "article", title: "T", truncated: false });
+    expect(port.runEvents()).toContainEqual(expect.objectContaining({ type: "article", title: "T", truncated: false }));
     expect(engine.requests[0]?.article.text).toHaveLength(30_000);
   });
 
@@ -637,7 +650,7 @@ describe("long pages in parts", () => {
     start(platform, engine);
     const port = await summarizeAndWait(platform);
     expect(engine.requests).toHaveLength(MAX_PARTS + 1);
-    expect(port.runEvents()).toContainEqual({ type: "article", title: "T", truncated: true });
+    expect(port.runEvents()).toContainEqual(expect.objectContaining({ type: "article", title: "T", truncated: true }));
   });
 
   it("shows a re-attaching watcher the part the run is on", async () => {
@@ -719,7 +732,7 @@ describe("summarize runs", () => {
     expect(port.runEvents()).toEqual([
       { type: "phase", phase: "extracting", auto: false },
       { type: "phase", phase: "summarizing" },
-      { type: "article", title: "T", truncated: false },
+      { type: "article", title: "T", truncated: false, url: PAGE_URL, meta: { sourceWords: 50, format: "Bullet points", model: "Ollama" } },
       { type: "chunk", text: "Hello " },
       { type: "chunk", text: "world" },
       { type: "done" },
@@ -831,6 +844,9 @@ describe("summarize runs", () => {
       markdown: "Hello world",
       auto: false,
       chat: [],
+      sourceWords: 50,
+      format: "Bullet points",
+      model: "Ollama",
     });
   });
 
@@ -938,7 +954,7 @@ describe("summarize runs", () => {
     expect(reattached.runEvents()).toEqual([
       { type: "phase", phase: "extracting", auto: false },
       { type: "phase", phase: "summarizing" },
-      { type: "article", title: "T", truncated: false },
+      expect.objectContaining({ type: "article", title: "T", truncated: false }),
       { type: "chunk", text: "S1" },
       { type: "done" },
     ]);
@@ -1691,7 +1707,7 @@ describe("selection summaries and the right-click menu", () => {
       },
     });
     expect(port.runEvents()[0]).toEqual({ type: "phase", phase: "extracting", auto: false, source: "selection" });
-    expect(port.runEvents()).toContainEqual({ type: "article", title: "River survey", truncated: false });
+    expect(port.runEvents()).toContainEqual(expect.objectContaining({ type: "article", title: "River survey", truncated: false }));
     expect(platform.persistedStates()["1"]).toMatchObject({ source: "selection", title: "River survey", markdown: "Selection summary.", status: { kind: "done" } });
   });
 
@@ -2386,7 +2402,7 @@ describe("videos and PDFs", () => {
     expect(reader.reads).toEqual(["JVBERi0xLjQK"]);
     expect(engine.requests[0]?.article).toEqual({ title: "Water rules", text: "Hoses may be used before nine in the morning or after seven in the evening." });
     const note = "This PDF has 412 pages; only the first 1 were read.";
-    expect(port.runEvents()).toContainEqual({ type: "article", title: "Water rules", truncated: false, note });
+    expect(port.runEvents()).toContainEqual(expect.objectContaining({ type: "article", title: "Water rules", truncated: false, note }));
     expect(platform.persistedStates()["1"]).toMatchObject({ status: { kind: "done" }, note, markdown: "Hoses before nine." });
   });
 
@@ -2547,5 +2563,254 @@ describe("videos and PDFs", () => {
       { type: "extract-article", reader: false },
       { type: "extract-article", reader: true },
     ]);
+  });
+});
+
+describe("the extracted text", () => {
+  async function extractedOf(platform: FakePlatform, tabId = 1): Promise<ExtractedText | null> {
+    return ((await platform.dispatch({ type: "get-extracted-text", tabId })) as GetExtractedTextResponse).extracted;
+  }
+
+  /** Paragraphs of about 500 characters, numbered. */
+  function longArticle(paragraphs: number): { ok: true; article: { title: string; text: string } } {
+    const text = Array.from({ length: paragraphs }, (_, i) => `Paragraph ${i + 1}. ${"word ".repeat(96).trim()}.`).join("\n\n");
+    return { ok: true, article: { title: "Long", text } };
+  }
+
+  const BODY = ARTICLE.article.text;
+
+  it("keeps the text a finished summary was made from, outside the tab state and every event", async () => {
+    const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, ARTICLE] });
+    start(platform, new FakeEngine(["Hello ", "world"]));
+    const port = await summarizeAndWait(platform);
+    const extracted = await extractedOf(platform);
+    expect(extracted).toEqual({ url: PAGE_URL, title: "T", text: BODY, totalChars: BODY.length, readChars: BODY.length, words: 50, readWords: 50 });
+    // A page read whole has no read count on its entry.
+    expect(platform.persistedStates()["1"]?.readWords).toBeUndefined();
+    expect(platform.session.get("extracted:1")).toEqual(extracted);
+    // The text is never broadcast: not in the stored tab state, not in a snapshot or an event.
+    expect(JSON.stringify(platform.persistedStates())).not.toContain("Body.");
+    expect(JSON.stringify(port.received)).not.toContain("Body.");
+  });
+
+  it("says where a single pass cut to fit stops reading", async () => {
+    const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, longArticle(40)] });
+    const engine = new FakeEngine(["Short."]);
+    // Too small a context for parts: the opening goes in one pass.
+    engine.contextTokens = 700;
+    start(platform, engine);
+    const port = await summarizeAndWait(platform);
+    // The panel watching the run learns the read count from the article event.
+    const article = port.runEvents().find((event) => event.type === "article");
+    expect(article?.type === "article" ? article.meta?.readWords : undefined).toBe(98);
+    expect(engine.requests).toHaveLength(1);
+    const extracted = await extractedOf(platform);
+    if (!extracted) throw new Error("no text kept");
+    expect(extracted.readChars).toBeLessThan(extracted.totalChars);
+    expect(extracted.text.slice(0, extracted.readChars)).toBe(engine.requests[0]?.article.text);
+    expect(extracted.readWords).toBeLessThan(extracted.words);
+    expect(extracted.readWords).toBe(98);
+    // The entry's quiet line counts the words read, so its saving covers only them.
+    const entry = platform.persistedStates()["1"];
+    expect(entry?.readWords).toBe(98);
+    expect(entry?.sourceWords).toBe(extracted.words);
+  });
+
+  it("says where the last part kept stops reading when a page runs past MAX_PARTS", async () => {
+    const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, longArticle(400)] });
+    const engine = new FakeEngine(["Notes."]);
+    engine.contextTokens = 8192;
+    start(platform, engine);
+    await summarizeAndWait(platform);
+    const notes = engine.requests.filter((request) => request.pass?.kind === "notes");
+    expect(notes).toHaveLength(MAX_PARTS);
+    const extracted = await extractedOf(platform);
+    if (!extracted) throw new Error("no text kept");
+    expect(extracted.readChars).toBeLessThan(extracted.totalChars);
+    expect(extracted.text.slice(0, extracted.readChars).endsWith(notes.at(-1)?.article.text ?? "-")).toBe(true);
+    expect(extracted.text.slice(extracted.readChars).startsWith("\n\nParagraph ")).toBe(true);
+  });
+
+  it("keeps at most MAX_EXTRACTED_CHARS of a long text, and how long it was", async () => {
+    const text = "word ".repeat(120_000).trim();
+    const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, { ok: true, article: { title: "Huge", text } }] });
+    start(platform, new FakeEngine(["Short."]));
+    await summarizeAndWait(platform);
+    const extracted = await extractedOf(platform);
+    expect(extracted?.text).toHaveLength(MAX_EXTRACTED_CHARS);
+    expect(extracted?.totalChars).toBe(text.length);
+    expect(extracted?.words).toBe(120_000);
+  });
+
+  it("keeps a selection summary's text as the selection", async () => {
+    const selected = "The weir at Carrick blocks migrating salmon. Removing it would cost 1.2 million pounds and reopen 40 km of river.";
+    const platform = new FakePlatform({
+      respond: (message) => {
+        switch (message.type) {
+          case "get-page-url":
+            return URL_RESPONSE;
+          case "get-selection":
+            return { text: selected, title: "River survey", lang: "en" };
+          default:
+            return new Error(`unexpected ${message.type}`);
+        }
+      },
+    });
+    start(platform, new FakeEngine(["Selection summary."]));
+    const port = platform.openPort();
+    port.send({ type: "watch", tabId: 1, url: PAGE_URL, watchId: 1 });
+    port.send({ type: "start", tabId: 1, auto: false, source: "selection" });
+    await waitForSettled(port);
+    expect(await extractedOf(platform)).toMatchObject({ source: "selection", title: "River survey", text: selected, readChars: selected.length });
+  });
+
+  it("drops the text when the tab closes", async () => {
+    const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, ARTICLE] });
+    start(platform, new FakeEngine(["Hi"]));
+    await summarizeAndWait(platform);
+    await waitFor(() => platform.session.has("extracted:1"));
+    platform.removeTab(1);
+    await waitFor(() => !platform.session.has("extracted:1"));
+    expect(await extractedOf(platform)).toBeNull();
+    expect(platform.session.get("extracted-index")).toEqual([]);
+  });
+
+  it("drops the text when the tab is found showing another page", async () => {
+    const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, ARTICLE] });
+    start(platform, new FakeEngine(["Hi"]));
+    await summarizeAndWait(platform);
+    await waitFor(() => platform.session.has("extracted:1"));
+    const revisit = platform.openPort();
+    revisit.send({ type: "watch", tabId: 1, url: "https://example.com/elsewhere", watchId: 2 });
+    await waitFor(() => revisit.received.length > 0);
+    await waitFor(() => !platform.session.has("extracted:1"));
+    expect(await extractedOf(platform)).toBeNull();
+  });
+
+  it("drops the text as a run starts on another page, and gives none while a summary runs", async () => {
+    const releases: (() => void)[] = [];
+    let gated = false;
+    const gate = () => (gated ? new Promise<void>((resolve) => releases.push(resolve)) : Promise.resolve());
+    const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, ARTICLE, { url: "https://example.com/next" }, ARTICLE] });
+    start(platform, new FakeEngine(["one"], undefined, { state: "ok", models: [] }, gate));
+    const port = await summarizeAndWait(platform);
+    await waitFor(() => platform.session.has("extracted:1"));
+    gated = true;
+    port.send({ type: "start", tabId: 1, auto: false });
+    await waitFor(() => releases.length === 1);
+    await waitFor(() => !platform.session.has("extracted:1"));
+    expect(await extractedOf(platform)).toBeNull();
+    releases.splice(0).forEach((release) => release());
+  });
+
+  it("puts the text back with the finished summary when a re-summarize of the same page is stopped, or the background restarts", async () => {
+    const releases: (() => void)[] = [];
+    let gated = false;
+    const gate = () => (gated ? new Promise<void>((resolve) => releases.push(resolve)) : Promise.resolve());
+    const selection = { text: "A selected passage about the weir at Carrick, long enough to be summarized on its own by the model.", title: "T" };
+    const platform = new FakePlatform({
+      respond: (message) => (message.type === "get-page-url" ? URL_RESPONSE : message.type === "extract-article" ? ARTICLE : message.type === "get-selection" ? selection : new Error("unexpected")),
+    });
+    start(platform, new FakeEngine(["one"], undefined, { state: "ok", models: [] }, gate));
+    const port = await summarizeAndWait(platform);
+    const before = await extractedOf(platform);
+    expect(before?.text).toBe(BODY);
+
+    // A selection summary of the same page starts, then the worker restarts mid-run.
+    gated = true;
+    port.send({ type: "start", tabId: 1, auto: false, source: "selection" });
+    await waitFor(() => releases.length === 1);
+    await waitFor(() => (platform.session.get("tab-state-replaced") as Record<string, TabSummaryState> | undefined)?.["1"] !== undefined);
+    const restarted = new FakePlatform({ session: Object.fromEntries(platform.session) });
+    start(restarted, new FakeEngine());
+    expect(await extractedOf(restarted)).toEqual(before);
+
+    // Or the reader stops it: the page summary comes back, and its text with it.
+    port.send({ type: "cancel", tabId: 1 });
+    await waitFor(() => platform.persistedStates()["1"]?.status.kind === "done");
+    releases.splice(0).forEach((release) => release());
+    expect(await extractedOf(platform)).toEqual(before);
+  });
+
+  it("replaces the text when a re-summarize of the same page finishes", async () => {
+    const selection = { text: "A selected passage about the weir at Carrick, long enough to be summarized on its own by the model.", title: "T" };
+    const platform = new FakePlatform({
+      respond: (message) => (message.type === "get-page-url" ? URL_RESPONSE : message.type === "extract-article" ? ARTICLE : message.type === "get-selection" ? selection : new Error("unexpected")),
+    });
+    start(platform, new FakeEngine(["one"]));
+    const port = await summarizeAndWait(platform);
+    port.send({ type: "start", tabId: 1, auto: false, source: "selection" });
+    await waitFor(() => port.runEvents().filter((event) => event.type === "done").length === 2);
+    expect(await extractedOf(platform)).toMatchObject({ source: "selection", text: selection.text });
+  });
+
+  it("drops the text of the summary a failed re-summarize replaced", async () => {
+    let calls = 0;
+    class FailingAgain extends FakeEngine {
+      override async *summarize(request: SummaryRequest, signal?: AbortSignal): AsyncIterable<string> {
+        calls += 1;
+        if (calls > 1) {
+          throw new EngineError("engine-unreachable", "Start the server.");
+        }
+        yield* super.summarize(request, signal);
+      }
+    }
+    const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, ARTICLE, URL_RESPONSE, ARTICLE] });
+    start(platform, new FailingAgain(["one"]));
+    const port = await summarizeAndWait(platform);
+    expect(await extractedOf(platform)).not.toBeNull();
+    port.send({ type: "start", tabId: 1, auto: false });
+    await waitFor(() => port.runEvents().some((event) => event.type === "error"));
+    await waitFor(() => !platform.session.has("extracted:1"));
+    expect(await extractedOf(platform)).toBeNull();
+  });
+
+  describe("after a restart", () => {
+    const done: TabSummaryState = { url: PAGE_URL, status: { kind: "done" }, title: "T", truncated: false, markdown: "Kept", auto: false };
+    const text: ExtractedText = { url: PAGE_URL, title: "T", text: "The page.", totalChars: 9, readChars: 9, words: 2, readWords: 2 };
+
+    it("restores the text with its entry, and drops one whose entry did not come back", async () => {
+      const platform = new FakePlatform({
+        session: {
+          "tab-state": { "1": done },
+          "extracted:1": text,
+          "extracted:2": { ...text, url: "https://example.com/gone" },
+          "extracted-index": [
+            [1, 9],
+            [2, 9],
+          ],
+        },
+      });
+      start(platform, new FakeEngine());
+      expect(await extractedOf(platform)).toEqual(text);
+      await waitFor(() => !platform.session.has("extracted:2"));
+      expect(platform.session.get("extracted-index")).toEqual([[1, 9]]);
+    });
+
+    it("loads an entry from an older version, without metadata or a text, and gives no text for it", async () => {
+      const platform = new FakePlatform({ session: { "tab-state": { "1": done } } });
+      start(platform, new FakeEngine());
+      const restored = (await platform.dispatch({ type: "get-tab-state", tabId: 1, url: PAGE_URL })) as { state: TabSummaryState | null };
+      expect(restored.state).toEqual(done);
+      expect(await extractedOf(platform)).toBeNull();
+    });
+
+    it("gives no text that is not the entry's own: another page's, or another source's", async () => {
+      const selectionEntry: TabSummaryState = { ...done, source: "selection" };
+      const platform = new FakePlatform({
+        session: {
+          "tab-state": { "1": selectionEntry, "2": done },
+          "extracted:1": text,
+          "extracted:2": { ...text, url: "https://example.com/other" },
+          "extracted-index": [
+            [1, 9],
+            [2, 9],
+          ],
+        },
+      });
+      start(platform, new FakeEngine());
+      expect(await extractedOf(platform, 1)).toBeNull();
+      expect(await extractedOf(platform, 2)).toBeNull();
+    });
   });
 });

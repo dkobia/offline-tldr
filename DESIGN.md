@@ -133,6 +133,22 @@ Like the auto switch, every change applies at once, never on Save, and focus sta
 
 In settings, a "Keyboard shortcut" field shows the keys the browser set as a small mono chip (surface-2 fill, hairline border, 4px radius), or a muted "Not set", then one hint line with where to change them: `chrome://extensions/shortcuts`, or Firefox's `about:addons` and its gear menu, the address in mono and selectable, since a page cannot link to it.
 
+### Under a finished summary
+
+The summary card ends in a footer under a hairline: a quiet line, the actions, and the text the summary was made from.
+
+- The line says what is known about the summary in small muted mono: "1,840 words · saves about 7 min · Bullet points · gemma-4-e4b".
+  On a page too long to read whole it says how much was read ("13,000 of 100,000 words read"), and the saving counts only those words.
+  A selection's words are "selected words", the saving shows only from a whole minute (at 238 words a minute), a server's "vendor/model" shows by its last part (the hover title holds the whole name), and an entry from an older version, which knows none of it, shows no line.
+- The actions are three quiet outlined buttons: "Copy summary", "Copy as Markdown" (the title as a heading, the address, then the summary; a selection adds "From a selection of the page."), and "Download .md" (the same with YAML frontmatter, named from the title).
+  A copy button reads "Copied" for a moment without moving anything: both of its labels sit in one grid cell, the unused one hidden but still taking its room, so the button keeps the width of the wider label, and a polite status line says "Copied" to a screen reader.
+  Where all three fit on one row (a panel from 460px) they keep their own widths; narrower, they wrap and each row stretches to the card's width, so the rows read as one block.
+- "View extracted text" is a collapsed `<details>`: a quiet text toggle in muted display type with a small chevron, which turns down when open.
+  Opening it asks for the text; while it comes, a muted "Loading…".
+  It shows, as plain text, the title and the text in an inset box (hairline border, 6px radius, the page's `--bg` fill) that scrolls inside itself at 320px and can be reached with the keyboard.
+  When the model did not read it all, a mono note above says "The model read the first 410 of 18,402 words.", and a mono "The model stopped here", on one line even at 320px, between rules in `--muted` (a `--line` hairline is too faint on the box's `--bg` fill) marks the place, read out as text, with the unread rest in muted ink.
+  A text too long to keep says "Only the first 500,000 characters are kept here."; a summary whose text is not kept says so in one muted line.
+
 ### The conversation
 
 Under a finished summary, a second card holds the questions asked about the page: an "Ask about this page" micro-label, the thread, and the question box.
@@ -161,4 +177,4 @@ Presets save with the rest of the form: an empty name or instructions blocks Sav
 
 ### Reference
 
-`packages/extension/panel/panel.css`, with the pure view modules beside it (`status-view.ts`, `auto.ts`, `auto-sites-view.ts`, `shortcut-view.ts`, `empty-card.ts`, `tab-stream.ts`, `chat-view.ts`, `presets-view.ts`, `selection-view.ts`, `markdown.ts`).
+`packages/extension/panel/panel.css`, with the pure view modules beside it (`status-view.ts`, `auto.ts`, `auto-sites-view.ts`, `shortcut-view.ts`, `empty-card.ts`, `tab-stream.ts`, `chat-view.ts`, `presets-view.ts`, `selection-view.ts`, `summary-export.ts`, `summary-meta-view.ts`, `extracted-view.ts`, `copy-button.ts`, `markdown.ts`).

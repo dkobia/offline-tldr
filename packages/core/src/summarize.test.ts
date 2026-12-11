@@ -42,8 +42,48 @@ describe("planSummary", () => {
       kind: "single",
       text,
       truncated: false,
+      readChars: text.length,
       outputTokens: budget.outputTokens,
     });
+  });
+
+  it("says the model reads all of an article that fits in parts", () => {
+    const text = article(80);
+    const plan = planSummary({ text, contextTokens: 8192, maxWords: 150 });
+    expect(plan.kind).toBe("parts");
+    expect(plan.readChars).toBe(text.length);
+  });
+
+  it("says where a single truncated pass stops reading", () => {
+    // A context too small for parts summarizes the opening in one pass.
+    const text = article(40);
+    const plan = planSummary({ text, contextTokens: 700, maxWords: 150 });
+    if (plan.kind !== "single") throw new Error("expected one pass");
+    expect(plan.truncated).toBe(true);
+    expect(plan.readChars).toBe(plan.text.length);
+    expect(plan.readChars).toBeLessThan(text.length);
+    expect(text.slice(0, plan.readChars)).toBe(plan.text);
+  });
+
+  it("says where the last part kept stops reading when a page runs past MAX_PARTS", () => {
+    const text = article(400);
+    const plan = planSummary({ text, contextTokens: 8192, maxWords: 150 });
+    if (plan.kind !== "parts") throw new Error("expected parts");
+    expect(plan.truncated).toBe(true);
+    const last = plan.parts.at(-1) ?? "";
+    expect(text.slice(0, plan.readChars).endsWith(last)).toBe(true);
+    // What was not read begins with the first paragraph no part holds.
+    const firstUnread = text.slice(plan.readChars).replace(/^\n\n/, "").split("\n\n")[0] ?? "";
+    expect(plan.parts.some((part) => part.includes(firstUnread))).toBe(false);
+    expect(text.slice(plan.readChars, plan.readChars + 2)).toBe("\n\n");
+  });
+
+  it("says where the parts stop in a page that is one paragraph cut at the bound", () => {
+    const text = "x".repeat(200_000);
+    const plan = planSummary({ text, contextTokens: 8192, maxWords: 150 });
+    if (plan.kind !== "parts") throw new Error("expected parts");
+    expect(plan.truncated).toBe(true);
+    expect(plan.readChars).toBe(plan.parts.reduce((sum, part) => sum + part.length, 0));
   });
 
   it("splits a longer article into parts that each fit a notes pass", () => {

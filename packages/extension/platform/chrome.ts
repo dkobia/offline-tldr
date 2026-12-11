@@ -45,6 +45,10 @@ export const platform: Platform = {
     await chrome.storage.session.set({ [key]: value });
   },
 
+  async removeSessionValue(key: string): Promise<void> {
+    await chrome.storage.session.remove(key);
+  },
+
   sendMessage(message: unknown): Promise<unknown> {
     return chrome.runtime.sendMessage(message);
   },

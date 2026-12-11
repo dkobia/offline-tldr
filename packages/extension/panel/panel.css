@@ -683,10 +683,159 @@ button.primary:disabled {
   margin: 0;
 }
 
+/* A finished summary's footer, under a hairline: the quiet line about it,
+   its actions, and the text it was made from. */
+.summary-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+/* "1,840 words · saves about 7 min · Bullet points · gemma-4-e4b": data, so mono, and quiet. */
+.summary .summary-meta {
+  font: 400 10.5px/1.5 var(--font-mono);
+  color: var(--muted);
+  margin: 0;
+}
+
+/* Quiet outlined buttons that wrap at a narrow panel, never squeeze; a
+   wrapped row stretches to the card's width, so the rows read as one block. */
 .summary-actions {
   display: flex;
-  justify-content: flex-end;
-  margin-top: 12px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.summary-actions button {
+  flex: 1 1 auto;
+}
+
+/* Wide enough for all three on one row: they keep their own widths. */
+@media (min-width: 460px) {
+  .summary-actions button {
+    flex: none;
+  }
+}
+
+/* A copy button lays out its label and "Copied" in one cell, the unused one
+   hidden but still taking its room: it is as wide as the wider label, so
+   saying "Copied" moves no button and no row. */
+.copy-button {
+  display: inline-grid;
+  justify-items: center;
+  align-items: center;
+}
+
+.copy-label {
+  grid-area: 1 / 1;
+}
+
+.copy-label[aria-hidden="true"] {
+  visibility: hidden;
+}
+
+/* "View extracted text": a quiet text toggle with a chevron, closed by default. */
+.extracted > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 0 8px;
+  margin-left: -8px;
+  border-radius: 6px;
+  font: 500 12px/1 var(--font-display);
+  color: var(--muted);
+  cursor: pointer;
+  list-style: none;
+}
+
+.extracted > summary::-webkit-details-marker {
+  display: none;
+}
+
+.extracted > summary::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateX(-1px) rotate(-45deg);
+}
+
+.extracted[open] > summary::before {
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.extracted > summary:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.extracted-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.summary .extracted-body p {
+  margin: 0;
+}
+
+.summary .extracted-status {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* The page's own text, as plain text: an inset box that scrolls inside itself. */
+.extracted-text {
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  font: 400 12px/1.55 var(--font-display);
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.summary .extracted-body .extracted-title {
+  font: 600 12.5px/1.4 var(--font-display);
+  margin: 0 0 8px;
+  white-space: normal;
+}
+
+/* Where the model stopped reading: a mono micro-label on one line between
+   rules; what follows is muted. The rules are in --muted, not --line, so the
+   place stands out on the box's --bg fill (3:1 and more in both palettes). */
+.extracted-marker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+  font: 500 9.5px/1.4 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.extracted-marker::before,
+.extracted-marker::after {
+  content: "";
+  flex: 1 1 0;
+  min-width: 8px;
+  height: 1px;
+  background: var(--muted);
+}
+
+.extracted-unread {
+  color: var(--muted);
 }
 
 /* ---- Questions about the page ---- */

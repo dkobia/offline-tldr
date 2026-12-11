@@ -61,13 +61,14 @@ In addition, the address you configure is checked against a list of local hostna
 
 ## What the extension stores
 
-Two kinds of data are stored locally in your browser profile.
-Neither is uploaded anywhere.
+Three kinds of data are stored locally in your browser profile.
+None is uploaded anywhere.
 
 - **Settings.** The selected engine, its localhost address, the model name, the summary format, your presets (their names and instructions), the length cap, the summary language, and whether auto mode is on with the sites it skips and the sites it runs on (one list for each choice). These persist until you change them or remove the extension.
-- **Summaries and questions.** The summary text for each open tab, and the questions you asked about that page with their answers, kept so that they survive a background restart while your browser is running. A tab's are dropped when it closes, or when the extension next finds it showing another page (when the panel shows that tab, or you summarize or ask there). All of them are cleared when the browser session ends.
+- **Summaries and questions.** The summary text for each open tab, with its title, address, length in words, format, and model name, and the questions you asked about that page with their answers, kept so that they survive a background restart while your browser is running. A tab's are dropped when it closes, or when the extension next finds it showing another page (when the panel shows that tab, or you summarize or ask there). All of them are cleared when the browser session ends.
+- **The text each summary was made from.** The page's extracted text (or your selection), kept beside the summary in the browser's session storage so that **View extracted text** can show what the model read. It is shown only when you open it, kept up to 500,000 characters per tab (the oldest tab's first when many are kept), and cleared with the summary: when the tab closes, shows another page, is summarized again, or the browser session ends.
 
-Removing the extension deletes both.
+Removing the extension deletes all of them.
 
 If you use Chrome's built-in model, the model itself is Chrome's, not the extension's: Chrome downloads it once, from Google, when you click **Download model** in the extension's status, stores it with the browser, and shares it with every site and extension that uses it.
 The extension never starts that download on its own, and removing the extension does not remove the model; Chrome manages it, and `chrome://on-device-internals` shows it.
@@ -75,7 +76,7 @@ The extension never starts that download on its own, and removing the extension 
 ## Permissions
 
 - **`activeTab` and `scripting`** let the extension read the article text of the page you asked it to summarize.
-- **`storage`** keeps your settings and per-tab summaries and questions, as described above.
+- **`storage`** keeps your settings, per-tab summaries and questions, and the text each summary was made from, as described above.
 - **`sidePanel`** displays the extension's own interface. It does not read page content.
 - **`offscreen`** (Chrome) opens a hidden page of the extension's own to read a PDF's text with pdf.js when you summarize a PDF. It opens only for that, and closes when the PDF has been read.
 - **`contextMenus`** adds two items to the right-click menu: **Summarize selection** and **Summarize page**. Nothing is read until you click one, and then only what that summary needs.

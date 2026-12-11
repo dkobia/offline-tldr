@@ -35,6 +35,7 @@ Everything here runs on hardware you control:
 - **Your language.** Summaries follow the page's language, or one you pick in settings (20 languages). Chrome's built-in model writes only a few of them; the panel says when to try a local server.
 - **Auto mode.** An optional switch summarizes each page as you browse while the panel is open. Skip the sites you choose (webmail, dashboards), or run it only on some, from settings or one click in the panel. Each choice keeps its own list.
 - **Per-tab memory.** Each tab keeps its own summary and questions; switching tabs restores them, and a run keeps going if you close the panel.
+- **Take it with you.** Copy a summary as Markdown with its title and link, or download it as a `.md` file. A quiet line shows the page's length, the reading time saved, the format, and the model, and "View extracted text" shows exactly what the model read.
 
 ## How it works
 

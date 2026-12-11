@@ -34,11 +34,22 @@ describe("viewFromState", () => {
       truncated: true,
       note: "",
       markdown: "Old summary",
+      url: "https://example.com/a",
+      meta: {},
       chat: [],
     });
     expect(viewFromState({ ...DONE_STATE, note: "This PDF has 400 pages; only the first 300 were read." }).note).toBe("This PDF has 400 pages; only the first 300 were read.");
     expect(viewFromState({ ...DONE_STATE, status: { kind: "running", phase: "summarizing" } }).running).toBe(true);
     expect(viewFromState({ ...DONE_STATE, status: { kind: "error", code: "no-content", message: "" } }).running).toBe(false);
+  });
+
+  it("carries what the quiet line says, and reads an older entry without it as nothing known", () => {
+    const meta = { sourceWords: 1840, format: "Bullet points", model: "google/gemma-4-e4b" };
+    expect(viewFromState({ ...DONE_STATE, ...meta }).meta).toEqual(meta);
+    // A cut page's read count goes with it, or the line would count the saving from the whole page.
+    expect(viewFromState({ ...DONE_STATE, ...meta, readWords: 900 }).meta).toEqual({ ...meta, readWords: 900 });
+    expect(viewFromState({ ...DONE_STATE, model: "Gemini Nano" }).meta).toEqual({ model: "Gemini Nano" });
+    expect(viewFromState(DONE_STATE).meta).toEqual({});
   });
 
   it("marks a summary of the reader's selection", () => {
@@ -62,7 +73,7 @@ describe("viewFromState", () => {
 });
 
 describe("applyRunEvent", () => {
-  const oldView: RunView = { running: false, done: true, auto: true, selection: false, title: "T", truncated: true, note: "Old note", markdown: "Old summary", chat: [] };
+  const oldView: RunView = { running: false, done: true, auto: true, selection: false, title: "T", truncated: true, note: "Old note", markdown: "Old summary", url: "https://example.com/a", meta: { format: "One-liner" }, chat: [] };
 
   it("resets the accumulation when a run opens, adopting the new run's mode", () => {
     // The old view came from an auto run; the new run is manual (and vice
@@ -109,6 +120,18 @@ describe("applyRunEvent", () => {
     expect(next.markdown).toBe("");
     const streamed = applyRunEvent(next, { type: "chunk", text: "Fresh" });
     expect(streamed.markdown).toBe("Fresh");
+  });
+
+  it("takes the page and what the quiet line says from the article event, replacing the last run's", () => {
+    const old = { ...oldView, url: "https://example.com/a", meta: { sourceWords: 10, format: "One-liner", model: "m" } };
+    const meta = { sourceWords: 1840, format: "Bullet points", model: "Gemini Nano" };
+    const next = applyRunEvent(old, { type: "article", title: "New", truncated: false, url: "https://example.com/b", meta });
+    expect(next.url).toBe("https://example.com/b");
+    expect(next.meta).toEqual(meta);
+    const cut = { ...meta, readWords: 900 };
+    expect(applyRunEvent(old, { type: "article", title: "New", truncated: true, url: "https://example.com/b", meta: cut }).meta).toEqual(cut);
+    // An event without them (an older background) knows none.
+    expect(applyRunEvent(old, { type: "article", title: "New", truncated: false }).meta).toEqual({});
   });
 
   it("appends chunks and keeps the rest of the view", () => {

@@ -86,6 +86,15 @@ Load `dist/chrome` via chrome://extensions (Load unpacked) and `dist/firefox` vi
   The answer pass has its own system prompt, so the summary prompt and its recordings are unchanged.
   The thread lives in the tab's entry beside the summary: it is persisted and restored with it, carried over when the same page is summarized again, and dropped when the tab closes or is next found showing another page (a watch, a question, or a summary run checks the page).
   An answer still being written does not survive a stop or a restart.
+- The text a finished summary was made from (the page's article or the reader's selection, with its title, how much of it reached the model, and word counts: `ExtractedText`) is kept per tab in `storage.session` under its own key (`extracted:<tabId>`, `background/extracted-store.ts`), never in the tab state the panels are sent, and a panel reads it only when the reader opens "View extracted text" (`get-extracted-text`, answered only for the tab's finished entry, of its own page and source).
+  It is written when a summary finishes and dropped wherever the entry is: the tab closes, it is found showing another page, a run starts with no finished entry to give back, or a run fails; a re-summarize of the same page leaves the finished entry's text in place until it finishes, so a stop or a restart that puts that entry back puts its text back too.
+  One text is kept up to `MAX_EXTRACTED_CHARS` (500,000) and all of them up to `MAX_EXTRACTED_TOTAL_CHARS` (2,000,000), the oldest tab's going first, so the texts never crowd the tab store out of the session quota; a small index (`extracted-index`) records which tabs have one.
+  `readChars` (where the model stopped reading: all of the text, where a single truncated pass ends, or where the last part kept ends, from `splitIntoSpans`) comes from `planSummary` without changing any request, so every recording stays valid.
+  It is what was sent under the budget's estimate of 4 characters a token, so on a page in a script that packs fewer characters into a token (Chinese, Japanese) a runtime that silently cuts an oversized prompt may read less than it says.
+  When the text was cut, the entry's `readWords` counts the words read, and the quiet line says "N of M words read" and counts the reading time saved from those words only.
+  The text is the untrusted page: the panel sets it as text only (`renderExtracted` in `panel/extracted-view.ts`), never as HTML or Markdown.
+  The entry itself carries what the panel's quiet line and a download's frontmatter say (`SummaryMeta`: `sourceWords`, the format as shown, the model), set by the background when the run starts (`background/summary-meta.ts`); an entry from an older version has none and shows no line.
+  "Download .md" is an anchor download of a Blob from the panel, so it needs no permission.
 - A reader's selection is summarized in place of the page only when the reader asks: the right-click menu's "Summarize selection" or the panel's quiet button.
   The content script reads it then (`readSelection` in `packages/core/src/selection.ts`: a focused text field's range, otherwise the document's selection, never a password field); until then it tells the panel only the selection's length (`selection-changed`, debounced, on crossing `MIN_SELECTION_CHARS` or changing above it, and checked again when focus moves).
   A selection in a frame the content script does not run in falls back to the menu's `selectionText`, but never one the page refused to read (`selectionBlocked`: a password or other non-text input has focus).
@@ -139,6 +148,7 @@ Load `dist/chrome` via chrome://extensions (Load unpacked) and `dist/firefox` vi
   Video pages are in `fixtures/youtube/`; PDFs are generated from authored text in `fixtures/pdfs/*.txt` by `node scripts/write-fixture-pdfs.mjs`, and `platform/pdf-text.test.ts` reads them with pdf.js's node build.
 - The extension's tests are typechecked apart from its code (`packages/extension/tsconfig.test.json`, run by `pnpm typecheck`): they get node's types, which the code that ships to the browser must not.
 - Behavior changes require new or updated tests.
+- DOM a panel module builds from untrusted text (the extracted text) is tested with linkedom, with markup in the text that must stay characters.
 - Exercise per-browser code through the `Platform` interface; don't mock `chrome.*` / `browser.*` inline.
 
 ## Evals

@@ -42,6 +42,10 @@ export const platform: Platform = {
     await browser.storage.session.set({ [key]: value });
   },
 
+  async removeSessionValue(key: string): Promise<void> {
+    await browser.storage.session.remove(key);
+  },
+
   sendMessage(message: unknown): Promise<unknown> {
     return browser.runtime.sendMessage(message);
   },

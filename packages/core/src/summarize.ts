@@ -12,7 +12,7 @@
 // model calls, and every pass fits the model's context.
 
 import type { ExtractedArticle, SummarizationEngine, SummaryFormat, SummarySource } from "./index";
-import { fitLines, fitToBudget, MAX_PARTS, planBudget, splitIntoParts } from "./chunk";
+import { fitLines, fitToBudget, MAX_PARTS, planBudget, splitIntoParts, splitIntoSpans } from "./chunk";
 import { languagePromptChars, readerInstructionsSection, timestampPromptChars } from "./prompt";
 
 /** Notes on one part never ask for more than this; it also sizes the parts, so a part and its notes fit the context. */
@@ -64,6 +64,8 @@ export type SummaryPlan =
       text: string;
       /** Whether text was dropped to fit. */
       truncated: boolean;
+      /** How much of the article text the model is given: all of it, or where the fitted text stops. */
+      readChars: number;
       outputTokens: number;
     }
   | {
@@ -72,6 +74,8 @@ export type SummaryPlan =
       parts: string[];
       /** Whether text past MAX_PARTS was dropped. */
       truncated: boolean;
+      /** How much of the article text the notes passes are given: all of it, or where the last part kept ends. */
+      readChars: number;
       /** Output cap for the combining pass. */
       outputTokens: number;
       /** Output cap for each notes pass. */
@@ -94,14 +98,15 @@ export function planSummary({ text, contextTokens, maxWords, reasoning = true, i
   // Never below zero: a context too small for the instructions sends no page, not a page cut from the end.
   const final = { ...budget, inputChars: Math.max(0, budget.inputChars - reserved) };
   if (text.length <= final.inputChars) {
-    return { kind: "single", text, truncated: false, outputTokens: final.outputTokens };
+    return { kind: "single", text, truncated: false, readChars: text.length, outputTokens: final.outputTokens };
   }
 
   const notes = planBudget({ contextTokens, maxWords: MAX_NOTE_WORDS, reasoning });
   if (notes.inputChars < MIN_PART_CHARS || final.inputChars < MIN_PART_CHARS) {
     // A context this small cannot hold a useful part: summarize the opening, as before parts existed.
+    // The fitted text is always the article's opening, so its length is where the model stops reading.
     const fitted = fitToBudget(text, final.inputChars);
-    return { kind: "single", text: fitted.text, truncated: fitted.truncated, outputTokens: final.outputTokens };
+    return { kind: "single", text: fitted.text, truncated: fitted.truncated, readChars: fitted.text.length, outputTokens: final.outputTokens };
   }
 
   // Parts are sized for a notes pass, and never larger than the final pass
@@ -112,17 +117,19 @@ export function planSummary({ text, contextTokens, maxWords, reasoning = true, i
   // When the page needs more parts than a run takes, each kept part is
   // filled to the bound instead, so only the overflow is dropped, not a
   // part's worth lost to balancing across parts that would never run.
-  let all = splitIntoParts(text, partChars);
+  let all = splitIntoSpans(text, partChars);
   if (all.length > MAX_PARTS) {
-    all = splitIntoParts(text, partChars, { fill: true });
+    all = splitIntoSpans(text, partChars, { fill: true });
   }
-  const parts = all.slice(0, MAX_PARTS);
+  const kept = all.slice(0, MAX_PARTS);
+  const parts = kept.map((span) => span.text);
   const labels = parts.map((_, index) => notesLabel(index + 1, index + 1, parts.length));
   const noteWords = wordsFor(evenShare(final.inputChars, labels));
   return {
     kind: "parts",
     parts,
     truncated: all.length > parts.length,
+    readChars: kept.at(-1)?.end ?? 0,
     outputTokens: final.outputTokens,
     partOutputTokens: notes.outputTokens,
     noteWords,

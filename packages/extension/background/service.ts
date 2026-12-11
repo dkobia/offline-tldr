@@ -15,6 +15,7 @@ import type { Platform, PlatformPort } from "../platform/types";
 import {
   MAX_QUESTION_CHARS,
   MIN_SELECTION_CHARS,
+  countWords,
   normalizeSelection,
   pageKey,
   planAnswer,
@@ -29,7 +30,9 @@ import {
   type ChatTurn,
   type ExtractArticleRequest,
   type ExtractArticleResponse,
+  type ExtractedText,
   type GetActivePageResponse,
+  type GetExtractedTextResponse,
   type GetPageUrlResponse,
   type GetSelectionResponse,
   type SelectionLengthResponse,
@@ -49,6 +52,8 @@ import { EngineError, type EngineClient } from "./engines";
 import { MENU_ITEMS, menuAction, type SelectionSource } from "./context-menu";
 import { commandAction } from "./commands";
 import { articleFrom, type ArticleOutcome, type LocalFiles } from "./media";
+import { createExtractedStore } from "./extracted-store";
+import { runMeta } from "./summary-meta";
 
 const SETTINGS_KEY = "settings";
 const TAB_STATE_KEY = "tab-state";
@@ -149,6 +154,21 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
    * with the tab's entry; at most MEDIA_TEXT_TABS tabs, the oldest going first.
    */
   const mediaArticles = new Map<number, { url: string; article: ExtractedArticle }>();
+  /**
+   * Per tab, the text its finished summary was made from, in session storage
+   * under its own key (never in the tab state every panel is sent), read only
+   * when a panel asks. Written when a summary finishes; dropped wherever the
+   * entry is dropped, and when a run starts that has no finished entry to
+   * give back. A re-summarize of the same page leaves the finished entry's
+   * text in place until it finishes, so a stop or a restart that puts that
+   * entry back puts back its text too.
+   */
+  const extracted = createExtractedStore({
+    get: (key, fallback) => platform.getSessionValue(key, fallback),
+    set: (key, value) => platform.setSessionValue(key, value),
+    remove: (key) => platform.removeSessionValue(key),
+    enqueue: enqueueSessionWrite,
+  });
   const ready = restore();
 
   platform.onTabRemoved((tabId) => {
@@ -257,6 +277,8 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
         return readTabState(request.tabId, request.url).then((state): GetTabStateResponse => ({ state }));
       case "get-selection-length":
         return selectionLength(request.tabId);
+      case "get-extracted-text":
+        return extractedTextOf(request.tabId).then((text): GetExtractedTextResponse => ({ extracted: text }));
       default:
         return undefined;
     }
@@ -311,10 +333,19 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
         tabStates.set(Number(tabId), state);
       }
     }
+    // A text is of a finished summary; one whose entry did not come back goes.
+    await extracted.ready;
+    extracted.retain((tabId) => tabStates.get(tabId)?.status.kind === "done");
   }
 
   let persistTimer: ReturnType<typeof setTimeout> | undefined;
   let persistChain: Promise<void> = Promise.resolve();
+
+  /** Queues a session write after every one queued before it; resolves once it has run, failed or not. */
+  function enqueueSessionWrite(write: () => Promise<void>): Promise<void> {
+    persistChain = persistChain.then(write).catch(() => {});
+    return persistChain;
+  }
 
   function persistNow(): void {
     clearTimeout(persistTimer);
@@ -324,10 +355,10 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
     // Chained so a slow earlier write can never land after a newer snapshot;
     // the restore path trusts the last write. The replaced entries go first:
     // a running entry is never stored without the one it would give way to.
-    persistChain = persistChain
-      .then(() => platform.setSessionValue(REPLACED_STATE_KEY, replaced))
-      .then(() => platform.setSessionValue(TAB_STATE_KEY, snapshot))
-      .catch(() => {});
+    void enqueueSessionWrite(async () => {
+      await platform.setSessionValue(REPLACED_STATE_KEY, replaced);
+      await platform.setSessionValue(TAB_STATE_KEY, snapshot);
+    });
   }
 
   function persistSoon(): void {
@@ -364,6 +395,7 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
 
   function dropTabState(tabId: number): void {
     mediaArticles.delete(tabId);
+    extracted.drop(tabId);
     if (activeRun?.tabId === tabId) {
       activeRun.abort.abort();
       activeRun = null;
@@ -372,6 +404,25 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
     if (tabStates.delete(tabId) || hadReplaced) {
       persistNow();
     }
+  }
+
+  /**
+   * The text the tab's finished summary was made from: only while the tab's
+   * entry is a finished summary, and only the text of that summary (its page
+   * and its source), so a panel never shows one summary's text under another.
+   */
+  async function extractedTextOf(tabId: number): Promise<ExtractedText | null> {
+    await ready;
+    const entry = tabStates.get(tabId);
+    if (entry?.status.kind !== "done") {
+      return null;
+    }
+    const text = await extracted.get(tabId);
+    const current = tabStates.get(tabId);
+    if (!text || current?.status.kind !== "done" || urlKey(text.url) !== urlKey(current.url) || text.source !== current.source) {
+      return null;
+    }
+    return text;
   }
 
   /**
@@ -394,10 +445,12 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
       const replaced = replacedStates.get(tabId);
       replacedStates.delete(tabId);
       if (replaced) {
+        // Its text was never replaced: the run writes one only when it finishes.
         tabStates.set(tabId, replaced);
         resync(tabId, replaced);
       } else {
         tabStates.delete(tabId);
+        extracted.drop(tabId);
       }
       persistNow();
     } else if (kind === "summary" && entry) {
@@ -770,6 +823,10 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
       write((entry) => {
         entry.status = { kind: "error", code, message };
       });
+      if (!signal.aborted && state) {
+        // The failed entry stands in place of any finished one, so that one's text goes too.
+        extracted.drop(tabId);
+      }
       post({ type: "error", code, message });
     };
 
@@ -815,9 +872,13 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
       } else {
         replacedStates.delete(tabId);
       }
-      state = { url, status: { kind: "running", phase: "extracting" }, title: "", truncated: false, markdown: "", auto, chat };
+      state = { url, status: { kind: "running", phase: "extracting" }, title: "", truncated: false, markdown: "", auto, chat, ...runMeta(settings) };
       if (selection) {
         state.source = "selection";
+      }
+      if (!replacedStates.has(tabId)) {
+        // No finished entry to give back: the text that went with the old entry goes now.
+        extracted.drop(tabId);
       }
       tabStates.set(tabId, state);
       persistNow();
@@ -846,10 +907,12 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
       }
 
       const engine = createEngine(settings);
+      const sourceWords = countWords(article.text);
       // Summarizing starts before the budget is known: asking the runtime for
       // its context can load the model, which belongs to this phase.
       write((entry) => {
         entry.title = article.title;
+        entry.sourceWords = sourceWords;
         entry.status = { kind: "running", phase: "summarizing" };
       });
       post({ type: "phase", phase: "summarizing" });
@@ -878,13 +941,21 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
         ...(selection ? { source: "selection" as const } : {}),
         ...(article.timestamped === true ? { timestamped: true } : {}),
       });
+      // Words the model reads: fewer than the source's only when the plan cut the text.
+      const readWords = plan.readChars >= article.text.length ? sourceWords : countWords(article.text.slice(0, plan.readChars));
       write((entry) => {
         entry.truncated = plan.truncated;
         if (note !== undefined) {
           entry.note = note;
         }
+        if (readWords < sourceWords) {
+          entry.readWords = readWords;
+        } else {
+          delete entry.readWords;
+        }
       });
-      post(note === undefined ? { type: "article", title: article.title, truncated: plan.truncated } : { type: "article", title: article.title, truncated: plan.truncated, note });
+      const meta = { sourceWords, ...(readWords < sourceWords ? { readWords } : {}), ...runMeta(settings) };
+      post({ type: "article", title: article.title, truncated: plan.truncated, ...(note === undefined ? {} : { note }), url, meta });
 
       const stream = runSummary(
         engine,
@@ -921,6 +992,19 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
         // silent, empty "done".
         fail("empty-summary", "The model finished without producing any summary text.");
         return;
+      }
+      if (!signal.aborted) {
+        // Queued before the entry turns done, so a panel that asks for it once told finds it.
+        extracted.put(tabId, {
+          url,
+          ...(selection ? { source: "selection" as const } : {}),
+          title: article.title,
+          text: article.text,
+          totalChars: article.text.length,
+          readChars: plan.readChars,
+          words: sourceWords,
+          readWords,
+        });
       }
       write((entry) => {
         entry.status = { kind: "done" };
