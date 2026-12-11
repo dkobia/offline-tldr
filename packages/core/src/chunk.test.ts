@@ -147,6 +147,24 @@ describe("splitIntoParts", () => {
     expect(parts.slice(1).every((part) => part.startsWith("Section "))).toBe(true);
   });
 
+  it("never lets a heading push the rest past the parts left", () => {
+    // 181 chars at a bound of 100: [70, H, 20] and [80] fit in two parts; a break at the heading would need three.
+    const [a, b, c] = [`${"a".repeat(69)}.`, `${"b".repeat(19)}.`, `${"c".repeat(79)}.`];
+    const text = [a, "H", b, c].join("\n\n");
+    expect(splitIntoParts(text, 100)).toEqual([[a, "H", b].join("\n\n"), c]);
+  });
+
+  it("still uses the fewest parts with a heading just before the midpoint", () => {
+    const body = (i: number) => paragraph(`p${i}`, 100);
+    const text = [...Array.from({ length: 7 }, (_, i) => body(i)), "Second section", ...Array.from({ length: 10 }, (_, i) => body(i + 7))].join("\n\n");
+    expect(splitIntoParts(text, 1000)).toHaveLength(2);
+  });
+
+  it("fills each part to the bound when asked", () => {
+    const text = Array.from({ length: 10 }, (_, i) => paragraph(`p${i}`, 100)).join("\n\n");
+    expect(splitIntoParts(text, 700, { fill: true }).map((part) => part.length)).toEqual([610, 406]);
+  });
+
   it("does not treat a short sentence as a heading", () => {
     const body = (i: number) => paragraph(`p${i}`, 100);
     const text = [body(0), body(1), body(2), body(3), "It rained.", body(4), body(5), body(6), body(7), body(8)].join("\n\n");

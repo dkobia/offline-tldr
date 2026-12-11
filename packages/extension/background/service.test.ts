@@ -98,10 +98,13 @@ class FakePlatform implements Platform {
   async setSetting<T>(key: string, value: T): Promise<void> {
     this.storage.set(key, value);
   }
+  /** Every storage.session write issued, so a heartbeat is observable. */
+  sessionWrites = 0;
   async getSessionValue<T>(key: string, fallback: T): Promise<T> {
     return (this.session.get(key) as T | undefined) ?? fallback;
   }
   async setSessionValue<T>(key: string, value: T): Promise<void> {
+    this.sessionWrites += 1;
     this.inFlightSessionWrites += 1;
     this.maxInFlightSessionWrites = Math.max(this.maxInFlightSessionWrites, this.inFlightSessionWrites);
     if (!this.sessionGateOpen) {
@@ -225,9 +228,10 @@ const PAGE_URL = "https://example.com/article";
 const URL_RESPONSE = { url: PAGE_URL };
 const ARTICLE = { ok: true, article: { title: "T", text: "Body. ".repeat(50).trim() } };
 
-function start(platform: FakePlatform, engine: EngineClient): { engineSettings: Settings[] } {
+function start(platform: FakePlatform, engine: EngineClient, keepAliveMs?: number): { engineSettings: Settings[] } {
   const engineSettings: Settings[] = [];
   startBackground({
+    ...(keepAliveMs === undefined ? {} : { keepAliveMs }),
     platform,
     createEngine: (settings) => {
       engineSettings.push(settings);
@@ -480,6 +484,30 @@ describe("long pages in parts", () => {
     const status = later.snapshots()[0]?.status;
     expect(status).toMatchObject({ kind: "running", phase: "summarizing", progress: { kind: "part", part: 2 } });
     port.send({ type: "cancel", tabId: 1 });
+  });
+
+  it("touches extension storage while a silent pass runs, and stops once the run ends", async () => {
+    const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, LONG] });
+    const releases: (() => void)[] = [];
+    const gate = () => new Promise<void>((resolve) => releases.push(resolve));
+    const engine = new FakeEngine(["notes"], undefined, { state: "ok", models: [] }, gate);
+    engine.contextTokens = 8192;
+    start(platform, engine, 2);
+
+    const port = platform.openPort();
+    port.send({ type: "watch", tabId: 1, url: PAGE_URL, watchId: 1 });
+    port.send({ type: "start", tabId: 1, auto: false });
+    await waitFor(() => releases.length === 1);
+    const before = platform.sessionWrites;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(platform.sessionWrites).toBeGreaterThan(before + 2);
+
+    port.send({ type: "cancel", tabId: 1 });
+    releases[0]?.();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const after = platform.sessionWrites;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(platform.sessionWrites).toBe(after);
   });
 
   it("cancel during a part stops the run with no further passes and no error", async () => {

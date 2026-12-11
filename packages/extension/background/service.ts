@@ -41,12 +41,22 @@ function urlKey(url: string): string {
   return pageKey(url) ?? url;
 }
 
+/**
+ * How often a running summary touches extension storage. MV3 stops a service
+ * worker after 30 s without an extension event or API call, and a run can be
+ * silent far longer than that: a long prompt being processed, or a long
+ * page's notes passes, which stream nothing to the panel.
+ */
+const KEEP_ALIVE_MS = 20_000;
+
 export interface BackgroundDeps {
   platform: Platform;
   createEngine: (settings: Settings) => EngineClient;
+  /** Heartbeat interval while a run is active; tests shorten it. */
+  keepAliveMs?: number;
 }
 
-export function startBackground({ platform, createEngine }: BackgroundDeps): void {
+export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALIVE_MS }: BackgroundDeps): void {
   platform.initPanelBehavior();
 
   /** A fresh install uses the browser's built-in model where there is one; a saved choice is kept as saved. */
@@ -273,9 +283,13 @@ export function startBackground({ platform, createEngine }: BackgroundDeps): voi
     const abort = new AbortController();
     const run = { tabId, abort };
     activeRun = run;
+    // Each beat writes the tab store: an extension API call, which keeps the
+    // worker (and with it the run) alive, and leaves the stored state current.
+    const heartbeat = setInterval(persistNow, keepAliveMs);
     try {
       await runSummarize(tabId, auto, abort.signal);
     } finally {
+      clearInterval(heartbeat);
       if (activeRun === run) {
         activeRun = null;
       }

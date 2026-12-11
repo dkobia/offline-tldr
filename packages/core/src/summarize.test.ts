@@ -80,6 +80,29 @@ describe("planSummary", () => {
     expect(plan.parts[0]?.startsWith("Paragraph 1.")).toBe(true);
   });
 
+  it("fills the kept parts to the bound when a page runs past them", () => {
+    const notes = planBudget({ contextTokens: 8192, maxWords: MAX_NOTE_WORDS });
+    // Just over eight parts' worth: only the overflow is dropped, not a whole balanced part.
+    const text = article(Math.ceil((notes.inputChars * MAX_PARTS + 2_000) / 505));
+    const plan = planSummary({ text, contextTokens: 8192, maxWords: 150 });
+    if (plan.kind !== "parts") throw new Error("expected parts");
+    expect(plan.truncated).toBe(true);
+    expect(plan.parts).toHaveLength(MAX_PARTS);
+    // Each part loses at most one paragraph (about 505 chars) to packing on paragraph boundaries.
+    expect(sentText(plan).length).toBeGreaterThan(notes.inputChars * MAX_PARTS - MAX_PARTS * 510);
+  });
+
+  it("makes at least two parts when the word cap is above what notes use", () => {
+    const final = planBudget({ contextTokens: 8192, maxWords: 600 });
+    const text = article(Math.ceil((final.inputChars + 1_000) / 505));
+    const plan = planSummary({ text, contextTokens: 8192, maxWords: 600 });
+    if (plan.kind !== "parts") throw new Error("expected parts");
+    expect(plan.parts.length).toBeGreaterThanOrEqual(2);
+    for (const part of plan.parts) {
+      expect(part.length).toBeLessThanOrEqual(final.inputChars);
+    }
+  });
+
   it("uses the fixed defaults when the runtime reports no context", () => {
     const plan = planSummary({ text: "x".repeat(30_000), contextTokens: null, maxWords: 150 });
     expect(plan.kind).toBe("parts");
