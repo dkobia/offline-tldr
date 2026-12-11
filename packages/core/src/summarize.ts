@@ -76,11 +76,10 @@ export function planSummary({ text, contextTokens, maxWords, reasoning = true }:
   // takes: with a word cap above MAX_NOTE_WORDS the final budget is the
   // smaller one, and a text over it must still make at least two parts.
   const partChars = Math.min(notes.inputChars, final.inputChars);
-  // Past MAX_PARTS, the text is cut to what the parts can hold and each part
-  // is filled to the bound, so only the overflow is dropped, not a part's
-  // worth lost to balancing across parts that would never run.
-  const capacity = fitToBudget(text, partChars * MAX_PARTS);
-  const all = splitIntoParts(capacity.text, partChars, { fill: capacity.truncated });
+  // Past what MAX_PARTS can hold, each part is filled to the bound, so only
+  // the overflow is dropped, not a part's worth lost to balancing across
+  // parts that would never run.
+  const all = splitIntoParts(text, partChars, { fill: text.length > partChars * MAX_PARTS });
   const parts = all.slice(0, MAX_PARTS);
   const labels = parts.reduce((sum, _, index) => sum + partLabel(index + 1, parts.length).length, 0);
   const separators = (parts.length - 1) * 2;
@@ -89,7 +88,7 @@ export function planSummary({ text, contextTokens, maxWords, reasoning = true }:
   return {
     kind: "parts",
     parts,
-    truncated: capacity.truncated || all.length > parts.length,
+    truncated: all.length > parts.length,
     outputTokens: final.outputTokens,
     partOutputTokens: notes.outputTokens,
     noteWords,

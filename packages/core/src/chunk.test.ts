@@ -165,6 +165,23 @@ describe("splitIntoParts", () => {
     expect(splitIntoParts(text, 700, { fill: true }).map((part) => part.length)).toEqual([610, 406]);
   });
 
+  it("balances without ever taking more parts than filling to the bound", () => {
+    // Deterministic layouts of sentence paragraphs and headings of varied sizes.
+    let seed = 7;
+    const next = () => (seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648) / 2_147_483_648;
+    for (let layout = 0; layout < 300; layout += 1) {
+      const bound = 600 + Math.floor(next() * 1400);
+      const paragraphs = Array.from({ length: 10 + Math.floor(next() * 60) }, (_, i) =>
+        next() < 0.15 ? `Heading ${i}` : paragraph(`p${i}`, 20 + Math.floor(next() * bound * 0.6)),
+      );
+      const text = paragraphs.join("\n\n");
+      const balanced = splitIntoParts(text, bound);
+      expect(balanced).toHaveLength(splitIntoParts(text, bound, { fill: true }).length);
+      expect(balanced.every((part) => part.length <= bound)).toBe(true);
+      expect(balanced.join("\n\n")).toBe(text);
+    }
+  });
+
   it("does not treat a short sentence as a heading", () => {
     const body = (i: number) => paragraph(`p${i}`, 100);
     const text = [body(0), body(1), body(2), body(3), "It rained.", body(4), body(5), body(6), body(7), body(8)].join("\n\n");

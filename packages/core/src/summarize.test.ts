@@ -92,6 +92,15 @@ describe("planSummary", () => {
     expect(sentText(plan).length).toBeGreaterThan(notes.inputChars * MAX_PARTS - MAX_PARTS * 510);
   });
 
+  it("cuts an oversized paragraph past the parts' capacity instead of dropping it", () => {
+    const text = `Transcript\n\n${"x".repeat(35_000)}`;
+    const plan = planSummary({ text, contextTokens: 4096, maxWords: 150 });
+    if (plan.kind !== "parts") throw new Error("expected parts");
+    expect(plan.parts).toHaveLength(MAX_PARTS);
+    expect(plan.truncated).toBe(true);
+    expect(sentText(plan).length).toBeGreaterThan(MAX_PARTS * 3_000);
+  });
+
   it("makes at least two parts when the word cap is above what notes use", () => {
     const final = planBudget({ contextTokens: 8192, maxWords: 600 });
     const text = article(Math.ceil((final.inputChars + 1_000) / 505));

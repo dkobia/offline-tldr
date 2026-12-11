@@ -129,14 +129,16 @@ function looksLikeHeading(paragraph: string): boolean {
 
 /**
  * Cuts text into parts of at most maxChars, in order, packing whole
- * paragraphs. It uses as few parts as the bound allows and balances them:
- * each break lands near an even share of what is left, moving up to a
+ * paragraphs. It uses as few parts as the bound allows (the count a greedy
+ * fill gives, which is the minimum for parts kept in order) and balances
+ * them: each break lands near an even share of what is left, moving up to a
  * quarter of a share to fall before a heading, so parts tend to follow
- * sections. Only a paragraph larger than maxChars is cut, into maxChars
- * pieces. Text that fits comes back as one part.
+ * sections, but never where the rest would need more parts than remain.
+ * Only a paragraph larger than maxChars is cut, into maxChars pieces. Text
+ * that fits comes back as one part.
  *
- * With `fill`, each part instead takes as much as the bound allows: for text
- * cut to a fixed number of parts, where balancing could spill into one more.
+ * With `fill`, each part instead takes as much as the bound allows: for a
+ * text longer than the parts that will be kept, so they carry the most.
  */
 export function splitIntoParts(text: string, maxChars: number, { fill = false }: { fill?: boolean } = {}): string[] {
   if (maxChars <= 0) {
@@ -156,44 +158,56 @@ export function splitIntoParts(text: string, maxChars: number, { fill = false }:
       paragraphs.push(paragraph.slice(start, start + maxChars));
     }
   }
+  const count = paragraphs.length;
+
+  // furthest[i]: where a part starting at paragraph i ends when filled to
+  // the bound. needed[i]: how many parts the paragraphs from i on take when
+  // each is filled that way, the fewest possible.
+  const furthest = new Array<number>(count);
+  let end = 0;
+  let length = 0;
+  for (let first = 0; first < count; first += 1) {
+    if (end <= first) {
+      end = first + 1;
+      length = paragraphs[first]?.length ?? 0;
+    }
+    while (end < count && length + 2 + (paragraphs[end]?.length ?? 0) <= maxChars) {
+      length += 2 + (paragraphs[end]?.length ?? 0);
+      end += 1;
+    }
+    furthest[first] = end;
+    length -= (paragraphs[first]?.length ?? 0) + (end > first + 1 ? 2 : 0);
+  }
+  const needed = new Array<number>(count + 1).fill(0);
+  for (let first = count - 1; first >= 0; first -= 1) {
+    needed[first] = 1 + (needed[furthest[first] ?? count] ?? 0);
+  }
 
   const parts: string[] = [];
   let first = 0;
-  while (first < paragraphs.length) {
-    const rest = paragraphs.slice(first);
-    const restLength = joinedLength(rest);
-    if (restLength <= maxChars) {
-      parts.push(rest.join("\n\n"));
-      break;
-    }
-    const needed = Math.ceil(restLength / maxChars);
-    const share = restLength / needed;
-    // Every break that keeps the part within the bound and leaves a rest
-    // that still fits the parts after it, scored by distance from the even
-    // share; a break before a heading near the share wins. When paragraph
-    // sizes leave no such break, the furthest one keeps the count lowest.
-    let best = -1;
-    let bestScore = Number.POSITIVE_INFINITY;
-    let furthest = first + 1;
-    let length = paragraphs[first]!.length;
-    for (let end = first + 1; end < paragraphs.length; end += 1) {
-      furthest = end;
-      if (restLength - length - 2 <= (needed - 1) * maxChars) {
-        const distance = Math.abs(length - share);
-        const atHeading = looksLikeHeading(paragraphs[end]!) && distance <= share * HEADING_WINDOW;
-        const score = atHeading ? distance - share : distance;
-        if (score < bestScore) {
-          best = end;
-          bestScore = score;
+  while (first < count) {
+    const last = furthest[first] ?? count;
+    let best = last;
+    if (!fill && last < count) {
+      // Every break that keeps the rest within the parts left, scored by
+      // distance from the even share; a break before a heading near the
+      // share wins. Filling to the bound is always one of them.
+      const remaining = needed[first] ?? 1;
+      const share = joinedLength(paragraphs.slice(first)) / remaining;
+      let bestScore = Number.POSITIVE_INFINITY;
+      let partLength = paragraphs[first]?.length ?? 0;
+      for (let cut = first + 1; cut <= last; cut += 1) {
+        if ((needed[cut] ?? 0) <= remaining - 1) {
+          const distance = Math.abs(partLength - share);
+          const atHeading = looksLikeHeading(paragraphs[cut] ?? "") && distance <= share * HEADING_WINDOW;
+          const score = atHeading ? distance - share : distance;
+          if (score < bestScore) {
+            best = cut;
+            bestScore = score;
+          }
         }
+        partLength += 2 + (paragraphs[cut]?.length ?? 0);
       }
-      length += 2 + paragraphs[end]!.length;
-      if (length > maxChars) {
-        break;
-      }
-    }
-    if (fill || best < 0) {
-      best = furthest;
     }
     parts.push(paragraphs.slice(first, best).join("\n\n"));
     first = best;
