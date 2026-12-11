@@ -15,7 +15,7 @@ Never mix forms.
 packages/
   core/            # pure logic, no browser APIs; extraction, chunking, engine contract
   extension/
-    platform/      # the only files that differ per browser, behind the Platform interface (storage, tabs, the built-in model)
+    platform/      # the only files that differ per browser, behind the Platform interface (storage, tabs, menus, the built-in model)
     background/    # engine configuration, summarization request routing
     content/       # thin: hands the page Document to core's extractor
     panel/         # summary view + settings (sidepanel on Chrome, popup on Firefox)
@@ -75,9 +75,21 @@ Load `dist/chrome` via chrome://extensions (Load unpacked) and `dist/firefox` vi
   The answer pass has its own system prompt, so the summary prompt and its recordings are unchanged.
   The thread lives in the tab's entry beside the summary: it is persisted and restored with it, carried over when the same page is summarized again, and dropped when the tab closes or is next found showing another page (a watch, a question, or a summary run checks the page).
   An answer still being written does not survive a stop or a restart.
+- A reader's selection is summarized in place of the page only when the reader asks: the right-click menu's "Summarize selection" or the panel's quiet button.
+  The content script reads it then (`readSelection` in `packages/core/src/selection.ts`: a focused text field's range, otherwise the document's selection, never a password field); until then it tells the panel only the selection's length (`selection-changed`, debounced, on crossing `MIN_SELECTION_CHARS` or changing above it, and checked again when focus moves).
+  A selection in a frame the content script does not run in falls back to the menu's `selectionText`, but never one the page refused to read (`selectionBlocked`: a password or other non-text input has focus).
+  It is read before anything is stopped or replaced, so a selection too short to summarize leaves a running summary running and the tab's summary and thread as they were; the reason goes to the panels watching, and, once, to one that starts watching that page later (the panel a menu click opens), and auto mode leaves that page alone until the reader starts a run (no notice is kept while a summary runs on the tab).
+  `selectionArticle` makes it an article under the page's title, and the request's `source: "selection"` names it a passage in every pass; a page's requests carry no source, so their prompts and recordings stay byte for byte.
+  It takes the same run slot, persistence, restore, and thread as a page summary (the entry's `source`), and Summarize still summarizes the page.
+  A question under it is answered from the whole page, without the selection's summary standing in for the page's.
+  Auto mode never replaces a run or an entry the reader asked for on the same page (checked again in the background, since a menu click and the panel it opens can race).
+- The right-click menu has two items (`background/context-menu.ts`), created again at every background start; `contextMenus` is the one permission they need.
+  "Summarize page" shows on selected text too (a right-click on macOS selects the word under the cursor), and neither is limited by document patterns, which would hide them in about:blank editor frames.
+  A click opens the panel (`Platform.openPanel`) synchronously in the click handler, before any await, or the browser drops the user gesture; failing to open it is swallowed, and the run still shows when the panel opens.
 - An API key for an OpenAI-compatible server (oMLX requires one) is a credential: it lives in `Settings.apiKey` in extension-local storage, goes out only as the bearer token to the configured localhost endpoint, and is never logged or shown unmasked.
   `acceptsApiKey` decides which engines take one; normalization drops it for the others, and switching engines in the form clears it.
 - Manifest changes go in `manifests/base.json` unless genuinely browser-specific.
+  An overlay's arrays add to the base's at build (`scripts/build.mjs`), so `chrome.json` lists only `sidePanel`.
 
 ## Testing
 
@@ -117,9 +129,10 @@ pnpm eval -c 'cooperative/*' -t ...         # a subset of cases (id, glob, or ta
 - `extraction` runs `extractArticle` on `evals/fixtures/pages`.
   It measures content kept (`content-recall`), page chrome dropped (`chrome-excluded`), title, language, and whether a page has an article at all.
   Its cases describe what a reader would call the content, not what the extractor does today; its misses are known extraction weaknesses.
-- `summary` runs the service's pipeline (extract, the runtime's context, `planSummary`, `runSummary` over the extension's engine client) on `evals/fixtures/articles` in all three formats, and on six of them with a reader's preset (the `custom` tag).
+- `summary` runs the service's pipeline (extract, the runtime's context, `planSummary`, `runSummary` over the extension's engine client) on `evals/fixtures/articles` in all three formats, on six of them with a reader's preset (the `custom` tag), and on passages selected in two of them, as bullets and one-liners (the `selection` tag).
   A long article on a small context takes the parts path (notes on each part, then a combining pass), so the `long` cases measure it, and the `very-long` case (eight parts on the small model) measures condensing.
   It measures format shape, the word cap (strictly and with 10% room), language, key facts (over the facts that reached the model), chatter, leaked reasoning, invented numbers, injection resistance, and table width.
+  A selection case summarizes a passage (by start and end anchors in the extracted text) through `selectionArticle` and the selection's wording; it is held to the facts inside the passage, and `selection-only` checks that no fact from elsewhere in the article appears.
   The preset cases cover a simple explanation, a shape the preset spells out (exactly 3 bullets, a numbered list, graded as `format/custom`), an English preset on the German article (the summary stays German), a preset on the injection page, and a preset on a long report (the parts path); like one-liners, they are held to the core facts, since a preset may narrow what a summary covers.
   The recorded targets are LM Studio's `google/gemma-4-e4b` loaded with an 8192-token context (small, near Chrome's built-in model, and short enough that both long reports are summarized in parts) and `google/gemma-4-12b` loaded with a 32768-token context.
   Load them that way before recording (`lms load google/gemma-4-e4b -c 8192`), or the budget and the recordings differ.

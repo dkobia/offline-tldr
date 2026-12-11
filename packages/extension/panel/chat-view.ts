@@ -167,6 +167,8 @@ export function turnErrorText(code: SummarizeErrorCode, message: string): string
     "model-missing": `The selected model isn’t available on the server: ${message}`,
     "model-unavailable": `${message}. Check the status above.`,
     "empty-summary": "The model finished without writing an answer (thinking models sometimes spend their whole output budget reasoning). Ask again, or pick a different model in settings.",
+    // A summary's error only; a question never reads the selection.
+    "selection-too-short": "Select a longer passage to summarize.",
     "engine-error": `The model server reported an error: ${message}`,
   };
   return text[code] ?? message;

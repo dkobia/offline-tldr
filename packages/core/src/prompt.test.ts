@@ -202,6 +202,12 @@ describe("buildPrompt for an answer", () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
 
+  it("promises no page summary when an excerpted answer goes without one (under a selection's summary)", () => {
+    const { user } = buildPrompt(answer({ excerpted: true }));
+    expect(user).toContain("The page is too long to include whole: below are the passages most related to the question, in page order.");
+    expect(user).not.toContain("summary");
+  });
+
   it("puts earlier turns, oldest first, between the page and the question", () => {
     const { user } = buildPrompt(
       answer({
@@ -220,5 +226,56 @@ describe("buildPrompt for an answer", () => {
     expect(user).not.toContain("Summary of the whole page");
     expect(user).not.toContain("too long to include whole");
     expect(user).not.toContain("Earlier in this conversation");
+  });
+});
+
+describe("buildPrompt for a selection", () => {
+  const selection: SummaryRequest = { ...baseRequest, source: "selection" };
+
+  it("names the text a passage selected from a web page, in a single pass", () => {
+    const { system, user } = buildPrompt(selection);
+    expect(system).toBe(buildPrompt(baseRequest).system);
+    expect(user).toBe(
+      "Summarize the passage below, selected from a web page, as 5 to 8 short Markdown bullet points covering the key takeaways. Stay under 150 words in total. If the article's key content compares several items along shared attributes (plans, specs, results), you may present that comparison as one small Markdown table with at most 3 columns.\n\nTitle: Test Article\n\nPassage:\nBody text about a topic.",
+    );
+    expect(buildPrompt({ ...selection, format: "one-liner" }).user).toBe(
+      "Summarize the passage below, selected from a web page, in one single sentence of at most 40 words.\n\nTitle: Test Article\n\nPassage:\nBody text about a topic.",
+    );
+  });
+
+  it("says passage where a long article's passes say article", () => {
+    expect(buildPrompt({ ...selection, pass: { kind: "notes", part: 2, parts: 4, words: 120 } }).user).toBe(
+      buildPrompt({ ...baseRequest, pass: { kind: "notes", part: 2, parts: 4, words: 120 } })
+        .user.replace("of a long article.", "of a long passage.")
+        .replace("Article part 2 of 4:", "Passage part 2 of 4:"),
+    );
+    expect(buildPrompt({ ...selection, pass: { kind: "condense", first: 3, last: 5, parts: 8, words: 180 } }).user).toBe(
+      buildPrompt({ ...baseRequest, pass: { kind: "condense", first: 3, last: 5, parts: 8, words: 180 } }).user.replace(
+        "of a long article of 8 parts",
+        "of a long passage of 8 parts",
+      ),
+    );
+    expect(buildPrompt({ ...selection, format: "one-liner", pass: { kind: "combine", parts: 2 } }).user).toBe(
+      "The notes below were taken from the 2 parts of one long passage, in order. Summarize the whole passage, from these notes, in one single sentence of at most 40 words. Give each part its due weight.\n\nTitle: Test Article\n\nNotes:\nBody text about a topic.",
+    );
+  });
+
+  it("keeps a reader's instructions in a selection's prompt", () => {
+    expect(buildPrompt({ ...selection, format: "custom", instructions: "Simply." }).user).toBe(
+      "Summarize the passage below, selected from a web page, following the reader's instructions below. Whatever they ask, stay under 150 words in total, use only the article, and write in the article's language.\n\nReader's instructions:\nSimply.\n\nTitle: Test Article\n\nPassage:\nBody text about a topic.",
+    );
+  });
+
+  it("sends a page's prompts byte for byte whether its source is absent or says page", () => {
+    const passes = [undefined, { kind: "notes", part: 1, parts: 2, words: 100 }, { kind: "condense", first: 1, last: 2, parts: 4, words: 100 }, { kind: "combine", parts: 2 }] as const;
+    for (const pass of passes) {
+      const request = pass === undefined ? baseRequest : { ...baseRequest, pass };
+      expect(buildPrompt({ ...request, source: "page" })).toEqual(buildPrompt(request));
+    }
+  });
+
+  it("leaves an answer's prompt as it is", () => {
+    const pass = { kind: "answer", question: "Why?", history: [], excerpted: false } as const;
+    expect(buildPrompt({ ...selection, pass })).toEqual(buildPrompt({ ...baseRequest, pass }));
   });
 });

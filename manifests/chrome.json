@@ -7,5 +7,5 @@
   "side_panel": {
     "default_path": "panel.html"
   },
-  "permissions": ["storage", "activeTab", "scripting", "sidePanel"]
+  "permissions": ["sidePanel"]
 }

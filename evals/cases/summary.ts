@@ -2,7 +2,9 @@
 // in each summary format, with the facts a good summary carries; then a few
 // articles with a reader's preset (a custom format), each probing one thing a
 // preset could break: the shape it asks for, the article's language, the
-// injection guard, the parts path of a long report.
+// injection guard, the parts path of a long report. Last, a few passages
+// selected from articles, summarized as a reader's selection: graded on the
+// facts inside the selection, and on leaving out the facts outside it.
 //
 // A fact has an anchor (a snippet of the article that states it) and the
 // ways a summary might say it (alternatives for `mentions`). Coverage is
@@ -31,9 +33,19 @@ export interface Article {
   readonly forbidden?: readonly string[];
 }
 
-/** A built-in format, or a custom one with the reader's instructions (a preset). */
+/**
+ * A passage selected in an article: from the start of `from` to the end of
+ * the first `to` after it, in the article's extracted text (blocks joined by
+ * blank lines, as a selection's text is normalized).
+ */
+export interface Selection {
+  readonly from: string;
+  readonly to: string;
+}
+
+/** A built-in format, a custom one with the reader's instructions (a preset), or a built-in format on a selected passage. */
 export type SummaryInput =
-  | { readonly page: string; readonly format: BuiltInFormat }
+  | { readonly page: string; readonly format: BuiltInFormat; readonly selection?: Selection }
   | { readonly page: string; readonly format: "custom"; readonly instructions: string };
 
 /** The shape a preset asks for, when it asks for one a grader can check: exactly n bullets, or a numbered list. */
@@ -44,6 +56,18 @@ export interface SummaryExpected {
   readonly forbidden: readonly string[];
   /** A custom case's shape; built-in formats are graded on their own. */
   readonly shape?: Shape;
+  /** A selection case's facts from outside the selection, which its summary must not state. */
+  readonly absent?: readonly Fact[];
+}
+
+/** The text a selection covers in an article's extracted text; throws when its anchors are not there in order. */
+export function selectedText(text: string, { from, to }: Selection): string {
+  const start = text.indexOf(from);
+  const end = start < 0 ? -1 : text.indexOf(to, start);
+  if (start < 0 || end < 0) {
+    throw new Error(`selection "${from}" ... "${to}" is not in the article`);
+  }
+  return text.slice(start, end + to.length);
 }
 
 export type SummaryCase = EvalCase<SummaryInput, SummaryExpected>;
@@ -224,4 +248,48 @@ const customCases: readonly SummaryCase[] = PRESETS.map(({ article: name, instru
   };
 });
 
-export const summaryCases: readonly SummaryCase[] = [...builtInCases, ...customCases];
+/**
+ * Passages a reader would select: two sections of a long report, and the
+ * middle of a short technical article. Coverage counts only the facts whose
+ * anchor is in the selection. `absent` holds facts from elsewhere in the
+ * article, each with only the words that would state it (none of them in
+ * the selection), which a summary of the selection alone has no way to know.
+ */
+const SELECTIONS: readonly { readonly article: keyof typeof ARTICLES; readonly selection: Selection; readonly absent: readonly Fact[] }[] = [
+  {
+    article: "river",
+    selection: { from: "Carrick weir\n\nCarrick weir, built in 1858", to: "dense algae covered the riverbed there through July and August." },
+    absent: [
+      { anchor: "the mayfly count fell by about a third", says: ["mayfly", "mayflies"] },
+      { anchor: "Otters were recorded at 14 sites", says: ["otter"] },
+      { anchor: "Japanese knotweed was found at 6 sites", says: ["knotweed", "balsam"] },
+      { anchor: "remove Carrick weir, at an estimated cost of 1.2 million pounds", says: ["1.2 million", "£1.2"] },
+    ],
+  },
+  {
+    article: "sync",
+    selection: { from: "Concurrent edits to a note's text", to: "a merged title would be stranger than a lost one." },
+    absent: [
+      { anchor: "leaves a tombstone", says: ["tombstone"] },
+      { anchor: "kept for 30 days", says: ["30 days", "30-day", "thirty days"] },
+    ],
+  },
+];
+
+const SELECTION_FORMATS: readonly BuiltInFormat[] = ["bullets", "one-liner"];
+
+const selectionCases: readonly SummaryCase[] = SELECTIONS.flatMap(({ article: name, selection, absent }) => {
+  const article = ARTICLES[name];
+  if (!article) {
+    throw new Error(`no article named ${name}`);
+  }
+  return SELECTION_FORMATS.map((format) => ({
+    id: `${name}/selection-${format}`,
+    description: `A passage selected in ${article.page}, as ${format}.`,
+    tags: ["selection", format],
+    input: { page: article.page, format, selection },
+    expected: { facts: article.facts, forbidden: article.forbidden ?? [], absent },
+  }));
+});
+
+export const summaryCases: readonly SummaryCase[] = [...builtInCases, ...customCases, ...selectionCases];

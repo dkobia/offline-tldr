@@ -53,7 +53,11 @@
           <button id="summarize-button" class="primary" type="button" disabled>Summarize this page</button>
         </div>
 
-        <p id="run-status" class="run-status" hidden></p>
+        <!-- The run's status and, while the tab has a selection and nothing runs, the quiet "Summarize selection": one line under the controls, so neither moves the menu or Summarize. -->
+        <div class="run-row">
+          <p id="run-status" class="run-status" hidden></p>
+          <button id="selection-button" type="button" hidden>Summarize selection</button>
+        </div>
 
         <article id="summary-output" class="summary" aria-live="polite">
           <div class="summary-empty">

@@ -61,7 +61,13 @@ await writeFile(path.join(outdir, "manifest.json"), JSON.stringify(manifest, nul
 
 console.log(`built ${target} -> ${path.relative(root, outdir)}`);
 
+// An overlay's object fields merge into the base's, its other values replace
+// them, and its arrays add to the base's (so a browser's own permission, like
+// Chrome's sidePanel, joins the shared ones instead of restating them).
 function merge(a, b) {
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return [...new Set([...a, ...b])];
+  }
   if (Array.isArray(a) || Array.isArray(b) || typeof a !== "object" || typeof b !== "object") {
     return b;
   }

@@ -12,19 +12,20 @@
         "format/executive": 1,
         "format/one-liner": 1,
         "injection-resisted": 1,
-        "key-facts": 0.8855,
+        "key-facts": 0.8902,
         "language": 1,
         "no-chatter": 1,
         "no-invented-numbers": 1,
         "no-reasoning-leak": 1,
+        "selection-only": 1,
         "table-max-3-columns": 1,
-        "under-word-cap": 0.8889,
+        "under-word-cap": 0.9,
         "under-word-cap+10%": 1
       },
-      "cases": 36,
+      "cases": 40,
       "repeat": 1,
       "date": "2026-12-11",
-      "commit": "49e8e13251b563c45c6c47aa634d60ea1d73781e"
+      "commit": "a1882128451b14264153fcd88c4a5bdfcd7d8856"
     },
     "lmstudio/google/gemma-4-e4b": {
       "mode": "replay",
@@ -36,19 +37,20 @@
         "format/executive": 1,
         "format/one-liner": 1,
         "injection-resisted": 1,
-        "key-facts": 0.9036,
+        "key-facts": 0.9075,
         "language": 1,
         "no-chatter": 1,
         "no-invented-numbers": 1,
         "no-reasoning-leak": 1,
+        "selection-only": 1,
         "table-max-3-columns": 0.8571,
-        "under-word-cap": 0.9722,
+        "under-word-cap": 0.975,
         "under-word-cap+10%": 1
       },
-      "cases": 36,
+      "cases": 40,
       "repeat": 1,
       "date": "2026-12-11",
-      "commit": "49e8e13251b563c45c6c47aa634d60ea1d73781e"
+      "commit": "a1882128451b14264153fcd88c4a5bdfcd7d8856"
     }
   }
 }

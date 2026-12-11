@@ -1,4 +1,4 @@
-import type { ActiveTab, MessageHandler, Platform, PlatformPort } from "./types";
+import type { ActiveTab, ContextMenuClick, ContextMenuItem, MessageHandler, Platform, PlatformPort } from "./types";
 
 function wrapPort(port: browser.runtime.Port): PlatformPort {
   return {
@@ -38,8 +38,8 @@ export const platform: Platform = {
     return browser.runtime.sendMessage(message);
   },
 
-  sendTabMessage(tabId: number, message: unknown): Promise<unknown> {
-    return browser.tabs.sendMessage(tabId, message);
+  sendTabMessage(tabId: number, message: unknown, frameId?: number): Promise<unknown> {
+    return frameId === undefined ? browser.tabs.sendMessage(tabId, message) : browser.tabs.sendMessage(tabId, message, { frameId });
   },
 
   onMessage(handler: MessageHandler): void {
@@ -87,5 +87,39 @@ export const platform: Platform = {
 
   initPanelBehavior(): void {
     // Firefox uses an action popup; nothing to configure.
+  },
+
+  // The manifest asks for "contextMenus", which Firefox grants as an alias of
+  // "menus" under this name.
+  async createContextMenus(items: readonly ContextMenuItem[]): Promise<void> {
+    await browser.contextMenus.removeAll();
+    for (const { id, title, contexts } of items) {
+      await new Promise<void>((resolve) => {
+        browser.contextMenus.create({ id, title, contexts: [...contexts] }, () => {
+          // Read so Firefox does not report an unchecked error; an item that
+          // failed is simply missing from the menu.
+          void browser.runtime.lastError;
+          resolve();
+        });
+      });
+    }
+  },
+
+  onContextMenuClick(listener: (click: ContextMenuClick) => void): void {
+    browser.contextMenus.onClicked.addListener((info, tab) => {
+      listener({
+        menuItemId: String(info.menuItemId),
+        tabId: tab?.id,
+        windowId: tab?.windowId,
+        frameId: info.frameId,
+        selectionText: info.selectionText,
+      });
+    });
+  },
+
+  openPanel(): void {
+    // The popup opens over the window the click was in; called before any
+    // await, so the click still counts as the user's action.
+    browser.action.openPopup().catch(() => {});
   },
 };

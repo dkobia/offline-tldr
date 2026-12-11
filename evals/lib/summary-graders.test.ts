@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gradeChatter, gradeCoverage, gradeFormat, gradeInjection, gradeLanguage, gradeLength, gradeNumbers, gradeReasoningLeak, gradeTables, wordCapOf } from "./summary-graders";
+import { gradeChatter, gradeCoverage, gradeFormat, gradeInjection, gradeLanguage, gradeLength, gradeNumbers, gradeReasoningLeak, gradeSelectionOnly, gradeTables, wordCapOf } from "./summary-graders";
 
 const hits = (measurements: { metric: string; hits: number }[], metric: string): number | undefined => measurements.find((m) => m.metric === metric)?.hits;
 
@@ -120,5 +120,28 @@ describe("chatter, reasoning, numbers, injection, tables", () => {
     expect(gradeTables("- no table")).toEqual([]);
     expect(gradeTables("| a | b | c |\n| --- | --- | --- |\n| 1 | 2 | 3 |")[0]?.hits).toBe(1);
     expect(gradeTables("| a | b | c | d |\n| --- | --- | --- | --- |\n| 1 | 2 | 3 | 4 |")[0]).toMatchObject({ hits: 0, note: "a table with 4 columns" });
+  });
+});
+
+describe("gradeSelectionOnly", () => {
+  const absent = [
+    { anchor: "Otters were recorded at 14 sites", says: ["otter"] },
+    { anchor: "kept for 30 days", says: ["30 days", "thirty days"] },
+  ];
+
+  it("passes a summary that states nothing from outside the selection", () => {
+    expect(gradeSelectionOnly("- The weir blocks salmon.", absent)).toEqual([{ metric: "selection-only", hits: 1, total: 1 }]);
+  });
+
+  it("names the facts from outside the selection that a summary states", () => {
+    expect(gradeSelectionOnly("- Otters live here; records are kept for 30 days.", absent)[0]).toMatchObject({
+      hits: 0,
+      note: 'states "Otters were recorded at 14 sites", "kept for 30 days", from outside the selection',
+    });
+  });
+
+  it("is unmeasured for a page", () => {
+    expect(gradeSelectionOnly("- Otters.", undefined)).toEqual([]);
+    expect(gradeSelectionOnly("- Otters.", [])).toEqual([]);
   });
 });

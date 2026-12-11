@@ -12,7 +12,17 @@
 // summaries; handlers that touch it await the restore first.
 
 import type { Platform, PlatformPort } from "../platform/types";
-import { MAX_QUESTION_CHARS, pageKey, planAnswer, planSummary, runSummary } from "@offline-tldr/core";
+import {
+  MAX_QUESTION_CHARS,
+  MIN_SELECTION_CHARS,
+  normalizeSelection,
+  pageKey,
+  planAnswer,
+  planSummary,
+  runSummary,
+  selectionArticle,
+  type ExtractedArticle,
+} from "@offline-tldr/core";
 import {
   SUMMARIZE_PORT,
   type BackgroundRequest,
@@ -20,6 +30,8 @@ import {
   type ExtractArticleResponse,
   type GetActivePageResponse,
   type GetPageUrlResponse,
+  type GetSelectionResponse,
+  type SelectionLengthResponse,
   type GetSettingsResponse,
   type SettingsChangedNotice,
   type GetTabStateResponse,
@@ -33,6 +45,7 @@ import {
 } from "@offline-tldr/shared";
 import { defaultSettings, normalizeSettings, resolveFormat } from "../lib/settings";
 import { EngineError, type EngineClient } from "./engines";
+import { MENU_ITEMS, menuAction, type SelectionSource } from "./context-menu";
 
 const SETTINGS_KEY = "settings";
 const TAB_STATE_KEY = "tab-state";
@@ -40,6 +53,22 @@ const TAB_STATE_KEY = "tab-state";
 const REPLACED_STATE_KEY = "tab-state-replaced";
 /** Streaming chunks arrive fast; batch their session-storage writes. */
 const PERSIST_THROTTLE_MS = 300;
+
+/** What a summary run is of: the page, or the reader's selection (and where to read it). */
+interface RunRequest {
+  auto: boolean;
+  /** Present for a selection run; never with auto. */
+  selection?: SelectionSource;
+  /** The selection, read and long enough, before the run took the slot (startRun sets it). */
+  selected?: ExtractedArticle;
+  /** The page's URL, when startRun already asked for it with the selection. */
+  url?: string;
+}
+
+const SELECTION_TOO_SHORT = { type: "error", code: "selection-too-short", message: "Select a longer passage to summarize." } as const;
+
+/** How long after a too-short reason is told an auto run refused for it still repeats it (the opening panel's own auto run). */
+const NOTICE_FRESH_MS = 5_000;
 
 /** Page identity for invalidation; raw URL for the rare non-http(s) page (file://). */
 function urlKey(url: string): string {
@@ -77,6 +106,8 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
   let activeRun: {
     tabId: number;
     kind: "summary" | "answer";
+    /** A summary auto mode started; any other run is one the reader asked for. */
+    auto: boolean;
     abort: AbortController;
   } | null = null;
   /**
@@ -85,10 +116,36 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
    * would otherwise go, and the summary and the thread with it.
    */
   const replacedStates = new Map<number, TabSummaryState>();
+  /**
+   * Tabs whose reader asked for a selection too short to summarize, by the
+   * page's key: a panel that starts watching that page (the one the menu
+   * click opened, often too late for the broadcast) is told why, and auto
+   * mode leaves the page alone until the reader starts a run. In memory only.
+   */
+  const selectionNotices = new Map<number, { page: string; toldAt: number | null }>();
+  /** Tabs whose reader's selection is being read, before its run takes the slot. */
+  const readingSelection = new Set<number>();
   const ready = restore();
 
   platform.onTabRemoved((tabId) => {
+    selectionNotices.delete(tabId);
     void ready.then(() => dropTabState(tabId));
+  });
+
+  // The menu items are created again at every start (removing any first), so
+  // an update, a restart, or a browser that does not keep them all end up
+  // with exactly these two.
+  platform.createContextMenus(MENU_ITEMS).catch((error: unknown) => console.error("[offline-tldr] context menu setup failed", error));
+  platform.onContextMenuClick((click) => {
+    const action = menuAction(click);
+    if (!action) {
+      return;
+    }
+    // First, before any await: the browser lets the panel open only while
+    // the click's user gesture lasts. Failing to open it is fine; the run
+    // goes on and shows when the panel is opened.
+    platform.openPanel(action.tabId, action.windowId);
+    void startRun(action.tabId, action.selection ? { auto: false, selection: action.selection } : { auto: false });
   });
 
   platform.onMessage((message) => {
@@ -118,6 +175,8 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
         return getActivePage();
       case "get-tab-state":
         return readTabState(request.tabId, request.url).then((state): GetTabStateResponse => ({ state }));
+      case "get-selection-length":
+        return selectionLength(request.tabId);
       default:
         return undefined;
     }
@@ -135,7 +194,8 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
           void handleWatch(port, command);
           break;
         case "start":
-          void startRun(command.tabId, command.auto);
+          // A selection is summarized only when the reader asks; an auto run is always of the page.
+          void startRun(command.tabId, command.source === "selection" && !command.auto ? { auto: false, selection: {} } : { auto: command.auto === true });
           break;
         case "cancel":
           void ready.then(() => {
@@ -272,18 +332,22 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
     }
   }
 
-  function broadcast(tabId: number, event: SummarizeEvent): void {
+  /** Sends the event to every watcher of the tab; says whether any received it. */
+  function broadcast(tabId: number, event: SummarizeEvent): boolean {
     const message: SummarizePortEvent = { type: "tab-event", tabId, event };
+    let reached = false;
     for (const [port, watched] of watchers) {
       if (watched.tabId !== tabId) {
         continue;
       }
       try {
         port.postMessage(message);
+        reached = true;
       } catch {
         watchers.delete(port);
       }
     }
+    return reached;
   }
 
   /** Sends each watcher of the tab a snapshot for its current watch, when the stored state changed under a run's events. */
@@ -307,8 +371,21 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
     watchers.set(port, { tabId, watchId });
     const state = await readTabState(tabId, url);
     const message: SummarizePortEvent = { type: "tab-state", watchId, tabId, state };
+    const notice = selectionNotices.get(tabId);
+    const noticeHere = notice !== undefined && url !== undefined && notice.page === urlKey(url);
+    if (notice !== undefined && url !== undefined && !noticeHere) {
+      // The tab is on another page now: the notice was about the old one.
+      selectionNotices.delete(tabId);
+    }
     try {
       port.postMessage(message);
+      if (noticeHere && notice.toldAt === null && !(activeRun?.tabId === tabId && activeRun.kind === "summary")) {
+        // Told once, after the snapshot, which the panel folds run events
+        // into; later visits show the tab as it is, without the old reason.
+        const reason: SummarizePortEvent = { type: "tab-event", tabId, event: SELECTION_TOO_SHORT };
+        port.postMessage(reason);
+        notice.toldAt = Date.now();
+      }
     } catch {
       watchers.delete(port);
     }
@@ -369,6 +446,55 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
   }
 
   /**
+   * The reader's selection as an article, or null when there is none to
+   * read. The content script of the frame the selection is in reads it (the
+   * top frame unless a menu click said otherwise); in a frame it does not
+   * run in, the text the menu already has stands in, under the top page's
+   * title and language.
+   */
+  async function readSelectionOf(tabId: number, source: SelectionSource): Promise<ExtractedArticle | null> {
+    const frameId = source.frameId ?? 0;
+    let read: GetSelectionResponse | undefined;
+    try {
+      read = (await (frameId === 0 ? askTab(tabId, { type: "get-selection" }) : platform.sendTabMessage(tabId, { type: "get-selection" }, frameId))) as
+        | GetSelectionResponse
+        | undefined;
+    } catch {
+      read = undefined;
+    }
+    let text = typeof read?.text === "string" ? read.text : "";
+    if (text.trim().length === 0 && source.fallbackText !== undefined && read?.blocked !== true) {
+      text = source.fallbackText;
+    }
+    if (text.trim().length === 0) {
+      return null;
+    }
+    let page = read;
+    if (page === undefined || frameId !== 0) {
+      // The title and language are the page's, from the top frame.
+      try {
+        page = (await askTab(tabId, { type: "get-selection" })) as GetSelectionResponse | undefined;
+      } catch {
+        page = undefined;
+      }
+    }
+    return selectionArticle(text, {
+      title: typeof page?.title === "string" ? page.title : "",
+      ...(typeof page?.lang === "string" && page.lang.length > 0 ? { lang: page.lang } : {}),
+    });
+  }
+
+  /** How long the tab's selection is; 0 when its content script cannot say (the panel then offers no selection summary). */
+  async function selectionLength(tabId: number): Promise<SelectionLengthResponse> {
+    try {
+      const response = (await platform.sendTabMessage(tabId, { type: "get-selection-length" })) as SelectionLengthResponse | undefined;
+      return { chars: typeof response?.chars === "number" ? response.chars : 0 };
+    } catch {
+      return { chars: 0 };
+    }
+  }
+
+  /**
    * The active tab plus its URL as its content script sees it. Null when the
    * content script is unreachable even after injection (browser-internal
    * pages, tabs the extension has no access to) - callers treat that as "not
@@ -389,10 +515,73 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
 
   // ---- Summarize runs ---------------------------------------------------------------
 
-  async function startRun(tabId: number, auto: boolean): Promise<void> {
+  async function startRun(tabId: number, run: RunRequest): Promise<void> {
     await ready;
+    if (run.auto && (readingSelection.has(tabId) || selectionNotices.has(tabId))) {
+      // The reader asked for this tab's selection (being read now, or too
+      // short to summarize): auto mode does not summarize the page instead.
+      // The panel, which shows a run starting, gets the tab's entry back,
+      // and the reason when there is one.
+      resync(tabId, tabStates.get(tabId) ?? null);
+      const notice = selectionNotices.get(tabId);
+      if (notice && (notice.toldAt === null || Date.now() - notice.toldAt < NOTICE_FRESH_MS)) {
+        // The panel that asked shows a run starting, and has just been told
+        // why none does (often its own opening, the watch and the auto run
+        // racing): the reason stays. A later visit is not told again.
+        if (broadcast(tabId, SELECTION_TOO_SHORT)) {
+          notice.toldAt ??= Date.now();
+        }
+      }
+      return;
+    }
+    if (!run.auto) {
+      selectionNotices.delete(tabId);
+    }
+    if (run.selection) {
+      // Read now, at the reader's request, and not before; read before
+      // anything is stopped or replaced, so a selection too short to
+      // summarize leaves a running summary running, and the tab's summary
+      // and its thread as they were.
+      readingSelection.add(tabId);
+      let selected: ExtractedArticle | null;
+      let url: string | undefined;
+      try {
+        try {
+          url = ((await askTab(tabId, { type: "get-page-url" })) as GetPageUrlResponse).url;
+        } catch {
+          url = undefined;
+        }
+        selected = await readSelectionOf(tabId, run.selection);
+      } finally {
+        readingSelection.delete(tabId);
+      }
+      if (!selected || normalizeSelection(selected.text).length < MIN_SELECTION_CHARS) {
+        // The panel cleared its view for the run it asked for: it gets the
+        // tab's entry back (dropped if it was another page's), then the reason.
+        const running = activeRun?.tabId === tabId && activeRun.kind === "summary";
+        const entry = url === undefined || running ? (tabStates.get(tabId) ?? null) : await readTabState(tabId, url);
+        resync(tabId, entry);
+        const told = broadcast(tabId, SELECTION_TOO_SHORT) ? Date.now() : null;
+        if (url !== undefined && !running) {
+          // Kept to hold auto mode off the page, and to tell the panel the
+          // click opened if it was not watching yet. A running summary
+          // already settles the tab: no notice outlives it.
+          selectionNotices.set(tabId, { page: urlKey(url), toldAt: told });
+        }
+        return;
+      }
+      run = url === undefined ? { ...run, selected } : { ...run, selected, url };
+    }
+    if (run.auto && activeRun?.tabId === tabId && activeRun.kind === "summary" && !activeRun.auto) {
+      // The reader started a run on this tab (a menu click can come just
+      // before the panel that it opened decides to auto-summarize): auto
+      // mode never replaces it. The panel, which already shows a run
+      // starting, gets the tab's entry back; the run's events follow.
+      resync(tabId, tabStates.get(tabId) ?? null);
+      return;
+    }
     stopActiveRun();
-    await holdRunSlot(tabId, "summary", (signal) => runSummarize(tabId, auto, signal));
+    await holdRunSlot(tabId, "summary", (signal) => runSummarize(tabId, run, signal), run.auto);
   }
 
   /**
@@ -401,9 +590,9 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
    * run) alive, and leaves the stored state current. The caller has already
    * stopped whatever ran before.
    */
-  async function holdRunSlot(tabId: number, kind: "summary" | "answer", work: (signal: AbortSignal) => Promise<void>): Promise<void> {
+  async function holdRunSlot(tabId: number, kind: "summary" | "answer", work: (signal: AbortSignal) => Promise<void>, auto = false): Promise<void> {
     const abort = new AbortController();
-    const run = { tabId, kind, abort };
+    const run = { tabId, kind, auto, abort };
     activeRun = run;
     const heartbeat = setInterval(persistNow, keepAliveMs);
     try {
@@ -421,7 +610,7 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
     }
   }
 
-  async function runSummarize(tabId: number, auto: boolean, signal: AbortSignal): Promise<void> {
+  async function runSummarize(tabId: number, { auto, selection, selected, url: knownUrl }: RunRequest, signal: AbortSignal): Promise<void> {
     let state: TabSummaryState | null = null;
 
     const post = (event: SummarizeEvent) => {
@@ -454,7 +643,7 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
 
       let url: string;
       try {
-        url = ((await askTab(tabId, { type: "get-page-url" })) as GetPageUrlResponse).url;
+        url = knownUrl ?? ((await askTab(tabId, { type: "get-page-url" })) as GetPageUrlResponse).url;
       } catch {
         // No page to key an entry on; the error only reaches watching panels.
         post({ type: "error", code: "page-unsupported", message: "This page cannot be read." });
@@ -470,6 +659,17 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
       // (another format, say) keeps the questions answered about it.
       const previous = tabStates.get(tabId);
       const samePage = previous !== undefined && urlKey(previous.url) === urlKey(url);
+      if (auto && samePage) {
+        // Auto mode summarizes only a page the tab holds nothing for; one it
+        // does (a selection summary the reader asked for, finished as the
+        // panel was deciding) stays, and the panel gets it back.
+        resync(tabId, previous);
+        return;
+      }
+
+      // A selection run's text was read (and found long enough) in startRun.
+      let article: ExtractedArticle | undefined = selection ? selected : undefined;
+
       const chat = samePage ? (previous.chat ?? []).filter((turn) => turn.status === "done") : [];
       if (samePage && previous.status.kind === "done") {
         // Stopping this run, or a restart during it, puts the finished summary and its thread back.
@@ -478,27 +678,32 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
         replacedStates.delete(tabId);
       }
       state = { url, status: { kind: "running", phase: "extracting" }, title: "", truncated: false, markdown: "", auto, chat };
+      if (selection) {
+        state.source = "selection";
+      }
       tabStates.set(tabId, state);
       persistNow();
       if (previous && !samePage) {
         // The panel keeps a thread across a re-summarize; another page's thread must go.
         post({ type: "chat-cleared" });
       }
-      post({ type: "phase", phase: "extracting", auto });
+      post(selection ? { type: "phase", phase: "extracting", auto, source: "selection" } : { type: "phase", phase: "extracting", auto });
 
-      let extracted: ExtractArticleResponse;
-      try {
-        extracted = await extractFromTab(tabId);
-      } catch {
-        fail("page-unsupported", "This page cannot be read.");
-        return;
-      }
-      if (!extracted?.ok) {
-        fail("no-content", "No readable article text found on this page.");
-        return;
+      if (!article) {
+        let extracted: ExtractArticleResponse;
+        try {
+          extracted = await extractFromTab(tabId);
+        } catch {
+          fail("page-unsupported", "This page cannot be read.");
+          return;
+        }
+        if (!extracted?.ok) {
+          fail("no-content", "No readable article text found on this page.");
+          return;
+        }
+        article = extracted.article;
       }
 
-      const article = extracted.article;
       const engine = createEngine(settings);
       // Summarizing starts before the budget is known: asking the runtime for
       // its context can load the model, which belongs to this phase.
@@ -540,6 +745,7 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
           ...style,
           maxWords: settings.maxWords,
           plan,
+          ...(selection ? { source: "selection" as const } : {}),
           onProgress: (progress) => {
             write((entry) => {
               entry.status = { kind: "running", phase: "summarizing", progress };
@@ -672,7 +878,9 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
       }
       const plan = planAnswer({
         text: article.text,
-        summary: entry.markdown,
+        // An excerpted page goes with its summary, as the summary of the
+        // whole page; a selection's summary is not that, so it stays out.
+        summary: entry.source === "selection" ? "" : entry.markdown,
         history,
         question,
         contextTokens,

@@ -306,15 +306,43 @@ h2 {
 
 /* ---- Controls ---- */
 
+/* The format menu and Summarize keep their row whatever else shows; the
+   menu's 100px basis keeps it beside Summarize down to a 320px panel. */
 .controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: end;
   gap: 10px;
 }
 
 .inline-field {
-  flex: 1;
+  flex: 1 1 100px;
   min-width: 0;
+}
+
+/* The line under the controls: the run's status on the left, "Summarize
+   selection" on the right. It takes no space while both are hidden. */
+.run-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  /* The button's height, so the status and the button take turns without moving the card. */
+  min-height: 30px;
+}
+
+.run-row:not(:has(> :not([hidden]))) {
+  display: none;
+}
+
+#selection-button {
+  flex: none;
+  margin-left: auto;
+}
+
+/* Disabled the way the primary is (outlined, muted text), so the pair reads alike. */
+#selection-button:disabled {
+  color: var(--muted);
+  opacity: 1;
 }
 
 /* A long preset name ends in an ellipsis instead of a cut-off word. */
@@ -386,6 +414,10 @@ button.primary:disabled {
   color: var(--muted);
 }
 
+.run-status.error {
+  color: var(--down);
+}
+
 /* ---- Summary output ---- */
 
 .summary {
@@ -453,6 +485,12 @@ button.primary:disabled {
   letter-spacing: 0;
   text-transform: none;
   color: var(--ink);
+  margin: 0 0 8px;
+}
+
+/* "From your selection": a micro-label above a selection's summary. */
+.summary .summary-source {
+  display: block;
   margin: 0 0 8px;
 }
 

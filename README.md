@@ -27,6 +27,7 @@ Everything here runs on hardware you control:
 - **Fits your model.** The article budget follows the context length the runtime has loaded (Ollama, LM Studio, and oMLX report it); runtimes that do not report one get a conservative default.
 - **Reads long pages in full.** A page too long for one pass is summarized in parts (up to 8), and the notes from each part are combined into one summary.
 - **Ask about the page.** After a summary, ask your own question or start from Key numbers, Main criticisms, or Action items. Answers come from the page's text only, on the same local model; a long page is answered from the summary and the passages that best match the question.
+- **Summarize a selection.** Select text and pick **Summarize selection** from the right-click menu or the panel. **Summarize page** in the right-click menu summarizes the page without opening the panel first.
 - **Your format.** Bullet points, a structured executive summary (bold takeaway, then short paragraphs), or a TL;DR one-liner, with a configurable length cap - plus a small comparison table when the article calls for one.
 - **Your own presets.** Save instructions you use often ("Explain simply", "3 bullets for Slack") in settings and pick them from the format menu.
 - **Auto mode.** An optional switch summarizes each page as you browse while the panel is open.

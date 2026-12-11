@@ -105,6 +105,10 @@ A model that cannot be reached says what to start or install, with the command i
 The summary sits in one card (`.summary`: hairline border, 10px radius, surface fill) and wraps anywhere, so a long URL or identifier never widens the panel.
 Before a summary exists, the card's empty state holds the glyph and one short line of guidance; while a run is working, the glyph's lines condense in turn.
 
+While the tab has a selection of at least 80 characters and nothing runs, a quiet "Summarize selection" button sits at the right of the status line under the controls (the run's status takes its place while a summary runs), so the format menu and Summarize never move at any width; the line keeps the button's height whenever it shows, so the two take turns without moving the card. A selection too short to summarize is said there too, in the error color, and changes nothing else.
+It hides while a summary is written.
+A summary of a selection opens with a muted mono "From your selection" micro-label above its title, and its status line reads "Reading selection…".
+
 ### The conversation
 
 Under a finished summary, a second card holds the questions asked about the page: an "Ask about this page" micro-label, the thread, and the question box.
@@ -127,4 +131,4 @@ Presets save with the rest of the form: an empty name or instructions blocks Sav
 
 ### Reference
 
-`packages/extension/panel/panel.css`, with the pure view modules beside it (`status-view.ts`, `auto.ts`, `tab-stream.ts`, `chat-view.ts`, `presets-view.ts`, `markdown.ts`).
+`packages/extension/panel/panel.css`, with the pure view modules beside it (`status-view.ts`, `auto.ts`, `tab-stream.ts`, `chat-view.ts`, `presets-view.ts`, `selection-view.ts`, `markdown.ts`).
