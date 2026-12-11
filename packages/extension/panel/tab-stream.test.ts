@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SummarizePortEvent, TabSummaryState } from "@offline-tldr/shared";
-import { applyRunEvent, createTabStream, emptyView, runStatusText, viewFromState, type RunView } from "./tab-stream";
+import { applyRunEvent, awaitingSummary, createTabStream, emptyView, runStatusText, viewFromState, type RunView } from "./tab-stream";
 
 function snapshot(tabId: number, watchId: number, state: TabSummaryState | null = null): SummarizePortEvent {
   return { type: "tab-state", tabId, watchId, state };
@@ -141,6 +141,16 @@ describe("runStatusText", () => {
     expect(runStatusText("extracting")).toBe("Reading page…");
     expect(runStatusText("summarizing")).toBe("Summarizing…");
     expect(runStatusText("summarizing", { kind: "part", part: 2, parts: 4 })).toBe("Summarizing part 2 of 4…");
+    expect(runStatusText("summarizing", { kind: "condense", group: 1, groups: 3 })).toBe("Condensing notes 1 of 3…");
     expect(runStatusText("summarizing", { kind: "combine", parts: 4 })).toBe("Combining 4 parts…");
+  });
+});
+
+describe("awaitingSummary", () => {
+  it("holds while a run is on and nothing has streamed", () => {
+    const titled: RunView = { ...emptyView(), running: true, title: "T", truncated: true };
+    expect(awaitingSummary(titled)).toBe(true);
+    expect(awaitingSummary({ ...titled, markdown: "- first" })).toBe(false);
+    expect(awaitingSummary({ ...titled, running: false })).toBe(false);
   });
 });

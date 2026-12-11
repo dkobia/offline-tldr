@@ -54,6 +54,16 @@ export function applyRunEvent(view: RunView, event: SummarizeEvent): RunView {
   }
 }
 
+/**
+ * Whether the summary card should show the working glyph under the title: a
+ * run is on and nothing has streamed yet. A long page spends most of its run
+ * here (the notes passes stream nothing), and a stop in this state leaves no
+ * summary, so the card goes back to its resting placeholder.
+ */
+export function awaitingSummary(view: RunView): boolean {
+  return view.running && view.markdown.length === 0;
+}
+
 /** The run status line: the phase, and for a long page which pass it is on. */
 export function runStatusText(phase: "extracting" | "summarizing", progress?: SummarizeProgress): string {
   if (phase === "extracting") {
@@ -64,6 +74,8 @@ export function runStatusText(phase: "extracting" | "summarizing", progress?: Su
       return "Summarizing…";
     case "part":
       return `Summarizing part ${progress.part} of ${progress.parts}…`;
+    case "condense":
+      return `Condensing notes ${progress.group} of ${progress.groups}…`;
     case "combine":
       return `Combining ${progress.parts} parts…`;
   }

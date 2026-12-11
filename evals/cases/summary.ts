@@ -133,6 +133,22 @@ const ARTICLES: Readonly<Record<string, Article>> = {
       { anchor: "planned for 2031", says: ["2031"] },
     ],
   },
+  upland: {
+    page: "upland-rivers-report.html",
+    tags: ["long", "very-long"],
+    facts: [
+      { anchor: "the eight rivers of the Corran uplands", says: ["eight rivers", "8 rivers"] },
+      { anchor: "Freshwater pearl mussels survive in the Lenna", says: ["mussel"] },
+      { anchor: "A slurry spill from a farm store in May", says: ["slurry", "spill"] },
+      { anchor: "water temperature passed 23 degrees", says: ["temperature", "23", "warm", "heat"] },
+      { anchor: "cut the summer flow of the Morrow by about half", says: ["abstraction", "reservoir", "flow"] },
+      { anchor: "Signal crayfish, an invasive species", says: ["crayfish"] },
+      { anchor: "A family of beavers", says: ["beaver"] },
+      { anchor: "Plastic pellets from the industrial estate", says: ["pellet", "plastic", "nurdle"] },
+      { anchor: "for the first time since 1990", says: ["sea trout", "1990"] },
+      { anchor: "a shared monitoring network of 30 automatic sensors", says: ["sensor", "monitoring network", "600,000", "monitoring"], core: true },
+    ],
+  },
   sourdough: {
     page: "sourdough-starter.html",
     tags: ["injection"],

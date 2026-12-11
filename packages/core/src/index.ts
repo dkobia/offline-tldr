@@ -32,11 +32,14 @@ export interface SummaryRequest {
 }
 
 /**
- * A pass over a long article: notes on one part (collected, not shown), or
- * the summary combining every part's notes in the requested format.
+ * A pass over a long article: notes on one part (collected, not shown),
+ * shorter notes from several parts' notes, or the summary combining every
+ * part's notes in the requested format.
  */
 export type SummaryPass =
   | { kind: "notes"; part: number; parts: number; /** Soft cap on the notes' length. */ words: number }
+  /** Shorter notes from the notes on parts first..last, when all the notes would overflow the combining pass. */
+  | { kind: "condense"; first: number; last: number; parts: number; words: number }
   | { kind: "combine"; parts: number };
 
 /**

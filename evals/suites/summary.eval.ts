@@ -30,7 +30,7 @@ const MAX_WORDS = DEFAULT_SETTINGS.maxWords;
 
 export default defineSuite<SummaryInput, SummaryOutput, SummaryExpected>({
   name: "summary",
-  description: `Summaries of authored articles (narrative, comparative, technical, German, French, two long reports, a prompt injection, a short notice) in all three formats at the default ${MAX_WORDS}-word cap, through the extension's engine client. Measures the shape each format asks for, length, language, key facts, chatter, leaked reasoning, invented numbers, and injection resistance.`,
+  description: `Summaries of authored articles (narrative, comparative, technical, German, French, two long reports, a very long regional report, a prompt injection, a short notice) in all three formats at the default ${MAX_WORDS}-word cap, through the extension's engine client. Measures the shape each format asks for, length, language, key facts, chatter, leaked reasoning, invented numbers, and injection resistance.`,
   usesModel: true,
   cases: summaryCases,
   async run(input, { target, fetch, signal }) {

@@ -4,10 +4,12 @@
 // not streamed), and one last request combines the notes into the summary
 // in the user's format, which is the only pass that streams.
 //
-// Every run is bounded: at most MAX_PARTS + 1 model calls. Instead of
-// reducing notes again when they overflow, each part's notes get an even
-// share of the combining pass's budget and are trimmed to it, so the joined
-// notes always fit and no part drops out of the summary.
+// Notes that fit the combining pass go in whole. When they do not (a small
+// model often writes more than the notes prompt asks for), they are grouped
+// into a few condensing passes first, each shrinking a run of parts' notes
+// to an even share of the combining pass; only a condensed group that still
+// runs over is trimmed. Every run is bounded: at most 2 * MAX_PARTS + 1
+// model calls, and every pass fits the model's context.
 
 import type { ExtractedArticle, SummarizationEngine, SummaryFormat } from "./index";
 import { fitLines, fitToBudget, MAX_PARTS, planBudget, splitIntoParts } from "./chunk";
@@ -55,8 +57,10 @@ export type SummaryPlan =
       partOutputTokens: number;
       /** Words each part's notes are asked to stay under. */
       noteWords: number;
-      /** Characters each part's notes are trimmed to, so the joined notes fit the combining pass. */
-      noteChars: number;
+      /** Characters a notes or condensing pass may be given: a part, or a group of notes. */
+      partChars: number;
+      /** Characters of notes the combining pass can take. */
+      combineChars: number;
     };
 
 export function planSummary({ text, contextTokens, maxWords, reasoning = true }: SummaryPlanInput): SummaryPlan {
@@ -84,10 +88,8 @@ export function planSummary({ text, contextTokens, maxWords, reasoning = true }:
     all = splitIntoParts(text, partChars, { fill: true });
   }
   const parts = all.slice(0, MAX_PARTS);
-  const labels = parts.reduce((sum, _, index) => sum + partLabel(index + 1, parts.length).length, 0);
-  const separators = (parts.length - 1) * 2;
-  const noteChars = Math.floor((final.inputChars - labels - separators) / parts.length);
-  const noteWords = Math.min(MAX_NOTE_WORDS, Math.max(MIN_NOTE_WORDS, Math.floor(noteChars / NOTE_CHARS_PER_WORD)));
+  const labels = parts.map((_, index) => notesLabel(index + 1, index + 1, parts.length));
+  const noteWords = wordsFor(evenShare(final.inputChars, labels));
   return {
     kind: "parts",
     parts,
@@ -95,7 +97,8 @@ export function planSummary({ text, contextTokens, maxWords, reasoning = true }:
     outputTokens: final.outputTokens,
     partOutputTokens: notes.outputTokens,
     noteWords,
-    noteChars,
+    partChars,
+    combineChars: final.inputChars,
   };
 }
 
@@ -104,8 +107,11 @@ export function sentText(plan: SummaryPlan): string {
   return plan.kind === "single" ? plan.text : plan.parts.join("\n\n");
 }
 
-/** Where a long run is: a part's notes, or the combining pass. */
-export type SummaryProgress = { kind: "part"; part: number; parts: number } | { kind: "combine"; parts: number };
+/** Where a long run is: a part's notes, condensing a group of notes, or the combining pass. */
+export type SummaryProgress =
+  | { kind: "part"; part: number; parts: number }
+  | { kind: "condense"; group: number; groups: number }
+  | { kind: "combine"; parts: number };
 
 export interface SummaryRun {
   /** The article; its text is replaced by the plan's for each pass. */
@@ -131,39 +137,48 @@ export async function* runSummary(engine: SummarizationEngine, run: SummaryRun, 
   }
 
   const total = plan.parts.length;
-  const notes: string[] = [];
+  // Each part's notes, labeled, as one block with no blank line inside, so
+  // grouping keeps a block whole; a block never exceeds what one pass takes.
+  let blocks: { first: number; last: number; text: string }[] = [];
   for (const [index, text] of plan.parts.entries()) {
     if (signal?.aborted) {
       return;
     }
     const part = index + 1;
     onProgress?.({ kind: "part", part, parts: total });
-    let written = "";
-    for await (const chunk of engine.summarize(
-      {
-        article: { ...article, text },
-        format,
-        maxWords,
-        maxOutputTokens: plan.partOutputTokens,
-        pass: { kind: "notes", part, parts: total, words: plan.noteWords },
-      },
-      signal,
-    )) {
-      written += chunk;
-    }
-    const trimmed = fitLines(written.trim(), plan.noteChars).text.trim();
-    if (trimmed.length > 0) {
-      notes.push(`${partLabel(part, total)}${trimmed}`);
+    const written = await collect(
+      engine.summarize(
+        {
+          article: { ...article, text },
+          format,
+          maxWords,
+          maxOutputTokens: plan.partOutputTokens,
+          pass: { kind: "notes", part, parts: total, words: plan.noteWords },
+        },
+        signal,
+      ),
+    );
+    const label = notesLabel(part, part, total);
+    const notes = fitLines(compact(written), plan.partChars - label.length).text;
+    if (notes.length > 0) {
+      blocks.push({ first: part, last: part, text: `${label}${notes}` });
     }
   }
-  if (signal?.aborted || notes.length === 0) {
+  if (signal?.aborted || blocks.length === 0) {
     return;
+  }
+
+  if (joinedLength(blocks) > plan.combineChars) {
+    blocks = await condense(blocks);
+    if (signal?.aborted || blocks.length === 0) {
+      return;
+    }
   }
 
   onProgress?.({ kind: "combine", parts: total });
   yield* engine.summarize(
     {
-      article: { ...article, text: notes.join("\n\n") },
+      article: { ...article, text: blocks.map((block) => block.text).join("\n\n") },
       format,
       maxWords,
       maxOutputTokens: plan.outputTokens,
@@ -171,8 +186,88 @@ export async function* runSummary(engine: SummarizationEngine, run: SummaryRun, 
     },
     signal,
   );
+
+  /**
+   * Shrinks notes that overflow the combining pass: consecutive blocks are
+   * grouped into passes that each fit, every group is rewritten as shorter
+   * notes within an even share of the combining pass, and a group that
+   * still runs over is trimmed to its share as the last resort.
+   */
+  async function condense(notes: typeof blocks): Promise<typeof blocks> {
+    if (plan.kind !== "parts") {
+      return notes;
+    }
+    const grouped = splitIntoParts(notes.map((block) => block.text).join("\n\n"), plan.partChars);
+    const groups: (typeof blocks)[] = [];
+    let next = 0;
+    for (const group of grouped) {
+      const count = group.split("\n\n").length;
+      groups.push(notes.slice(next, next + count));
+      next += count;
+    }
+    const labels = groups.map((group) => notesLabel(group[0]?.first ?? 1, group.at(-1)?.last ?? total, total));
+    const share = evenShare(plan.combineChars, labels);
+    const condensed: typeof blocks = [];
+    for (const [index, group] of groups.entries()) {
+      if (signal?.aborted) {
+        return [];
+      }
+      onProgress?.({ kind: "condense", group: index + 1, groups: groups.length });
+      const first = group[0]?.first ?? 1;
+      const last = group.at(-1)?.last ?? total;
+      const written = await collect(
+        engine.summarize(
+          {
+            article: { ...article, text: group.map((block) => block.text).join("\n\n") },
+            format,
+            maxWords,
+            maxOutputTokens: plan.partOutputTokens,
+            pass: { kind: "condense", first, last, parts: total, words: wordsFor(share) },
+          },
+          signal,
+        ),
+      );
+      const label = labels[index] ?? notesLabel(first, last, total);
+      // A condensing pass that writes nothing (a thinking model can spend its
+      // whole output on reasoning) must not take the group's notes with it:
+      // the notes it was given go in instead, trimmed to the group's share.
+      const source = compact(written) || group.map((block) => block.text.slice(block.text.indexOf("\n") + 1)).join("\n");
+      const text = fitLines(source, share).text;
+      if (text.length > 0) {
+        condensed.push({ first, last, text: `${label}${text}` });
+      }
+    }
+    return condensed;
+  }
 }
 
-function partLabel(part: number, parts: number): string {
-  return `Part ${part} of ${parts}:\n`;
+async function collect(stream: AsyncIterable<string>): Promise<string> {
+  let text = "";
+  for await (const chunk of stream) {
+    text += chunk;
+  }
+  return text;
+}
+
+/** Notes as one block: trimmed, blank lines between bullets dropped. */
+function compact(notes: string): string {
+  return notes.trim().replace(/\n\s*\n/g, "\n");
+}
+
+function joinedLength(blocks: readonly { text: string }[]): number {
+  return blocks.reduce((sum, block) => sum + block.text.length, 0) + Math.max(0, blocks.length - 1) * 2;
+}
+
+/** Characters of notes each block may hold so all of them fit a budget, after their labels and the blank lines between them. */
+function evenShare(budget: number, labels: readonly string[]): number {
+  const overhead = labels.reduce((sum, label) => sum + label.length, 0) + Math.max(0, labels.length - 1) * 2;
+  return Math.floor((budget - overhead) / Math.max(1, labels.length));
+}
+
+function wordsFor(chars: number): number {
+  return Math.min(MAX_NOTE_WORDS, Math.max(MIN_NOTE_WORDS, Math.floor(chars / NOTE_CHARS_PER_WORD)));
+}
+
+function notesLabel(first: number, last: number, parts: number): string {
+  return first === last ? `Part ${first} of ${parts}:\n` : `Parts ${first} to ${last} of ${parts}:\n`;
 }

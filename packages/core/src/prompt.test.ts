@@ -63,9 +63,26 @@ describe("buildPrompt for a long article's passes", () => {
     expect(system).toBe(buildPrompt(baseRequest).system);
     expect(user).toContain("part 2 of 4 of a long article");
     expect(user).toContain("this part only");
-    expect(user).toContain("at most 120 words");
+    expect(user).toContain("at most 5 Markdown bullet points");
+    expect(user).toContain("at most 120 words in all");
+    expect(user).toContain("stated as the text states them");
+    expect(user).toContain("Leave out routine and repeated detail");
     expect(user).toContain("Title: Test Article");
     expect(user).toContain("Article part 2 of 4:\nBody text about a topic.");
+    expect(user).not.toContain("150 words");
+  });
+
+  it("condenses several parts' notes, in order, within the word cap", () => {
+    const { system, user } = buildPrompt({ ...baseRequest, pass: { kind: "condense", first: 3, last: 5, parts: 8, words: 180 } });
+    expect(system).toBe(buildPrompt(baseRequest).system);
+    expect(user).toContain("parts 3 to 5 of a long article of 8 parts, in order");
+    expect(user).toContain("shorter notes");
+    expect(user).toContain("at most 7 Markdown bullet points");
+    expect(user).toContain("at most 180 words in all");
+    expect(user).toContain("stated as the notes state them");
+    const single = buildPrompt({ ...baseRequest, pass: { kind: "condense", first: 4, last: 4, parts: 8, words: 180 } });
+    expect(single.user).toContain("taken from part 4 of a long article of 8 parts");
+    expect(user).toContain("Notes:\nBody text about a topic.");
     expect(user).not.toContain("150 words");
   });
 

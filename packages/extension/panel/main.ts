@@ -23,7 +23,7 @@ import {
 } from "@offline-tldr/shared";
 import { DEFAULT_ENDPOINTS, ENGINE_LABELS, acceptsApiKey, availableEngines, defaultSettings, isLocalEndpoint, isServerEngine, normalizeSettings } from "../lib/settings";
 import { createAutoRun } from "./auto";
-import { applyRunEvent, createTabStream, emptyView, runStatusText, viewFromState, type RunView } from "./tab-stream";
+import { applyRunEvent, awaitingSummary, createTabStream, emptyView, runStatusText, viewFromState, type RunView } from "./tab-stream";
 import { describeStatusShort, effectiveStatus, statusView, type DownloadState } from "./status-view";
 import { renderMarkdown } from "./markdown";
 import type { PlatformPort } from "../platform/types";
@@ -665,7 +665,9 @@ function renderSummary(): void {
     note.textContent = "Long page: the summary covers the beginning of the article.";
     el.summaryOutput.append(note);
   }
-  el.summaryOutput.append(renderMarkdown(view.markdown, document));
+  // Until the first words stream, the working glyph stays under the title;
+  // finishRunUi swaps it for the resting placeholder if the run ends empty.
+  el.summaryOutput.append(awaitingSummary(view) ? emptyState(true) : renderMarkdown(view.markdown, document));
 }
 
 function renderCopyAction(): void {

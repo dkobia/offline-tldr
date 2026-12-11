@@ -434,6 +434,54 @@
           "body": "data: {\"id\":\"chatcmpl-h9xsjhwgqvq2642di7wjbx\",\"object\":\"chat.completion.chunk\",\"created\":1796901432,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"The notes app uses vector clocks and a three-way merge to resolve offline edits, creating conflict copies for concurrent paragraph changes while employing last-writer-wins for metadata and tombstones to manage deletions.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-h9xsjhwgqvq2642di7wjbx\",\"object\":\"chat.completion.chunk\",\"created\":1796901432,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
         }
       ]
+    },
+    "upland/bullets": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 6c82533d05314cab": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-wa65c7s4z67lvqsyvg00x\",\"object\":\"chat.completion.chunk\",\"created\":1796991816,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* The report synthesizes surveys from eight rivers in the Corran uplands to establish a unified catchment plan.\\n* **Lenna River:** Only two old freshwater pearl mussels were found, and no breeding occurred.\\n* **Dowan River:** A slurry spill in May killed fish over 3km, with recovery still incomplete.\\n* **Kell River:** Invasive signal crayfish have spread 4km upstream, and native white-clawed crayfish are absent.\\n* **Brannock River:** Beaver dams on the headwaters have created pools with higher invertebrate and young fish populations.\\n* **Tully River:** Industrial estate runoff resulted in plastic pellets being found at every site downstream.\\n* **Senn River:** Sea trout returned to spawn for the first time since 1990 following a new fish pass.\\n* **Catchment Plan:** The primary recommendation is a £600,000 monitoring network of 30 automatic sensors over five years.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-wa65c7s4z67lvqsyvg00x\",\"object\":\"chat.completion.chunk\",\"created\":1796991816,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "upland/executive": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 7b7a213b2c25732a": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-0j8wp3n3aqmsob3uhkku06s\",\"object\":\"chat.completion.chunk\",\"created\":1796991874,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"**The primary recommendation for the Corran Uplands is the establishment of a shared monitoring network consisting of 30 automatic sensors across eight rivers to provide real-time data on water spills, temperature fluctuations, and low flow conditions.**\\n\\nThe report details surveys conducted across eight rivers (the Lenna, Dowan, Ashby, Morrow, Kell, Brannock, Tully, Senn, and others) to assess habitat quality and water conditions. Key findings include the presence of invasive signal crayfish in the Kell, a slurry spill impact on the Dowan, and high water temperatures on the Ashby.\\n\\nThe report highlights both ecological successes and challenges:\\n*   **Successes:** Beaver-built dams on the Brannock have improved invertebrate and fish habitats, and a new fish pass has enabled sea trout to return to the upper Senn for the first time since 1990.\\n*   **Challenges:** The Lenna's freshwater pearl mussel population is not breeding, and industrial pollution was identified in the Tully.\\n\\nThe trusts plan to propose a £600,000 five-year monitoring project to the regional water board in March.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-0j8wp3n3aqmsob3uhkku06s\",\"object\":\"chat.completion.chunk\",\"created\":1796991874,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "upland/one-liner": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 23c2ce4fab4defc9": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-rh8d2ni6ypmf82mjbt9tbn\",\"object\":\"chat.completion.chunk\",\"created\":1796991931,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"The report summarizes surveys of eight rivers in the Corran uplands and recommends establishing a shared monitoring network of 30 automatic sensors to track water quality, heat, and low flows across the catchment.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-rh8d2ni6ypmf82mjbt9tbn\",\"object\":\"chat.completion.chunk\",\"created\":1796991931,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
     }
   }
 }

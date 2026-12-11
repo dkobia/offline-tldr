@@ -38,7 +38,7 @@
     - Engines implement core's `SummarizationEngine` contract; the extension owns the concrete clients (the two HTTP clients and the built-in model's).
     - The built-in model is the default where the browser has one (`defaultSettings` in `lib/settings.ts`), and a saved engine choice is never overridden.
       `isServerEngine` is the one rule for which settings apply.
-    - A long page is summarized in parts (`planSummary` and `runSummary` in `packages/core/src/summarize.ts`): at most `MAX_PARTS` notes passes and one combining pass, each part's notes trimmed to an even share of the combining pass, so every run is bounded.
+    - A long page is summarized in parts (`planSummary` and `runSummary` in `packages/core/src/summarize.ts`): at most `MAX_PARTS` notes passes, condensing passes only when the notes overflow the combining pass (at most one per part), then one combining pass, so every run is bounded and no part's notes are cut from the end unread.
     - An article that fits sends exactly the single-pass request it sent before, so its recordings stay valid.
     - `EngineClient.reasoning` decides whether thinking headroom is reserved; the built-in model does not think and gets the page its window can hold.
     - Errors from a runtime (unreachable, wrong model, context too small, a quota error from the built-in model) reach the user as plain words that say what to do next, and a cancelled or superseded run never writes its result into the panel.

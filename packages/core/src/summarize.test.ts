@@ -62,12 +62,12 @@ describe("planSummary", () => {
     expect(sentText(plan)).toBe(text);
   });
 
-  it("gives every part's notes a share that keeps the joined notes inside the combining pass", () => {
+  it("asks each part for notes that would fit the combining pass together", () => {
     const plan = planSummary({ text: article(80), contextTokens: 8192, maxWords: 150 });
     if (plan.kind !== "parts") throw new Error("expected parts");
     const final = planBudget({ contextTokens: 8192, maxWords: 150 });
-    const labels = plan.parts.length * `Part ${plan.parts.length} of ${plan.parts.length}:\n`.length;
-    expect(plan.noteChars * plan.parts.length + labels + (plan.parts.length - 1) * 2).toBeLessThanOrEqual(final.inputChars);
+    expect(plan.combineChars).toBe(final.inputChars);
+    expect(plan.noteWords * 7 * plan.parts.length).toBeLessThanOrEqual(final.inputChars);
     expect(plan.noteWords).toBeGreaterThanOrEqual(MIN_NOTE_WORDS);
     expect(plan.noteWords).toBeLessThanOrEqual(MAX_NOTE_WORDS);
   });
@@ -179,21 +179,101 @@ describe("runSummary", () => {
     expect(combine.article.text).toBe(long.parts.map((_, i) => `Part ${i + 1} of ${n}:\n- note ${i + 1}`).join("\n\n"));
   });
 
-  it("trims notes that run over their share on a line boundary", async () => {
+  it("passes notes that fit the combining pass in whole, with no condensing", async () => {
+    const long = plan();
+    if (long.kind !== "parts") throw new Error("expected parts");
+    // Over the per-part ask, but all of it together still fits the combining pass.
+    const share = Math.floor(long.combineChars / long.parts.length);
+    const notes = `- ${"n".repeat(Math.floor(share * 0.9))}\n\n- last fact`;
+    const engine = new FakeEngine((request) => (request.pass?.kind === "notes" ? [notes] : ["ok"]));
+    const progress: SummaryProgress[] = [];
+    await collect(runSummary(engine, { ...meta, plan: long, onProgress: (p) => progress.push(p) }));
+    expect(progress.some((p) => p.kind === "condense")).toBe(false);
+    const combine = engine.requests.at(-1)!;
+    expect(combine.pass?.kind).toBe("combine");
+    // Blank lines inside a part's notes are dropped; every last line arrives.
+    expect(combine.article.text.split("- last fact")).toHaveLength(long.parts.length + 1);
+    expect(combine.article.text.length).toBeLessThanOrEqual(long.combineChars);
+  });
+
+  it("condenses notes that overflow the combining pass, in groups that keep every part", async () => {
+    const long = plan();
+    if (long.kind !== "parts") throw new Error("expected parts");
+    const n = long.parts.length;
+    // Every part's notes run to twice its share, with the part's last fact at the end.
+    const share = Math.floor(long.combineChars / n);
+    const engine = new FakeEngine((request) => {
+      if (request.pass?.kind === "notes") {
+        return [`${Array.from({ length: Math.ceil((share * 2) / 100) }, () => `- ${"n".repeat(97)}`).join("\n")}\n- last fact of part ${request.pass.part}`];
+      }
+      if (request.pass?.kind === "condense") {
+        return [`- condensed ${request.pass.first} to ${request.pass.last}`];
+      }
+      return ["Final"];
+    });
+    const progress: SummaryProgress[] = [];
+    const text = await collect(runSummary(engine, { ...meta, plan: long, onProgress: (p) => progress.push(p) }));
+    expect(text).toBe("Final");
+
+    const condense = engine.requests.filter((request) => request.pass?.kind === "condense");
+    expect(condense.length).toBeGreaterThan(1);
+    expect(condense.length).toBeLessThanOrEqual(n);
+    // Each group fits one pass, and the groups cover every part, in order, with its last fact.
+    const covered: number[] = [];
+    for (const request of condense) {
+      if (request.pass?.kind !== "condense") throw new Error("expected condense");
+      expect(request.article.text.length).toBeLessThanOrEqual(long.partChars);
+      expect(request.maxOutputTokens).toBe(long.partOutputTokens);
+      for (let part = request.pass.first; part <= request.pass.last; part += 1) {
+        covered.push(part);
+        expect(request.article.text).toContain(`- last fact of part ${part}`);
+      }
+    }
+    expect(covered).toEqual(Array.from({ length: n }, (_, i) => i + 1));
+    expect(progress.filter((p) => p.kind === "condense")).toEqual(condense.map((_, i) => ({ kind: "condense", group: i + 1, groups: condense.length })));
+    expect(progress.at(-1)).toEqual({ kind: "combine", parts: n });
+
+    const combine = engine.requests.at(-1)!;
+    expect(combine.article.text.length).toBeLessThanOrEqual(long.combineChars);
+    expect(combine.article.text).toMatch(/^Parts? 1 (to \d+ )?of \d+:\n- condensed 1 to/);
+  });
+
+  it("keeps a group's own notes, trimmed, when its condensing pass writes nothing", async () => {
+    const long = plan();
+    if (long.kind !== "parts") throw new Error("expected parts");
+    const share = Math.floor(long.combineChars / long.parts.length);
+    const engine = new FakeEngine((request) => {
+      if (request.pass?.kind === "notes") {
+        return [`- first fact of part ${request.pass.part}\n${Array.from({ length: Math.ceil((share * 2) / 100) }, () => `- ${"n".repeat(97)}`).join("\n")}`];
+      }
+      return request.pass?.kind === "condense" ? [] : ["Final"];
+    });
+    expect(await collect(runSummary(engine, { ...meta, plan: long }))).toBe("Final");
+    expect(engine.requests.some((request) => request.pass?.kind === "condense")).toBe(true);
+    const combine = engine.requests.at(-1)!;
+    expect(combine.pass?.kind).toBe("combine");
+    expect(combine.article.text.length).toBeLessThanOrEqual(long.combineChars);
+    for (let part = 1; part <= long.parts.length; part += 1) {
+      expect(combine.article.text).toContain(`- first fact of part ${part}`);
+    }
+    // The fallback drops each block's own label: a group carries one label, after a blank line.
+    expect(combine.article.text).not.toMatch(/[^\n]\nParts? \d+ (to \d+ )?of \d+:\n/);
+  });
+
+  it("trims a condensed group that still overflows its share, so the combining pass fits", async () => {
     const long = plan();
     if (long.kind !== "parts") throw new Error("expected parts");
     const line = `- ${"n".repeat(98)}`;
-    const engine = new FakeEngine((request) => (request.pass?.kind === "notes" ? [Array.from({ length: 200 }, () => line).join("\n")] : ["ok"]));
+    const engine = new FakeEngine((request) =>
+      request.pass?.kind === "combine" ? ["ok"] : [Array.from({ length: 400 }, () => line).join("\n")],
+    );
     await collect(runSummary(engine, { ...meta, plan: long }));
     const combine = engine.requests.at(-1)!;
-    const sections = combine.article.text.split("\n\n");
-    expect(sections).toHaveLength(long.parts.length);
-    for (const section of sections) {
-      const notes = section.slice(section.indexOf("\n") + 1);
-      expect(notes.length).toBeLessThanOrEqual(long.noteChars);
-      expect(notes.split("\n").every((entry) => entry === line)).toBe(true);
+    expect(combine.pass?.kind).toBe("combine");
+    expect(combine.article.text.length).toBeLessThanOrEqual(long.combineChars);
+    for (const section of combine.article.text.split("\n\n")) {
+      expect(section.split("\n").slice(1).every((entry) => entry === line)).toBe(true);
     }
-    expect(combine.article.text.length).toBeLessThanOrEqual(planBudget({ contextTokens: 8192, maxWords: 150 }).inputChars);
   });
 
   it("leaves out parts whose notes came back empty", async () => {
