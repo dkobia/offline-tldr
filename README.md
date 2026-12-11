@@ -29,10 +29,11 @@ Everything here runs on hardware you control:
 - **Ask about the page.** After a summary, ask your own question or start from Key numbers, Main criticisms, or Action items. Answers come from the page's text only, on the same local model; a long page is answered from the summary and the passages that best match the question.
 - **YouTube videos and PDFs.** Summarize a YouTube video from its captions, or a PDF open in Chrome, with the same click. The extension fetches them only then, from the same site as the page, or from your computer for a PDF file (see [PRIVACY.md](PRIVACY.md)). Long PDFs are read up to 300 pages. Firefox's PDF viewer is not supported yet.
 - **Summarize a selection.** Select text and pick **Summarize selection** from the right-click menu or the panel. **Summarize page** in the right-click menu summarizes the page without opening the panel first.
+- **Keyboard shortcut.** Press Alt+Shift+S (Control+Shift+S on a Mac, Alt+Shift+U on a Chromebook) to open the panel and summarize the page. Settings show the keys, and where to change them.
 - **Your format.** Bullet points, a structured executive summary (bold takeaway, then short paragraphs), or a TL;DR one-liner, with a configurable length cap - plus a small comparison table when the article calls for one.
 - **Your own presets.** Save instructions you use often ("Explain simply", "3 bullets for Slack", "Key moments" for a video) in settings and pick them from the format menu.
 - **Your language.** Summaries follow the page's language, or one you pick in settings (20 languages). Chrome's built-in model writes only a few of them; the panel says when to try a local server.
-- **Auto mode.** An optional switch summarizes each page as you browse while the panel is open.
+- **Auto mode.** An optional switch summarizes each page as you browse while the panel is open. Skip the sites you choose (webmail, dashboards), or run it only on some, from settings or one click in the panel. Each choice keeps its own list.
 - **Per-tab memory.** Each tab keeps its own summary and questions; switching tabs restores them, and a run keeps going if you close the panel.
 
 ## How it works

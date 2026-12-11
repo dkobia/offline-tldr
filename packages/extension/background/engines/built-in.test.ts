@@ -225,7 +225,7 @@ describe("BuiltInEngine", () => {
 describe("createEngineClient", () => {
   it("builds the built-in engine without touching the endpoint", () => {
     const { model } = fakeModel("available");
-    const settings = { engine: "builtin" as const, endpoint: "https://not-local.example", model: "", apiKey: "", format: "bullets" as const, presets: [], maxWords: 150, autoSummarize: false, summaryLanguage: "" };
+    const settings = { engine: "builtin" as const, endpoint: "https://not-local.example", model: "", apiKey: "", format: "bullets" as const, presets: [], maxWords: 150, autoSummarize: false, autoSites: { mode: "except" as const, except: [], only: [] }, summaryLanguage: "" };
     expect(createEngineClient(settings, { builtIn: model })).toBeInstanceOf(BuiltInEngine);
     expect(createEngineClient(settings).name).toBe("builtin");
   });

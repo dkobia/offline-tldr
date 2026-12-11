@@ -15,7 +15,7 @@ Never mix forms.
 packages/
   core/            # pure logic, no browser APIs; extraction, chunking, engine contract
   extension/
-    platform/      # the only files that differ per browser, behind the Platform interface (storage, tabs, menus, the built-in model)
+    platform/      # the only files that differ per browser, behind the Platform interface (storage, tabs, menus, shortcuts, the built-in model)
     background/    # engine configuration, summarization request routing
     content/       # thin: hands the page Document to core's extractor; reads a video's captions or a PDF's bytes on a click
     panel/         # summary view + settings (sidepanel on Chrome, popup on Firefox)
@@ -57,7 +57,7 @@ Load `dist/chrome` via chrome://extensions (Load unpacked) and `dist/firefox` vi
   The engine client (`background/engines/built-in.ts`) and the panel's download button reach the model only through that seam.
 - All inference is local. No code path may send page content, prompts, or metadata to a remote host.
   Engine endpoints are localhost only; adding a permission or host beyond that needs explicit justification.
-  The only requests beyond localhost are two reads the reader starts on a click (Summarize, the menu's "Summarize page", or a question), each made by the content script to the page's own origin, sending nothing of the extension's: a YouTube video's caption track (and, when the page's player data is for an earlier video, the current video's watch page), and a PDF's bytes from the tab's own address.
+  The only requests beyond localhost are two reads the reader starts on a click (Summarize, the menu's "Summarize page", the keyboard shortcut, or a question), each made by the content script to the page's own origin, sending nothing of the extension's: a YouTube video's caption track (and, when the page's player data is for an earlier video, the current video's watch page), and a PDF's bytes from the tab's own address.
   A PDF open from this computer is read from disk, not the network: a web page's content script may not fetch a `file://` URL, so the background loads the tab's own file address itself (`readLocalPdf` in `background/media.ts`).
   Auto mode never makes either (`readMedia` in `content/media.ts` answers `needs-reader`, and the panel asks for the click).
   The browser's built-in model runs inside the browser and needs no permission and no endpoint; the one network activity is Chrome's own download of the model, which the extension never starts silently: the panel offers it, the user clicks, and the background uses only a model that is already there.
@@ -97,6 +97,23 @@ Load `dist/chrome` via chrome://extensions (Load unpacked) and `dist/firefox` vi
 - The right-click menu has two items (`background/context-menu.ts`), created again at every background start; `contextMenus` is the one permission they need.
   "Summarize page" shows on selected text too (a right-click on macOS selects the word under the cursor), and neither is limited by document patterns, which would hide them in about:blank editor frames.
   A click opens the panel (`Platform.openPanel`) synchronously in the click handler, before any await, or the browser drops the user gesture; failing to open it is swallowed, and the run still shows when the panel opens.
+- The keyboard shortcut (`commands` in `manifests/base.json`, the command `summarize-page`; `background/commands.ts`) is the menu's "Summarize page" without the menu: a run the reader asked for, so a video's transcript or a PDF may be read, and auto mode's site rules do not apply.
+  It takes the menu's path in the service (`openPanelAndRun`): the panel opens synchronously in the `Platform.onCommand` handler, before any await, then the run starts on the tab the press came from; a Firefox before 126 says no tab, so the popup opens first and the active tab is asked for after.
+  A second press (or "Summarize page" click) while the reader's own summary of the same page runs on that tab lets it go on rather than starting over (`startPageRun`); another tab, another page, or a selection starts a new run.
+  Its suggested keys are Alt+Shift+S, Control+Shift+S on a Mac (Option+Shift+S types a character there), and Alt+Shift+U on ChromeOS (which opens its status area on Alt+Shift+S); the browser drops a suggestion it or another extension already holds, and settings show the keys it set (`Platform.commandShortcut`, "" for none) and where to change them.
+  No permission is needed.
+- Auto mode runs only where the reader's site rules allow (`Settings.autoSites`: every site but the `except` list, the default with none listed, or only the `only` list).
+  Each mode keeps its own list (`activeSites` reads the mode's), so switching modes never turns the sites a reader kept auto mode off into the only ones it runs on; any other stored shape, one list shared by both modes included, normalizes to the default.
+  A site is a lowercase host without `www.` and covers its subdomains; `normalizeSite` reads a typed URL or host (dropping the scheme, port, and path; `localhost` and IP addresses as written, an IP matching only itself), and `normalizeAutoSites` dedupes, sorts, and caps each list (`MAX_AUTO_SITES`, 200).
+  A rule never names a public suffix, which would cover every site under it: `normalizeSite` refuses one and keeps `www.` when stripping it would leave one (`www.gov.uk` stays as written).
+  `PUBLIC_SUFFIXES` is a short built-in list of common multi-label suffixes, not the whole Public Suffix List (a large dependency); a suffix missing from it can still be typed on purpose.
+  Settings also refuses a single label typed alone (`com`), except `localhost`; an intranet host's own page (`http://wiki/`) can still be added from its quick switch.
+  Sites are stored and matched in ASCII (punycode, as the URL parser gives them) and shown in Unicode (`hostToUnicode` in `lib/punycode.ts`, an RFC 3492 decoder, since browsers have no toUnicode); a label longer than DNS allows, or that decodes to control, bidi, or invisible characters (Unicode's default-ignorable set) or to a script drawn to look like Latin (Cyrillic, Greek, Armenian, Cherokee: the names address bars keep as `xn--`), stays in ASCII, and hover titles add the ASCII form.
+  The rules are pure (`autoSiteRule`, `autoAllowedOn`, `editAutoSites` in `lib/settings.ts`): the panel's auto controller asks `allowedOn` and leaves a ruled-out page unremembered, so turning its site on summarizes it.
+  The background checks an auto run again against the stored rules before it stops anything, after any settings write already queued (`settingsWrites`), so an edit sent just before the run counts; a page with no site (file://) stays the panel's to rule on, and refusing a run never reads or drops the entry of a tab where a summary is running (the reader's, perhaps still starting).
+  The lists change only by an edit (`update-settings` with `autoSites`: a mode, an add or a remove naming its list, or `allow` for a page's host, which drops every rule on the mode's list covering it or adds its site), applied at once over the stored lists, never by a panel's copy of them and never through Save (`formChanges`); a whole `autoSites` sent as a change is ignored.
+  The panel lets auto mode look at the page again only once its edit is stored (`applySiteEdit`), and an add to a full list changes nothing, which the quick switch shows rather than snapping back.
+  The reader's own runs (Summarize, the menu, the shortcut) ignore the rules.
 - An API key for an OpenAI-compatible server (oMLX requires one) is a credential: it lives in `Settings.apiKey` in extension-local storage, goes out only as the bearer token to the configured localhost endpoint, and is never logged or shown unmasked.
   `acceptsApiKey` decides which engines take one; normalization drops it for the others, and switching engines in the form clears it.
 - A video or a PDF is read on the reader's click only, and never in the page's own JavaScript.

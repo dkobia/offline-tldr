@@ -33,7 +33,7 @@ To show the panel's **Summarize selection** button only when it applies, the pag
 
 ## YouTube videos and PDFs
 
-A video page and a PDF have no article text in the page, so the extension fetches it, only when you click **Summarize**, pick **Summarize page** from the right-click menu, or ask a question about it.
+A video page and a PDF have no article text in the page, so the extension fetches it, only when you click **Summarize**, pick **Summarize page** from the right-click menu, press the keyboard shortcut, or ask a question about it.
 Auto mode never fetches either; it shows "Click Summarize to read this video's transcript." or "Click Summarize to read this PDF." instead.
 
 - **YouTube.** On a `youtube.com` video page, the extension asks `youtube.com` for the video's captions, using the caption address the page's own player gives.
@@ -64,7 +64,7 @@ In addition, the address you configure is checked against a list of local hostna
 Two kinds of data are stored locally in your browser profile.
 Neither is uploaded anywhere.
 
-- **Settings.** The selected engine, its localhost address, the model name, the summary format, your presets (their names and instructions), and the length cap. These persist until you change them or remove the extension.
+- **Settings.** The selected engine, its localhost address, the model name, the summary format, your presets (their names and instructions), the length cap, the summary language, and whether auto mode is on with the sites it skips and the sites it runs on (one list for each choice). These persist until you change them or remove the extension.
 - **Summaries and questions.** The summary text for each open tab, and the questions you asked about that page with their answers, kept so that they survive a background restart while your browser is running. A tab's are dropped when it closes, or when the extension next finds it showing another page (when the panel shows that tab, or you summarize or ask there). All of them are cleared when the browser session ends.
 
 Removing the extension deletes both.
@@ -81,6 +81,7 @@ The extension never starts that download on its own, and removing the extension 
 - **`contextMenus`** adds two items to the right-click menu: **Summarize selection** and **Summarize page**. Nothing is read until you click one, and then only what that summary needs.
 - **Access to `localhost` and `127.0.0.1`** lets the extension reach the local inference server you run.
 - Chrome's built-in model needs no permission; the extension uses Chrome's Prompt API, which runs the model inside the browser.
+- The keyboard shortcut needs no permission. Pressing it does what **Summarize page** in the right-click menu does, on the tab you are looking at.
 
 The extension's content script is registered for all sites, because you may ask for a summary of any page you are reading.
 It reads the page's article text, its address, or your selection only when the extension asks it to, and otherwise only counts the characters you have selected.

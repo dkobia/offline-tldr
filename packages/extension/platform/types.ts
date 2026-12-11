@@ -56,6 +56,18 @@ export interface ContextMenuClick {
   selectionText: string | undefined;
 }
 
+/** A press of one of the extension's keyboard shortcuts (the manifest's `commands`). */
+export interface CommandInvocation {
+  /** The command's name in the manifest. */
+  name: string;
+  /**
+   * The tab it was pressed in; undefined outside a tab, or where the
+   * browser does not say (Firefox before 126 passes no tab).
+   */
+  tabId: number | undefined;
+  windowId: number | undefined;
+}
+
 /** Whether the browser's built-in model can be used right now, as the Prompt API reports it. */
 export type BuiltInAvailability = "unavailable" | "downloadable" | "downloading" | "available";
 
@@ -207,10 +219,24 @@ export interface Platform {
   onContextMenuClick(listener: (click: ContextMenuClick) => void): void;
 
   /**
-   * Opens the panel for a tab: Chrome's side panel, Firefox's popup. The
-   * browser allows it only during a user gesture, so call it synchronously in
-   * the gesture's handler (a menu click), before any await. Best effort: a
+   * Opens the panel for a tab: Chrome's side panel, Firefox's popup (over
+   * the focused window, so a tab is not needed there). The browser allows it
+   * only during a user gesture, so call it synchronously in the gesture's
+   * handler (a menu click, a shortcut), before any await. Best effort: a
    * refusal is swallowed, and whatever runs still shows when the panel opens.
    */
-  openPanel(tabId: number, windowId: number | undefined): void;
+  openPanel(tabId: number | undefined, windowId: number | undefined): void;
+
+  /**
+   * Notifies of a press of one of the extension's keyboard shortcuts; the
+   * press is a user gesture, like a menu click. Register at background load.
+   */
+  onCommand(listener: (invocation: CommandInvocation) => void): void;
+
+  /**
+   * The shortcut the browser has set for a command, as the browser writes it
+   * ("Alt+Shift+S", or "⌃⇧S" on a Mac), or "" when none is set: the reader
+   * removed it, or the browser or another extension already had the keys.
+   */
+  commandShortcut(name: string): Promise<string>;
 }

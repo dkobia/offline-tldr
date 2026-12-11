@@ -354,6 +354,74 @@ h2 {
   opacity: 1;
 }
 
+/* The quick switch: auto mode on this page's site, a quiet checkbox in
+   muted ink on the line under the controls. The run's status and "Summarize
+   selection" each take its place while they show; a long site is cut from
+   its start, so the end that names it stays. */
+.auto-site {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 28px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.auto-site:hover {
+  color: var(--ink);
+}
+
+.auto-site input {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--muted);
+  cursor: pointer;
+}
+
+.auto-site-words {
+  display: flex;
+  gap: 0.3em;
+  min-width: 0;
+}
+
+.auto-site-lead {
+  flex: none;
+}
+
+/* A full list stops the switch: it says so after the site, which gives way first. */
+.auto-site-full {
+  flex: none;
+  margin-left: 4px;
+}
+
+.auto-site-full::before {
+  content: "\00b7\00a0";
+}
+
+.auto-site:has(input:disabled) {
+  cursor: default;
+}
+
+.auto-site:has(input:disabled):hover {
+  color: var(--muted);
+}
+
+/* Cut from its start in main.ts (fitSiteName), so no gap opens after "on". */
+.auto-site-name {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.auto-site-name > span {
+  unicode-bidi: isolate;
+}
+
 /* A long preset name ends in an ellipsis instead of a cut-off word. */
 #format-select {
   text-overflow: ellipsis;
@@ -1006,4 +1074,110 @@ input.switch:checked::before {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+/* ---- Where auto mode runs ---- */
+
+/* The mode, the sites in one card (a row each, hairlines between), and the box that adds one. */
+.auto-sites {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.presets-empty,
+.sites-empty {
+  margin: 0;
+  font-size: 12px;
+}
+
+/* About eight rows show; a longer list scrolls inside its card, so 200 sites
+   never stretch settings. Remove buttons stay in the tab order and scroll
+   into view with room for their focus ring. */
+.site-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  max-height: 296px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 8px;
+}
+
+.site-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+}
+
+.site-row:first-child {
+  border-top: none;
+}
+
+/* A site is data: mono, and a long one wraps rather than widening the panel. */
+.site-name {
+  min-width: 0;
+  font: 400 12px/1.4 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.site-row .link-button {
+  flex: none;
+  margin-right: -6px;
+}
+
+.site-add {
+  display: flex;
+  gap: 8px;
+}
+
+.site-add input {
+  flex: 1;
+  min-width: 0;
+}
+
+.site-add button {
+  flex: none;
+}
+
+.site-add input[aria-invalid="true"] {
+  border-color: var(--down);
+}
+
+.field-error[data-tone="muted"] {
+  color: var(--muted);
+}
+
+/* ---- Keyboard shortcut ---- */
+
+.shortcut-row {
+  display: flex;
+}
+
+/* The keys: a small mono chip. */
+.shortcut-keys {
+  font: 500 12px/1.4 var(--font-mono);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 2px 6px;
+}
+
+.shortcut-none {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* The browser's shortcut settings, as an address to copy: browsers do not let a page link to them. */
+.shortcut-address {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+  user-select: all;
 }

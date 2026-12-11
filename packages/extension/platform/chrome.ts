@@ -1,6 +1,6 @@
 import { builtInModelOf } from "./built-in-model";
 import { chromeOffscreenApi, createOffscreenPdfReader } from "./offscreen-pdf";
-import type { ActiveTab, ContextMenuClick, ContextMenuItem, MessageHandler, Platform, PlatformPort } from "./types";
+import type { ActiveTab, CommandInvocation, ContextMenuClick, ContextMenuItem, MessageHandler, Platform, PlatformPort } from "./types";
 
 function wrapPort(port: chrome.runtime.Port): PlatformPort {
   return {
@@ -149,8 +149,22 @@ export const platform: Platform = {
     });
   },
 
-  openPanel(tabId: number): void {
-    // Called before any await, so the click's user gesture still holds.
-    chrome.sidePanel.open({ tabId }).catch(() => {});
+  openPanel(tabId: number | undefined, windowId: number | undefined): void {
+    // Called before any await, so the click's or the shortcut's user gesture still holds.
+    const target = tabId !== undefined ? { tabId } : windowId !== undefined ? { windowId } : null;
+    if (target) {
+      chrome.sidePanel.open(target).catch(() => {});
+    }
+  },
+
+  onCommand(listener: (invocation: CommandInvocation) => void): void {
+    chrome.commands.onCommand.addListener((name, tab) => {
+      listener({ name, tabId: tab?.id, windowId: tab?.windowId });
+    });
+  },
+
+  async commandShortcut(name: string): Promise<string> {
+    const commands = await chrome.commands.getAll();
+    return commands.find((command) => command.name === name)?.shortcut ?? "";
   },
 };

@@ -8,6 +8,8 @@
 import { platform } from "@platform";
 import {
   SUMMARIZE_PORT,
+  type AutoSitesEdit,
+  type AutoSitesMode,
   type EngineKind,
   type EngineStatus,
   type GetActivePageResponse,
@@ -28,7 +30,10 @@ import {
   DEFAULT_ENDPOINTS,
   ENGINE_LABELS,
   acceptsApiKey,
+  activeSites,
+  autoAllowedOn,
   availableEngines,
+  editAutoSites,
   defaultSettings,
   isLocalEndpoint,
   isServerEngine,
@@ -86,7 +91,31 @@ import {
   type MoveDirection,
   type PresetDraft,
 } from "./presets-view";
+import { emptyCard, repaintGuidance } from "./empty-card";
 import { renderMarkdown } from "./markdown";
+import {
+  AUTO_SITES_MODE_LABELS,
+  QUICK_SWITCH_FULL,
+  applySiteEdit,
+  canAddSite,
+  displaySite,
+  emptySitesText,
+  fitFromStart,
+  focusAfterAdd,
+  keptSiteError,
+  newSite,
+  pausedNote,
+  quickSwitch,
+  quickSwitchEdit,
+  quickSwitchShown,
+  removeSiteLabel,
+  shownSites,
+  siteErrorLine,
+  siteTitle,
+  type SiteError,
+} from "./auto-sites-view";
+import { shortcutView } from "./shortcut-view";
+import { COMMAND_SUMMARIZE_PAGE } from "../background/commands";
 import type { PlatformPort } from "../platform/types";
 
 const el = {
@@ -103,6 +132,10 @@ const el = {
   formatSelect: byId<HTMLSelectElement>("format-select"),
   summarizeButton: byId<HTMLButtonElement>("summarize-button"),
   selectionButton: byId<HTMLButtonElement>("selection-button"),
+  autoSite: byId<HTMLLabelElement>("auto-site"),
+  autoSiteInput: byId<HTMLInputElement>("auto-site-input"),
+  autoSiteName: byId<HTMLSpanElement>("auto-site-name"),
+  autoSiteFull: byId<HTMLSpanElement>("auto-site-full"),
   runStatus: byId<HTMLParagraphElement>("run-status"),
   summaryOutput: byId<HTMLElement>("summary-output"),
   chat: byId<HTMLElement>("chat"),
@@ -129,6 +162,16 @@ const el = {
   addPresetButton: byId<HTMLButtonElement>("add-preset-button"),
   presetLimitHint: byId<HTMLSpanElement>("preset-limit-hint"),
   autoSummarizeInput: byId<HTMLInputElement>("auto-summarize-input"),
+  autoSites: byId<HTMLDivElement>("auto-sites"),
+  autoSitesMode: byId<HTMLSelectElement>("auto-sites-mode"),
+  autoSitesEmpty: byId<HTMLParagraphElement>("auto-sites-empty"),
+  autoSitesList: byId<HTMLUListElement>("auto-sites-list"),
+  autoSiteNew: byId<HTMLInputElement>("auto-site-new"),
+  addSiteButton: byId<HTMLButtonElement>("add-site-button"),
+  autoSiteError: byId<HTMLSpanElement>("auto-site-error"),
+  shortcutKeys: byId<HTMLElement>("shortcut-keys"),
+  shortcutNone: byId<HTMLSpanElement>("shortcut-none"),
+  shortcutHint: byId<HTMLSpanElement>("shortcut-hint"),
   testConnectionButton: byId<HTMLButtonElement>("test-connection-button"),
   saveSettingsButton: byId<HTMLButtonElement>("save-settings-button"),
   settingsStatus: byId<HTMLParagraphElement>("settings-status"),
@@ -188,6 +231,10 @@ let fileAccess: boolean | undefined;
 
 /** The watched tab's address, when known: an unreachable page that looks like a PDF is worded as one. */
 let activeTabUrl: string | undefined;
+/** The watched page's address as its content script reports it, or null without one: the quick switch and the paused note are about it. */
+let watchedPageUrl: string | null = null;
+/** Why the last typed site was not added, until the box changes or the mode does (siteErrorLine). */
+let siteError: SiteError | null = null;
 void platform.fileSchemeAccess().then(
   (allowed) => {
     fileAccess = allowed;
@@ -204,6 +251,7 @@ const autoRun = createAutoRun({
     return settings.autoSummarize && shown !== null && statusView(settings, shown, platform.name).summarizeEnabled;
   },
   getPage: async () => activePage(await platform.sendMessage({ type: "get-active-page" })),
+  allowedOn: (page) => autoAllowedOn(page.url, settings.autoSites),
   hasState: async (page) => {
     const response = (await platform.sendMessage({
       type: "get-tab-state",
@@ -213,6 +261,7 @@ const autoRun = createAutoRun({
     return response.state !== null;
   },
   start: (page) => startSummarize({ auto: true, tabId: page.tabId }),
+  later: (callback, ms) => void setTimeout(callback, ms),
 });
 
 // The empty-state glyph markup lives in index.html; keep a pristine copy so the
@@ -225,10 +274,17 @@ const emptyStateTemplate = (() => {
   return node.cloneNode(true) as HTMLElement;
 })();
 
+/** The resting card's usual line, which the paused note stands in for. */
+const EMPTY_GUIDANCE = emptyStateTemplate.querySelector("p")?.textContent ?? "";
+
+/** The working card, or the resting one, whose line follows where auto mode runs (renderAutoSite). */
 function emptyState(working: boolean): HTMLElement {
-  const node = emptyStateTemplate.cloneNode(true) as HTMLElement;
-  node.classList.toggle("working", working);
-  return node;
+  return emptyCard(emptyStateTemplate, working ? { kind: "working" } : { kind: "resting", guidance: restingGuidance() });
+}
+
+/** The resting card's line: the paused note on a page auto mode leaves alone, otherwise the usual guidance. */
+function restingGuidance(): string {
+  return pausedNote(settings, watchedPageUrl) ?? EMPTY_GUIDANCE;
 }
 
 void init();
@@ -254,12 +310,36 @@ async function init(): Promise<void> {
     el.summaryLanguageSelect.append(option);
   }
   buildPresetExamples();
+  for (const [mode, label] of Object.entries(AUTO_SITES_MODE_LABELS)) {
+    const option = document.createElement("option");
+    option.value = mode;
+    option.textContent = label;
+    el.autoSitesMode.append(option);
+  }
+  el.autoSiteFull.textContent = QUICK_SWITCH_FULL;
+  // The site name is cut to the line's width: cut again when the panel is resized or the fonts arrive.
+  let lineWidth = 0;
+  const line = el.autoSite.parentElement;
+  if (line) {
+    new ResizeObserver(() => {
+      if (line.clientWidth !== lineWidth) {
+        lineWidth = line.clientWidth;
+        renderAutoSite();
+      }
+    }).observe(line);
+  }
+  void document.fonts.ready.then(() => renderAutoSite());
+  void refreshShortcut();
   syncSettingsForm();
   renderFormatMenu();
   buildChatControls();
 
   wireEvents();
-  window.addEventListener("focus", () => void refreshSettings());
+  window.addEventListener("focus", () => {
+    void refreshSettings();
+    // Changed in the browser's shortcut settings, in another tab.
+    void refreshShortcut();
+  });
   platform.onActiveTabChanged(() => void activate());
   // SPA navigations come from the content script, not the tabs API.
   platform.onMessage((message, senderTabId) => {
@@ -305,6 +385,8 @@ async function activate(): Promise<void> {
     return;
   }
   activeTabUrl = tabUrl;
+  watchedPageUrl = pageInfo?.url ?? null;
+  renderAutoSite();
   // Each tab keeps its own draft: a question typed about one page never
   // follows the panel to another tab or another page.
   const page = pageInfo ? (pageKey(pageInfo.url) ?? pageInfo.url) : null;
@@ -381,6 +463,7 @@ function wireEvents(): void {
     if (showSettings) {
       syncSettingsForm();
       showSettingsStatus("", "muted");
+      void refreshShortcut();
     }
   });
 
@@ -396,8 +479,39 @@ function wireEvents(): void {
   el.autoSummarizeInput.addEventListener("change", () => {
     settings = { ...settings, autoSummarize: el.autoSummarizeInput.checked };
     renderStatus();
+    renderAutoSites();
+    renderAutoSite();
     autoRun.trigger();
     void updateSettings({ autoSummarize: settings.autoSummarize });
+  });
+
+  // The quick switch turns auto mode on or off for the page's site at once.
+  // Turning it on summarizes the page now, as turning auto mode on does.
+  el.autoSiteInput.addEventListener("change", () => {
+    const shown = quickSwitch(settings, watchedPageUrl);
+    if (shown && !shown.full) {
+      void editSites(quickSwitchEdit(shown, el.autoSiteInput.checked));
+    } else {
+      renderAutoSite();
+    }
+  });
+
+  // The site list applies at once too, never through Save.
+  el.autoSitesMode.addEventListener("change", () => {
+    // An add error was about the list this switches away from.
+    siteError = null;
+    void editSites({ kind: "mode", mode: el.autoSitesMode.value as AutoSitesMode });
+  });
+  el.addSiteButton.addEventListener("click", () => addSite());
+  el.autoSiteNew.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      addSite();
+    }
+  });
+  el.autoSiteNew.addEventListener("input", () => {
+    siteError = null;
+    renderSiteError();
   });
 
   // Applies at once, like the auto switch, through the update merge, so
@@ -477,6 +591,7 @@ function syncSettingsForm(): void {
   el.maxWordsInput.value = String(settings.maxWords);
   el.summaryLanguageSelect.value = settings.summaryLanguage;
   el.autoSummarizeInput.checked = settings.autoSummarize;
+  renderAutoSites();
   // Unsaved preset edits are dropped with the rest of the form's.
   presetDrafts = settings.presets.map((preset) => ({ ...preset }));
   presetErrorsShown = false;
@@ -509,6 +624,8 @@ function settingsFromForm(): Settings {
       presets: presetsToSave(presetDrafts),
       maxWords: Number(el.maxWordsInput.value),
       autoSummarize: el.autoSummarizeInput.checked,
+      // Not the form's: the site list applies at once, and Save never writes it.
+      autoSites: settings.autoSites,
       summaryLanguage: el.summaryLanguageSelect.value,
     },
     defaultSettings(hasBuiltIn),
@@ -644,6 +761,8 @@ function adoptStoredSettings(stored: Settings): void {
   // Like the auto switch, the language select applies at once, so it follows what is stored even while the form is open.
   el.autoSummarizeInput.checked = settings.autoSummarize;
   el.summaryLanguageSelect.value = settings.summaryLanguage;
+  renderAutoSites();
+  renderAutoSite();
   if (el.settingsView.hidden) {
     syncSettingsForm();
   }
@@ -887,6 +1006,173 @@ function presetRowAt(index: number): HTMLElement | null {
 
 function focusPresetField(index: number, field: "name" | "instructions"): void {
   presetRowAt(index)?.querySelector<HTMLElement>(`[data-field="${field}"]`)?.focus();
+}
+
+// ---- Where auto mode runs, and the shortcut ----------------------------------------
+
+// What the switch, the note, and the list say is pure policy in
+// auto-sites-view.ts (the rules in lib/settings.ts); this only paints them and
+// sends the edits, which the background applies over the stored list.
+
+/** The quick switch for the watched page, and the paused note in its resting card. */
+function renderAutoSite(): void {
+  const shown = quickSwitch(settings, watchedPageUrl);
+  el.autoSite.hidden = !quickSwitchShown(shown, { runStatus: !el.runStatus.hidden, selection: !el.selectionButton.hidden });
+  if (shown) {
+    el.autoSiteInput.checked = shown.checked;
+    // A full list cannot take the site: the switch says so rather than snapping back.
+    el.autoSiteInput.disabled = shown.full;
+    el.autoSiteFull.hidden = !shown.full;
+    // The words shown may be cut; the switch's name is the whole label.
+    el.autoSiteInput.setAttribute("aria-label", shown.label);
+    // A long site name is cut from its start; the whole of it (in ASCII too), and why a full list stops the switch, is here.
+    el.autoSite.title = shown.title;
+    fitSiteName(shown.display);
+  }
+  repaintGuidance(el.summaryOutput, restingGuidance());
+}
+
+/** Shows the site whole, or cut from its start to the room the line leaves it (measured on the line itself). */
+function fitSiteName(site: string): void {
+  const name = el.autoSiteName;
+  const box = name.parentElement;
+  if (!box || el.autoSite.hidden) {
+    name.textContent = site;
+    return;
+  }
+  name.textContent = fitFromStart(site, (shown) => {
+    name.textContent = shown;
+    return box.scrollWidth <= box.clientWidth;
+  });
+}
+
+/** The site list in settings, shown while auto mode is on; it follows what is stored even while the form is open. */
+function renderAutoSites(): void {
+  el.autoSites.hidden = !el.autoSummarizeInput.checked;
+  const { mode } = settings.autoSites;
+  el.autoSitesMode.value = mode;
+  // Each mode keeps its own list; the one shown is the mode's.
+  const sites = activeSites(settings.autoSites);
+  el.autoSitesEmpty.hidden = sites.length > 0;
+  el.autoSitesEmpty.textContent = emptySitesText(mode);
+  el.autoSitesList.hidden = sites.length === 0;
+  // A rebuild (the stored list arriving) keeps focus on the same site's Remove.
+  const focused = el.autoSitesList.contains(document.activeElement) ? document.activeElement?.closest<HTMLElement>(".site-row")?.dataset["site"] : undefined;
+  el.autoSitesList.replaceChildren(...shownSites(sites).map((site, index) => siteRow(mode, site, index)));
+  if (focused !== undefined) {
+    el.autoSitesList.querySelector<HTMLElement>(`.site-row[data-site="${CSS.escape(focused)}"] button`)?.focus();
+  }
+  const canAdd = canAddSite(settings.autoSites);
+  if (!canAdd && document.activeElement === el.autoSiteNew) {
+    // Disabling the focused box would drop focus to the page; the mode select is the nearest control that stays.
+    el.autoSitesMode.focus();
+  }
+  el.addSiteButton.disabled = !canAdd;
+  el.autoSiteNew.disabled = !canAdd;
+  renderSiteError();
+}
+
+function siteRow(list: AutoSitesMode, site: string, index: number): HTMLLIElement {
+  const row = document.createElement("li");
+  row.className = "site-row";
+  row.dataset["site"] = site;
+  const name = document.createElement("span");
+  name.className = "site-name";
+  name.textContent = displaySite(site);
+  const title = siteTitle(site);
+  if (title !== name.textContent) {
+    name.title = title;
+  }
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "link-button";
+  remove.textContent = "Remove";
+  remove.setAttribute("aria-label", removeSiteLabel(site));
+  remove.addEventListener("click", () => {
+    void editSites({ kind: "remove", list, site });
+    // Focus moves to the row that took this one's place, or to the box when none is left.
+    const next = el.autoSitesList.children.item(Math.min(index, el.autoSitesList.children.length - 1));
+    const target = next?.querySelector<HTMLButtonElement>("button") ?? el.autoSiteNew;
+    target.focus();
+  });
+  row.append(name, remove);
+  return row;
+}
+
+function addSite(): void {
+  const checked = newSite(settings.autoSites, el.autoSiteNew.value);
+  if (!checked.ok) {
+    siteError = { text: checked.error, list: settings.autoSites.mode };
+    renderSiteError();
+    el.autoSiteNew.focus();
+    return;
+  }
+  el.autoSiteNew.value = "";
+  // The edit shows at once (the list is rendered before this returns).
+  void editSites({ kind: "add", list: settings.autoSites.mode, site: checked.site });
+  if (focusAfterAdd(settings.autoSites) === "box") {
+    el.autoSiteNew.focus();
+  } else {
+    // The add filled the list and disabled the box: focus goes to the new site's Remove.
+    el.autoSitesList.querySelector<HTMLElement>(`.site-row[data-site="${CSS.escape(checked.site)}"] button`)?.focus();
+  }
+}
+
+/** The line under the box: why a typed site was not added (red), the limit (muted), or nothing (siteErrorLine). */
+function renderSiteError(): void {
+  siteError = keptSiteError(siteError, settings.autoSites);
+  const line = siteErrorLine(siteError, settings.autoSites);
+  el.autoSiteError.hidden = line === null;
+  el.autoSiteError.textContent = line?.text ?? "";
+  el.autoSiteError.dataset["tone"] = line?.muted ? "muted" : "";
+  if (line === null || line.muted) {
+    el.autoSiteNew.removeAttribute("aria-invalid");
+  } else {
+    el.autoSiteNew.setAttribute("aria-invalid", "true");
+  }
+}
+
+/**
+ * Applies a change to the auto sites here at once, and in the background
+ * over the stored lists, so another window's panel's edits meanwhile are
+ * kept; the stored answer then replaces this panel's copy, and only then
+ * does auto mode look at the page again (applySiteEdit).
+ */
+function editSites(edit: AutoSitesEdit): Promise<void> {
+  return applySiteEdit(edit, {
+    apply: (change) => {
+      settings = { ...settings, autoSites: editAutoSites(settings.autoSites, change) };
+      renderAutoSites();
+      renderAutoSite();
+    },
+    send: async (change) => {
+      const seq = ++settingsSeq;
+      const response = (await platform.sendMessage({ type: "update-settings", changes: {}, autoSites: change })) as GetSettingsResponse;
+      return seq === settingsSeq ? response.settings : null;
+    },
+    adopt: adoptStoredSettings,
+    trigger: () => autoRun.trigger(),
+  }).catch(() => {
+    // The background did not answer (it restarts on the next message); the next settings change resyncs.
+  });
+}
+
+/** The shortcut as the browser has it now; the reader may have changed it in the browser's settings. */
+async function refreshShortcut(): Promise<void> {
+  let shortcut = "";
+  try {
+    shortcut = await platform.commandShortcut(COMMAND_SUMMARIZE_PAGE);
+  } catch {
+    // Unknown reads as none set, with where to set one.
+  }
+  const shown = shortcutView(shortcut, platform.name);
+  el.shortcutKeys.hidden = shown.keys === null;
+  el.shortcutKeys.textContent = shown.keys ?? "";
+  el.shortcutNone.hidden = shown.keys !== null;
+  const address = document.createElement("span");
+  address.className = "shortcut-address";
+  address.textContent = shown.address;
+  el.shortcutHint.replaceChildren(shown.lead, address, shown.tail);
 }
 
 function setModelOptions(models: string[]): void {
@@ -1234,6 +1520,7 @@ function finishRunUi(): void {
 function renderSelectionButton(): void {
   el.selectionButton.hidden = !selectionOffered(selection.chars(), view);
   el.selectionButton.disabled = el.summarizeButton.disabled;
+  renderAutoSite();
 }
 
 function renderSummary(): void {
@@ -1293,17 +1580,15 @@ function setRunStatus(text: string, { error = false } = {}): void {
   el.runStatus.hidden = text.length === 0;
   el.runStatus.textContent = text;
   el.runStatus.classList.toggle("error", error);
+  // The run's status and the quick switch take turns on the line's left.
+  renderAutoSite();
 }
 
 function renderRunError(code: SummarizeErrorCode, message: string, auto: boolean): void {
   const shown = runErrorView(code, message, { auto, platform: platform.name, fileAccess, url: activeTabUrl });
   if (shown.quiet) {
-    const resting = emptyState(false);
-    const note = resting.querySelector("p");
-    if (note) {
-      note.textContent = shown.text;
-    }
-    el.summaryOutput.replaceChildren(resting);
+    // A note, not the resting card: where auto mode runs never repaints it.
+    el.summaryOutput.replaceChildren(emptyCard(emptyStateTemplate, { kind: "note", text: shown.text }));
     return;
   }
   const p = document.createElement("p");

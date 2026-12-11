@@ -112,6 +112,27 @@ A summary of a selection opens with a muted mono "From your selection" micro-lab
 On a video or a PDF that auto mode reached, the empty state's guidance line says what to click ("Click Summarize to read this video’s transcript."), in place of "Nothing to summarize on this page."; a video or PDF that cannot be read says why, and what to do, as error copy.
 A PDF longer than the pages read carries the same mono note as a truncated summary ("This PDF has 412 pages; only the first 300 were read.").
 
+### Where auto mode runs
+
+While auto mode is on and the page is http(s), a quiet checkbox reads "Auto-summarize on example.com" at the left of the status line under the controls, in muted display type with the box drawn in muted ink.
+It names the broadest rule that covers the page, or the page's own site, and is checked where auto mode runs; turning it on or off applies at once, and turning it on summarizes the page.
+It takes turns on that line, like "Summarize selection" and the run's status: either of them takes its place while it shows, so the line never crowds and the card never moves.
+A long site is cut from its start ("…host.example.co.uk") to the room the line leaves it, keeping the end that names it, right after the words before it (cut in code, since a CSS start ellipsis leaves a gap); the switch's accessible name and the label's title hold the whole.
+An international site shows in Unicode (münchen.test), as everywhere a site is shown; the title adds its ASCII form, so a lookalike can be told apart.
+When turning it would add the site to a full list, the box is disabled and "· list full" follows the site (the site gives way first), and the title says to remove one in Settings; it never snaps back without a word.
+On a page the rules leave alone, the resting card's guidance line says "Auto-summarize is paused on example.com." in except mode, or "other.test isn’t on your auto-summarize list." in only mode, in place of its usual words; a quiet run error's own line (such as "Click Summarize to read this PDF.") is a note, never repainted.
+
+In settings, under the auto switch and only while it is on, an "Auto-summarize on" select offers "Every site except these" and "Only these sites", then that mode's own sites in the order of the names shown, so an international name sits among its neighbours (each mode keeps its own list, and switching shows the other), in one card (hairline border, 10px radius, surface fill, at most about eight rows tall, scrolling inside itself beyond that), one row each with hairlines between: the site in mono, which wraps when long, and a quiet Remove text button whose `aria-label` names the site.
+While the list is empty, a short line says what the mode means with nothing on it.
+Below, a mono box (placeholder "example.com") and a quiet "Add site" button; Enter adds too.
+A site that cannot be added says why in red under the box (`aria-invalid`, a red border), a public suffix such as `gov.uk` with an example of one site under it, a whole top-level domain such as `com` likewise (an intranet host's own page is added from its switch instead), and the message clears as the reader types or switches the mode; at the limit both are disabled beside a muted "Up to 200 sites."
+One hint line says a site covers its subdomains and that Summarize, the menu, and the shortcut work on every site.
+Like the auto switch, every change applies at once, never on Save, and focus stays on the list: after a Remove, the next Remove, or the box when none is left; after an add, the box, or the new site's Remove when that add filled the list and disabled the box.
+
+### Keyboard shortcut
+
+In settings, a "Keyboard shortcut" field shows the keys the browser set as a small mono chip (surface-2 fill, hairline border, 4px radius), or a muted "Not set", then one hint line with where to change them: `chrome://extensions/shortcuts`, or Firefox's `about:addons` and its gear menu, the address in mono and selectable, since a page cannot link to it.
+
 ### The conversation
 
 Under a finished summary, a second card holds the questions asked about the page: an "Ask about this page" micro-label, the thread, and the question box.
@@ -140,4 +161,4 @@ Presets save with the rest of the form: an empty name or instructions blocks Sav
 
 ### Reference
 
-`packages/extension/panel/panel.css`, with the pure view modules beside it (`status-view.ts`, `auto.ts`, `tab-stream.ts`, `chat-view.ts`, `presets-view.ts`, `selection-view.ts`, `markdown.ts`).
+`packages/extension/panel/panel.css`, with the pure view modules beside it (`status-view.ts`, `auto.ts`, `auto-sites-view.ts`, `shortcut-view.ts`, `empty-card.ts`, `tab-stream.ts`, `chat-view.ts`, `presets-view.ts`, `selection-view.ts`, `markdown.ts`).
