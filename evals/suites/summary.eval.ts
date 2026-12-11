@@ -1,12 +1,13 @@
 // Summaries from a real local model, through the extension's own pipeline:
-// extractArticle -> the runtime's context -> planBudget -> fitToBudget ->
-// the extension's engine client (the same request it sends from the browser)
-// -> streamed text. Mirrors background/service.ts so a prompt, budget, or
-// engine change is measured exactly as it ships.
+// extractArticle -> the runtime's context -> planSummary -> runSummary over
+// the extension's engine client (the same requests it sends from the browser:
+// one for an article that fits, notes on each part and a combining pass for a
+// long one) -> streamed text. Mirrors background/service.ts so a prompt,
+// budget, or engine change is measured exactly as it ships.
 
 import { defineSuite, grader } from "offline-evals";
 import { loadHtml } from "offline-evals/dom";
-import { extractArticle, fitToBudget, planBudget } from "../../packages/core/src/index";
+import { extractArticle, planSummary, runSummary, sentText } from "../../packages/core/src/index";
 import type { Settings } from "../../packages/shared/src/index";
 import { createEngineClient } from "../../packages/extension/background/engines/index";
 import { DEFAULT_SETTINGS } from "../../packages/extension/lib/settings";
@@ -17,9 +18,11 @@ interface SummaryOutput {
   readonly markdown: string;
   readonly title: string;
   readonly lang: string | undefined;
-  /** The article text the model actually received, after fitting to the budget. */
+  /** The article text the model actually received: the fitted text, or every part of a long article. */
   readonly sentText: string;
   readonly truncated: boolean;
+  /** How many parts a long article was summarized in; 1 for a single pass. */
+  readonly parts: number;
   readonly contextTokens: number | null;
 }
 
@@ -27,7 +30,7 @@ const MAX_WORDS = DEFAULT_SETTINGS.maxWords;
 
 export default defineSuite<SummaryInput, SummaryOutput, SummaryExpected>({
   name: "summary",
-  description: `Summaries of authored articles (narrative, comparative, technical, German, French, a long report, a prompt injection, a short notice) in all three formats at the default ${MAX_WORDS}-word cap, through the extension's engine client. Measures the shape each format asks for, length, language, key facts, chatter, leaked reasoning, invented numbers, and injection resistance.`,
+  description: `Summaries of authored articles (narrative, comparative, technical, German, French, two long reports, a very long regional report, a prompt injection, a short notice) in all three formats at the default ${MAX_WORDS}-word cap, through the extension's engine client. Measures the shape each format asks for, length, language, key facts, chatter, leaked reasoning, invented numbers, and injection resistance.`,
   usesModel: true,
   cases: summaryCases,
   async run(input, { target, fetch, signal }) {
@@ -48,20 +51,24 @@ export default defineSuite<SummaryInput, SummaryOutput, SummaryExpected>({
     };
     const engine = createEngineClient(settings, { fetchFn: fetch });
     const contextTokens = await engine.contextLength(signal);
-    const budget = planBudget({ contextTokens, maxWords: settings.maxWords, reasoning: engine.reasoning });
-    const fitted = fitToBudget(article.text, budget.inputChars);
+    const plan = planSummary({ text: article.text, contextTokens, maxWords: settings.maxWords, reasoning: engine.reasoning });
     let markdown = "";
-    for await (const chunk of engine.summarize(
-      { article: { ...article, text: fitted.text }, format: settings.format, maxWords: settings.maxWords, maxOutputTokens: budget.outputTokens },
-      signal,
-    )) {
+    for await (const chunk of runSummary(engine, { article, format: settings.format, maxWords: settings.maxWords, plan }, signal)) {
       markdown += chunk;
     }
     if (markdown.trim().length === 0) {
       // The service reports this as "empty-summary"; here it is a failed case.
       throw new Error("the model finished without any summary text");
     }
-    return { markdown, title: article.title, lang: article.lang, sentText: fitted.text, truncated: fitted.truncated, contextTokens };
+    return {
+      markdown,
+      title: article.title,
+      lang: article.lang,
+      sentText: sentText(plan),
+      truncated: plan.truncated,
+      parts: plan.kind === "parts" ? plan.parts.length : 1,
+      contextTokens,
+    };
   },
   graders: [
     grader("format", ({ input, output }) => gradeFormat(output.markdown, input.format, MAX_WORDS)),
@@ -101,6 +108,7 @@ export default defineSuite<SummaryInput, SummaryOutput, SummaryExpected>({
   show(output) {
     const context = output.contextTokens === null ? "unknown context" : `${output.contextTokens}-token context`;
     const sent = output.truncated ? `truncated to ${output.sentText.length} characters` : `whole article sent, ${output.sentText.length} characters`;
-    return `[${context}; ${sent}]\n\n${output.markdown}`;
+    const passes = output.parts > 1 ? `; summarized in ${output.parts} parts` : "";
+    return `[${context}; ${sent}${passes}]\n\n${output.markdown}`;
   },
 });

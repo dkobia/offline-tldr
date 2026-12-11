@@ -23,7 +23,7 @@ import {
 } from "@offline-tldr/shared";
 import { DEFAULT_ENDPOINTS, ENGINE_LABELS, acceptsApiKey, availableEngines, defaultSettings, isLocalEndpoint, isServerEngine, normalizeSettings } from "../lib/settings";
 import { createAutoRun } from "./auto";
-import { applyRunEvent, createTabStream, emptyView, viewFromState, type RunView } from "./tab-stream";
+import { applyRunEvent, awaitingSummary, createTabStream, emptyView, runStatusText, viewFromState, type RunView } from "./tab-stream";
 import { describeStatusShort, effectiveStatus, statusView, type DownloadState } from "./status-view";
 import { renderMarkdown } from "./markdown";
 import type { PlatformPort } from "../platform/types";
@@ -592,7 +592,7 @@ function renderTabState(state: TabSummaryState | null): void {
       } else {
         el.summaryOutput.replaceChildren(emptyState(true));
       }
-      setRunStatus(state.status.phase === "extracting" ? "Reading page…" : "Summarizing…");
+      setRunStatus(state.status.phase === "extracting" ? runStatusText("extracting") : runStatusText("summarizing", state.status.progress));
       el.summarizeButton.textContent = "Stop";
       break;
     case "done":
@@ -622,7 +622,7 @@ function handleRunEvent(event: SummarizeEvent): void {
         el.summaryOutput.replaceChildren(emptyState(true));
       }
       el.summarizeButton.textContent = "Stop";
-      setRunStatus(event.phase === "extracting" ? "Reading page…" : "Summarizing…");
+      setRunStatus(event.phase === "extracting" ? runStatusText("extracting") : runStatusText("summarizing", event.progress));
       break;
     case "article":
     case "chunk":
@@ -665,7 +665,9 @@ function renderSummary(): void {
     note.textContent = "Long page: the summary covers the beginning of the article.";
     el.summaryOutput.append(note);
   }
-  el.summaryOutput.append(renderMarkdown(view.markdown, document));
+  // Until the first words stream, the working glyph stays under the title;
+  // finishRunUi swaps it for the resting placeholder if the run ends empty.
+  el.summaryOutput.append(awaitingSummary(view) ? emptyState(true) : renderMarkdown(view.markdown, document));
 }
 
 function renderCopyAction(): void {

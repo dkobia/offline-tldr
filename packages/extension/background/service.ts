@@ -11,7 +11,7 @@
 // summaries; handlers that touch it await the restore first.
 
 import type { Platform, PlatformPort } from "../platform/types";
-import { fitToBudget, pageKey, planBudget } from "@offline-tldr/core";
+import { pageKey, planSummary, runSummary } from "@offline-tldr/core";
 import {
   SUMMARIZE_PORT,
   type BackgroundRequest,
@@ -41,12 +41,22 @@ function urlKey(url: string): string {
   return pageKey(url) ?? url;
 }
 
+/**
+ * How often a running summary touches extension storage. MV3 stops a service
+ * worker after 30 s without an extension event or API call, and a run can be
+ * silent far longer than that: a long prompt being processed, or a long
+ * page's notes passes, which stream nothing to the panel.
+ */
+const KEEP_ALIVE_MS = 20_000;
+
 export interface BackgroundDeps {
   platform: Platform;
   createEngine: (settings: Settings) => EngineClient;
+  /** Heartbeat interval while a run is active; tests shorten it. */
+  keepAliveMs?: number;
 }
 
-export function startBackground({ platform, createEngine }: BackgroundDeps): void {
+export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALIVE_MS }: BackgroundDeps): void {
   platform.initPanelBehavior();
 
   /** A fresh install uses the browser's built-in model where there is one; a saved choice is kept as saved. */
@@ -273,9 +283,13 @@ export function startBackground({ platform, createEngine }: BackgroundDeps): voi
     const abort = new AbortController();
     const run = { tabId, abort };
     activeRun = run;
+    // Each beat writes the tab store: an extension API call, which keeps the
+    // worker (and with it the run) alive, and leaves the stored state current.
+    const heartbeat = setInterval(persistNow, keepAliveMs);
     try {
       await runSummarize(tabId, auto, abort.signal);
     } finally {
+      clearInterval(heartbeat);
       if (activeRun === run) {
         activeRun = null;
       }
@@ -356,27 +370,36 @@ export function startBackground({ platform, createEngine }: BackgroundDeps): voi
       });
       post({ type: "phase", phase: "summarizing" });
 
-      // The article is fitted to what the loaded model can actually take,
-      // with the generation cap planned alongside it so the two never overlap;
-      // runtimes that report nothing get the fixed defaults. A model that
-      // cannot think gets no reasoning headroom reserved out of its context.
+      // The article is planned against what the loaded model can actually
+      // take, with the generation cap planned alongside it so the two never
+      // overlap; runtimes that report nothing get the fixed defaults, and a
+      // model that cannot think gets no reasoning headroom out of its context.
+      // An article that fits is one request; a longer one is summarized in
+      // parts whose notes are then combined, and only text past the most
+      // parts a run takes is dropped.
       const contextTokens = await engine.contextLength(signal);
       if (signal.aborted) {
         return;
       }
-      const budget = planBudget({ contextTokens, maxWords: settings.maxWords, reasoning: engine.reasoning });
-      const fitted = fitToBudget(article.text, budget.inputChars);
+      const plan = planSummary({ text: article.text, contextTokens, maxWords: settings.maxWords, reasoning: engine.reasoning });
       write((entry) => {
-        entry.truncated = fitted.truncated;
+        entry.truncated = plan.truncated;
       });
-      post({ type: "article", title: article.title, truncated: fitted.truncated });
+      post({ type: "article", title: article.title, truncated: plan.truncated });
 
-      const stream = engine.summarize(
+      const stream = runSummary(
+        engine,
         {
-          article: { ...article, text: fitted.text },
+          article,
           format: settings.format,
           maxWords: settings.maxWords,
-          maxOutputTokens: budget.outputTokens,
+          plan,
+          onProgress: (progress) => {
+            write((entry) => {
+              entry.status = { kind: "running", phase: "summarizing", progress };
+            });
+            post({ type: "phase", phase: "summarizing", progress });
+          },
         },
         signal,
       );

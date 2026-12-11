@@ -4,7 +4,7 @@
 // navigations, stale snapshots, events racing a snapshot) are unit-testable;
 // main.ts only paints the result.
 
-import type { SummarizeEvent, SummarizePortEvent, TabSummaryState } from "@offline-tldr/shared";
+import type { SummarizeEvent, SummarizePortEvent, SummarizeProgress, TabSummaryState } from "@offline-tldr/shared";
 
 /** What the panel shows for the watched tab. */
 export interface RunView {
@@ -51,6 +51,33 @@ export function applyRunEvent(view: RunView, event: SummarizeEvent): RunView {
     case "done":
     case "error":
       return { ...view, running: false };
+  }
+}
+
+/**
+ * Whether the summary card should show the working glyph under the title: a
+ * run is on and nothing has streamed yet. A long page spends most of its run
+ * here (the notes passes stream nothing), and a stop in this state leaves no
+ * summary, so the card goes back to its resting placeholder.
+ */
+export function awaitingSummary(view: RunView): boolean {
+  return view.running && view.markdown.length === 0;
+}
+
+/** The run status line: the phase, and for a long page which pass it is on. */
+export function runStatusText(phase: "extracting" | "summarizing", progress?: SummarizeProgress): string {
+  if (phase === "extracting") {
+    return "Reading page…";
+  }
+  switch (progress?.kind) {
+    case undefined:
+      return "Summarizing…";
+    case "part":
+      return `Summarizing part ${progress.part} of ${progress.parts}…`;
+    case "condense":
+      return `Condensing notes ${progress.group} of ${progress.groups}…`;
+    case "combine":
+      return `Combining ${progress.parts} parts…`;
   }
 }
 

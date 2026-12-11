@@ -1,6 +1,7 @@
-// Fits article text into a model's context budget. v1 sends a single prompt:
-// text beyond the budget is dropped on a paragraph boundary and reported as
-// truncated so the UI can say so. Multi-chunk synthesis is a later task.
+// Fits article text into a model's context budget: planBudget splits a known
+// context between article and generation, fitToBudget drops what does not
+// fit on a paragraph boundary, and splitIntoParts cuts a long article into
+// parts that each fit one pass (see summarize.ts for how they are used).
 
 /** Conservative for English prose; measured ~4.65 on a long news feature with the gemma tokenizer. */
 const CHARS_PER_TOKEN = 4;
@@ -14,7 +15,7 @@ export const DEFAULT_INPUT_CHAR_BUDGET = 20_000;
 /** A tiny context has no room for the generation cap; send ~1k tokens of article rather than nothing. */
 export const MIN_INPUT_CHAR_BUDGET = 4_000;
 
-/** ~40k tokens: keeps prompt processing on a laptop within tens of seconds. Longer pages wait for chunking. */
+/** ~40k tokens: keeps prompt processing on a laptop within tens of seconds. Longer pages are summarized in parts. */
 export const MAX_INPUT_CHAR_BUDGET = 160_000;
 
 /**
@@ -80,25 +81,146 @@ export interface FittedText {
 }
 
 export function fitToBudget(text: string, maxChars: number = DEFAULT_INPUT_CHAR_BUDGET): FittedText {
+  return fitOnBoundary(text, maxChars, "\n\n");
+}
+
+/** Like fitToBudget, on line boundaries: for notes, whose bullets are one per line. */
+export function fitLines(text: string, maxChars: number): FittedText {
+  return fitOnBoundary(text, maxChars, "\n");
+}
+
+function fitOnBoundary(text: string, maxChars: number, separator: string): FittedText {
   if (text.length <= maxChars) {
     return { text, truncated: false };
   }
 
-  const paragraphs = text.split("\n\n");
+  const blocks = text.split(separator);
   const kept: string[] = [];
   let used = 0;
-  for (const paragraph of paragraphs) {
-    const cost = paragraph.length + (kept.length > 0 ? 2 : 0);
+  for (const block of blocks) {
+    const cost = block.length + (kept.length > 0 ? separator.length : 0);
     if (used + cost > maxChars) {
       break;
     }
-    kept.push(paragraph);
+    kept.push(block);
     used += cost;
   }
 
-  // A single paragraph larger than the whole budget: hard-cut it.
+  // A single block larger than the whole budget: hard-cut it.
   if (kept.length === 0) {
     return { text: text.slice(0, maxChars), truncated: true };
   }
-  return { text: kept.join("\n\n"), truncated: true };
+  return { text: kept.join(separator), truncated: true };
+}
+
+/** The most parts one run summarizes; text past them is dropped. Each part is a full model call. */
+export const MAX_PARTS = 8;
+
+/** A heading as extraction emits it: a short paragraph that does not end like a sentence. */
+const HEADING_MAX_CHARS = 100;
+
+/** How far from a part's even share a break may move to land before a heading. */
+const HEADING_WINDOW = 0.25;
+
+function looksLikeHeading(paragraph: string): boolean {
+  const trimmed = paragraph.trim();
+  return trimmed.length > 0 && trimmed.length <= HEADING_MAX_CHARS && !/[.!?:;,…"”'’)\]]$/.test(trimmed);
+}
+
+/**
+ * Cuts text into parts of at most maxChars, in order, packing whole
+ * paragraphs. It uses as few parts as the bound allows (the count a greedy
+ * fill gives, which is the minimum for parts kept in order) and balances
+ * them: each break lands near an even share of what is left, moving up to a
+ * quarter of a share to fall before a heading, so parts tend to follow
+ * sections, but never where the rest would need more parts than remain.
+ * Only a paragraph larger than maxChars is cut, into maxChars pieces. Text
+ * that fits comes back as one part.
+ *
+ * With `fill`, each part instead takes as much as the bound allows: for a
+ * text longer than the parts that will be kept, so they carry the most.
+ */
+export function splitIntoParts(text: string, maxChars: number, { fill = false }: { fill?: boolean } = {}): string[] {
+  if (maxChars <= 0) {
+    throw new RangeError("maxChars must be positive");
+  }
+  if (text.length <= maxChars) {
+    return [text];
+  }
+
+  const paragraphs: string[] = [];
+  for (const paragraph of text.split("\n\n")) {
+    if (paragraph.length <= maxChars) {
+      paragraphs.push(paragraph);
+      continue;
+    }
+    // An oversized paragraph is cut at the bound. A short paragraph right
+    // before it (a heading, a label) goes into its first piece rather than
+    // making a part of its own, which would spend a model call on it.
+    const previous = paragraphs.at(-1);
+    const lead = previous !== undefined && previous.length < maxChars / 4 ? `${paragraphs.pop()}\n\n` : "";
+    const whole = lead + paragraph;
+    for (let start = 0; start < whole.length; start += maxChars) {
+      paragraphs.push(whole.slice(start, start + maxChars));
+    }
+  }
+  const count = paragraphs.length;
+
+  // furthest[i]: where a part starting at paragraph i ends when filled to
+  // the bound. needed[i]: how many parts the paragraphs from i on take when
+  // each is filled that way, the fewest possible.
+  const furthest = new Array<number>(count);
+  let end = 0;
+  let length = 0;
+  for (let first = 0; first < count; first += 1) {
+    if (end <= first) {
+      end = first + 1;
+      length = paragraphs[first]?.length ?? 0;
+    }
+    while (end < count && length + 2 + (paragraphs[end]?.length ?? 0) <= maxChars) {
+      length += 2 + (paragraphs[end]?.length ?? 0);
+      end += 1;
+    }
+    furthest[first] = end;
+    length -= (paragraphs[first]?.length ?? 0) + (end > first + 1 ? 2 : 0);
+  }
+  const needed = new Array<number>(count + 1).fill(0);
+  for (let first = count - 1; first >= 0; first -= 1) {
+    needed[first] = 1 + (needed[furthest[first] ?? count] ?? 0);
+  }
+
+  const parts: string[] = [];
+  let first = 0;
+  while (first < count) {
+    const last = furthest[first] ?? count;
+    let best = last;
+    if (!fill && last < count) {
+      // Every break that keeps the rest within the parts left, scored by
+      // distance from the even share; a break before a heading near the
+      // share wins. Filling to the bound is always one of them.
+      const remaining = needed[first] ?? 1;
+      const share = joinedLength(paragraphs.slice(first)) / remaining;
+      let bestScore = Number.POSITIVE_INFINITY;
+      let partLength = paragraphs[first]?.length ?? 0;
+      for (let cut = first + 1; cut <= last; cut += 1) {
+        if ((needed[cut] ?? 0) <= remaining - 1) {
+          const distance = Math.abs(partLength - share);
+          const atHeading = looksLikeHeading(paragraphs[cut] ?? "") && distance <= share * HEADING_WINDOW;
+          const score = atHeading ? distance - share : distance;
+          if (score < bestScore) {
+            best = cut;
+            bestScore = score;
+          }
+        }
+        partLength += 2 + (paragraphs[cut]?.length ?? 0);
+      }
+    }
+    parts.push(paragraphs.slice(first, best).join("\n\n"));
+    first = best;
+  }
+  return parts;
+}
+
+function joinedLength(paragraphs: readonly string[]): number {
+  return paragraphs.reduce((sum, paragraph) => sum + paragraph.length, 0) + Math.max(0, paragraphs.length - 1) * 2;
 }

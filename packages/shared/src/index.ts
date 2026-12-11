@@ -1,9 +1,12 @@
 // Protocol types shared between the extension surfaces (background, content, panel).
 // Type-only imports from core are allowed; runtime imports are not.
 
-import type { ExtractedArticle, SummaryFormat } from "@offline-tldr/core";
+import type { ExtractedArticle, SummaryFormat, SummaryProgress } from "@offline-tldr/core";
 
 export type { ExtractedArticle, SummaryFormat, SummaryRequest } from "@offline-tldr/core";
+
+/** Where a long page's run is: notes on part 2 of 4, or combining the parts. */
+export type SummarizeProgress = SummaryProgress;
 
 /**
  * Which on-device model the extension talks to: the browser's own built-in
@@ -121,7 +124,9 @@ export interface TabSummaryState {
   /** URL the run was started for; a tab showing a different page invalidates the entry. */
   url: string;
   status:
-    | { kind: "running"; phase: "extracting" | "summarizing" }
+    | { kind: "running"; phase: "extracting" }
+    /** progress is set while a long page runs in parts. */
+    | { kind: "running"; phase: "summarizing"; progress?: SummarizeProgress }
     | { kind: "done" }
     | { kind: "error"; code: SummarizeErrorCode; message: string };
   title: string;
@@ -175,7 +180,8 @@ export type SummarizeErrorCode =
 export type SummarizeEvent =
   /** "extracting" opens a run; it carries the run's mode so a watcher synced to an older snapshot adopts it. */
   | { type: "phase"; phase: "extracting"; auto: boolean }
-  | { type: "phase"; phase: "summarizing" }
+  /** Repeated with progress for each pass of a long page: each part's notes, then combining them. */
+  | { type: "phase"; phase: "summarizing"; progress?: SummarizeProgress }
   | { type: "article"; title: string; truncated: boolean }
   | { type: "chunk"; text: string }
   | { type: "done" }

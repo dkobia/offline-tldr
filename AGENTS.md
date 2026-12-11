@@ -63,6 +63,9 @@ Load `dist/chrome` via chrome://extensions (Load unpacked) and `dist/firefox` vi
   The built-in model is the default where the browser has one (`defaultSettings` in `lib/settings.ts`), so a fresh install summarizes without installing anything; a saved engine choice is never overridden.
   It needs no model name and no endpoint; `isServerEngine` is the one rule for which settings apply.
   Its context is small, and it does not think: `EngineClient.reasoning` tells the budget whether to reserve thinking headroom, so the built-in model gets the page its window can hold.
+- A page longer than one pass is summarized in parts (`planSummary` and `runSummary` in `packages/core/src/summarize.ts`): at most `MAX_PARTS` notes passes, then one combining pass.
+  Notes that overflow the combining pass are first condensed in groups (at most one condensing pass per part), and only a condensed group that still runs over is trimmed, so every run is bounded and no part drops out.
+  An article that fits sends exactly the single-pass request, so its recordings stay valid.
 - An API key for an OpenAI-compatible server (oMLX requires one) is a credential: it lives in `Settings.apiKey` in extension-local storage, goes out only as the bearer token to the configured localhost endpoint, and is never logged or shown unmasked.
   `acceptsApiKey` decides which engines take one; normalization drops it for the others, and switching engines in the form clears it.
 - Manifest changes go in `manifests/base.json` unless genuinely browser-specific.
@@ -105,10 +108,12 @@ pnpm eval -c 'cooperative/*' -t ...         # a subset of cases (id, glob, or ta
 - `extraction` runs `extractArticle` on `evals/fixtures/pages`.
   It measures content kept (`content-recall`), page chrome dropped (`chrome-excluded`), title, language, and whether a page has an article at all.
   Its cases describe what a reader would call the content, not what the extractor does today; its misses are known extraction weaknesses.
-- `summary` runs the service's pipeline (extract, the runtime's context, `planBudget`, `fitToBudget`, the extension's engine client) on `evals/fixtures/articles` in all three formats.
+- `summary` runs the service's pipeline (extract, the runtime's context, `planSummary`, `runSummary` over the extension's engine client) on `evals/fixtures/articles` in all three formats.
+  A long article on a small context takes the parts path (notes on each part, then a combining pass), so the `long` cases measure it, and the `very-long` case (eight parts on the small model) measures condensing.
   It measures format shape, the word cap (strictly and with 10% room), language, key facts (over the facts that reached the model), chatter, leaked reasoning, invented numbers, injection resistance, and table width.
-  The recorded targets are LM Studio's `google/gemma-4-e4b` loaded with an 8192-token context (small, near Chrome's built-in model, and short enough to truncate the long report) and `google/gemma-4-12b` loaded with a 32768-token context.
+  The recorded targets are LM Studio's `google/gemma-4-e4b` loaded with an 8192-token context (small, near Chrome's built-in model, and short enough that both long reports are summarized in parts) and `google/gemma-4-12b` loaded with a 32768-token context.
   Load them that way before recording (`lms load google/gemma-4-e4b -c 8192`), or the budget and the recordings differ.
+  The very long case takes about two minutes on the small model, so record long cases with a longer per-case timeout (`--timeout 900`).
 - Gates are quality floors, explained beside each suite's `gates`.
   The baselines catch regressions: CI runs `pnpm eval --replay --fail-on-regression`, which fails on any metric below its baseline.
 - A change to the prompt, the budget, the engine requests, or extraction is measured, not assumed.
