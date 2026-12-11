@@ -1,0 +1,15 @@
+{
+  // The extension's tests, typechecked apart from its code: they run in node
+  // (fixtures read from disk), so they get node's types, which the code that
+  // ships to the browser must not.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "types": ["chrome", "firefox-webext-browser", "node"]
+  },
+  "include": ["platform", "background", "content", "panel", "lib"],
+  "exclude": []
+}

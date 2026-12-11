@@ -109,6 +109,8 @@ Before a summary exists, the card's empty state holds the glyph and one short li
 While the tab has a selection of at least 80 characters and nothing runs, a quiet "Summarize selection" button sits at the right of the status line under the controls (the run's status takes its place while a summary runs), so the format menu and Summarize never move at any width; the line keeps the button's height whenever it shows, so the two take turns without moving the card. A selection too short to summarize is said there too, in the error color, and changes nothing else.
 It hides while a summary is written.
 A summary of a selection opens with a muted mono "From your selection" micro-label above its title, and its status line reads "Reading selection…".
+On a video or a PDF that auto mode reached, the empty state's guidance line says what to click ("Click Summarize to read this video’s transcript."), in place of "Nothing to summarize on this page."; a video or PDF that cannot be read says why, and what to do, as error copy.
+A PDF longer than the pages read carries the same mono note as a truncated summary ("This PDF has 412 pages; only the first 300 were read.").
 
 ### The conversation
 
@@ -132,7 +134,7 @@ The format menu lists the three built-in formats, then the reader's presets unde
 In settings, a Presets section sits below the length cap: a micro-label, one hint line, then one card per preset (hairline border, 10px radius, surface fill).
 A card's head holds a mono "Preset n" micro-label and its quiet actions: Move up and Move down as chevron icon buttons, disabled at either end, and Delete as a quiet text button; every action's `aria-label` names the preset.
 Below the head are the Name field and the Instructions box, both in display type, since they are words rather than data.
-While there are none, a short line and three outlined example chips (Explain simply, Technical takeaways, 3 bullets for Slack) add a prefilled preset in one click.
+While there are none, a short line and four outlined example chips (Explain simply, Technical takeaways, 3 bullets for Slack, Key moments) add a prefilled preset in one click.
 Add preset is a quiet button under the cards and focuses the new name; at the limit it is disabled beside a muted "Up to 12 presets." hint.
 Presets save with the rest of the form: an empty name or instructions blocks Save with a red message under the field (`aria-invalid`, a red border) and the form's status line, focus moves to the first field to fix, and each message clears as its field is filled.
 

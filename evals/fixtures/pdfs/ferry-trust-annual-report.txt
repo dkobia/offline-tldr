@@ -1,0 +1,88 @@
+% Authored fixture: a long multi-page PDF annual report with a metadata title,
+% a running header, "Page N of M" footers, numbered headings, paragraphs that run
+% on across page breaks, and words hyphenated at line ends. Long enough that a
+% small model's context summarizes it in parts. Made up for the evals; nothing
+% here describes a real organisation.
+@title Kestle Harbour Ferry Trust: Annual Report 2025
+@header Kestle Harbour Ferry Trust · Annual Report 2025
+@footer Page {page} of {pages}
+# Kestle Harbour Ferry Trust
+## Annual Report 2025
+
+## 1. Foreword from the chair
+This has been the most eventful year in the Trust's history. In June our first electric ferry, the Marguerite, carried her first passengers across the harbour, after three years of planning, two years of building, and more meetings than any of us would like to count. By the end of the year she was making more than half of all our crossings, and the difference has been felt by everyone who uses the ferry: she is quieter, smoother, and, for the first time in decades, the quay no longer smells of diesel on a still morning.
+
+It has also been a hard year. The storms of February and March cost us more sailings than any winter since 2014, and the cost of insurance rose sharply for the second year running. We ended the year with a small deficit, which I will not pretend is welcome, but which the trustees agreed to accept in a year of such large change. The rest of this report explains where the money came from and where it went, how the service performed, and what we plan for 2026.
+
+I want to thank our crews, who kept the service running through a winter that tested everyone, our volunteers, who staff the quay office and the information point, and the many passengers who wrote to us during the year, with praise and with complaints. Both kinds of letter were read, and several of the changes described in this report began as a passenger's suggestion.
+
+## 2. Passengers
+The ferry carried 412,000 passenger journeys in 2025, up from 386,000 the year before, an increase of just under seven percent. Most of the growth came in the summer months, when visitor numbers in the old town were the highest on record, but commuter journeys also rose, by about four percent, after the bus route along the estuary road was cut back in April and some of its passengers moved to the ferry.
+
+Season ticket holders made 148,000 of the year's journeys. The number of season tickets sold rose to 1,310, the highest since the scheme began, helped by the new monthly ticket introduced in January for people who work in the town only part of the year. Bicycles were carried on 31,000 crossings, and on summer weekends the limit of twelve bicycles per sailing was reached so often that we have asked the builders of the second electric ferry to make room for twenty.
+
+In March we began carrying children under twelve free of charge when travelling with an adult. The trustees agreed this as an experiment, worried that it might cost us more than we could afford. In fact free child journeys numbered about 38,000 over the year, and the adults travelling with them paid full fares, so the scheme has more than paid for itself. It will continue.
+
+Our passenger survey in September asked 1,100 people about the service. Eighty-eight percent rated it good or very good, a little higher than last year. The most common complaints were about queues at the Quay Road landing on summer afternoons, the lack of shelter for waiting passengers at Westgate, and the timetable after nine in the evening, which many people told us is too thin. We have acted on the first, we have plans for the second, and the third is discussed in section 12.
+
+## 3. The fleet
+At the start of the year the Trust owned three ferries: the Kittiwake and the Shearwater, both diesel vessels built in 1998, and the Tern, a smaller boat used mainly in winter and as a reserve. In June the Marguerite joined them. She was built at a yard on the east coast at a cost of 2.9 million pounds, of which 2.1 million came from the national coastal transport fund and the rest from the Trust's reserves and a loan from the county council.
+
+The Marguerite carries up to 120 passengers and fourteen bicycles. Her batteries are charged at the Quay Road landing during the four minutes she spends there on each round trip, and overnight at the depot. In her first six months she completed 9,870 crossings, and she was out of service for only five days, three of them for a planned inspection and two because a charging connector failed in October and had to be replaced. Her crews say she is easier to handle in a crosswind than the older boats, which surprised some of us.
+
+The Shearwater was withdrawn from regular service in July and is now kept as the reserve vessel. The Kittiwake continues to run alongside the Marguerite. Both diesel boats are now twenty-seven years old, and the cost of keeping them seaworthy rises every year: the Kittiwake's annual refit in November cost 186,000 pounds, nearly double the cost of the same work five years ago. The trustees have therefore agreed in principle to replace the Kittiwake with a second electric ferry, and we hope to place the order in 2026 for delivery by 2028.
+
+## 4. Reliability and the timetable
+Over the year we ran 98.1 percent of timetabled sailings. That figure hides a difficult start. In February and March, storms forced us to cancel 214 sailings, and on two days the harbour master closed the harbour to all traffic. From April onwards reliability was the best we have recorded, at 99.6 percent, and we lost no sailings at all to mechanical faults in the summer season.
+
+Punctuality was weaker. Only 91 percent of sailings left within two minutes of their timetabled time, mostly because of the queues at Quay Road on busy afternoons, which delayed loading. In August we added a second gangway and a volunteer marshal at the landing on summer weekends, and on those days punctuality rose to 96 percent. The second gangway will be in use all year from 2026.
+
+The timetable itself was unchanged except for the summer evening service, which we extended until eleven at night from June to September. Late sailings were well used on Fridays and Saturdays, carrying an average of 64 passengers each, but on other nights the last two sailings often carried fewer than ten people. We will keep the late service on Fridays and Saturdays only next summer.
+
+## 5. Finances
+The Trust's income in 2025 was 2.4 million pounds. Fares and season tickets provided 61 percent of it. A grant from the county council towards the cost of carrying concessionary passengers provided 18 percent, and the rest came from advertising on the boats and at the landings, from charters, and from the café at the Quay Road landing, which had its best year since we took it over.
+
+Spending was 2.49 million pounds, leaving a deficit of 86,000 pounds, which was met from reserves. Staff costs were the largest item at 1.31 million pounds. Fuel cost 214,000 pounds, down from 309,000 the year before, almost entirely because the Marguerite replaced most of the Shearwater's diesel sailings; her electricity cost 58,000 pounds. Insurance cost 172,000 pounds, a rise of 22 percent, and maintenance, including the Kittiwake's refit, cost 398,000 pounds.
+
+The loan for the Marguerite, of 450,000 pounds, will be repaid over twelve years. Repayments began in October. The trustees expect to return to a small surplus in 2026, mainly because a full year of electric sailings should cut fuel costs further, but they have also agreed a fare rise of five percent from April 2026, the first rise in three years. Season tickets will rise by three percent.
+
+Our reserves at the end of the year stood at 640,000 pounds, which the trustees consider the minimum safe level for an organisation of our size. We will not draw on them further for day-to-day costs.
+
+## 6. Safety
+There were two reportable incidents in 2025. In May a passenger slipped on the wet gangway at Westgate and was taken to hospital as a precaution; she was not seriously hurt, and we have since fitted a new non-slip surface to both gangways. In September the Kittiwake touched the harbour wall while berthing in a strong tide, causing minor damage to her fender. Nobody was injured in either incident, and both were investigated by our safety committee and reported to the harbour authority.
+
+All crew completed their annual safety training, and in November we held a full evacuation exercise on the Marguerite with the coastguard and the lifeboat crew. The exercise showed that the new boat can be evacuated faster than the old ones, but also that our procedures for passengers with limited mobility needed clearer instructions, which have now been rewritten.
+
+## 7. Our people and the community
+The Trust employed 46 crew and office staff at the end of the year, and 23 volunteers gave around 4,100 hours of their time, mainly at the quay office and the information point. Four apprentices began training as deckhands in September, two of whom will go on to train as skippers. Six of our crew completed training to work on electric vessels, and we now have enough qualified skippers to run the Marguerite on every shift.
+
+The ferry carried 1,900 pupils on school trips during the year, free of charge, many of them visiting the maritime museum across the harbour. The Trust also ran four open days, at which more than 2,000 people toured the Marguerite and the depot, and our crews took part in the harbour festival in July, carrying visitors on short trips around the moorings to raise 7,400 pounds for the lifeboat station.
+
+## 8. Landings and access
+Both landings saw work in 2025. At Quay Road, the charging equipment for the Marguerite was installed in a new kiosk beside the ticket office, and the landing's lights were replaced with low-glare fittings after complaints from the flats opposite. The second gangway added in August is described in section 4. At Westgate, the old timber steps were rebuilt in stone after one of them gave way in January, fortunately when nobody was standing on it.
+
+Access for passengers with limited mobility remains the area where we fall furthest short. The Marguerite has a level boarding ramp, wide doors, and two wheelchair spaces, and her crews have been trained to help passengers on and off. But at Westgate the landing depends on the state of the tide: for about two hours either side of low water, the slope of the gangway is too steep for a wheelchair, and passengers are advised to travel at other times. The new pontoon described in section 12 would end this problem, because a floating pontoon rises and falls with the water and keeps the gangway at a gentle slope at every state of the tide.
+
+In the meantime, we have published a tide guide on the boards at both landings and in the quay office, showing the times each day when the Westgate landing is step-free, and our crews will hold a sailing for a few minutes if a passenger who needs help is on the way. Twelve passengers wrote to thank us for the guide, and four to tell us, rightly, that it is not good enough as a lasting answer.
+
+## 9. Charters, events, and the café
+Charter sailings brought in 96,000 pounds, a little less than last year, because the Shearwater, which did most of the charter work, spent part of the summer on standby as the reserve boat. Weddings remain the most popular charter, followed by school and college groups and the annual dawn crossing organised by the rowing club, which this year raised money for the harbour's new defibrillator.
+
+The café at the Quay Road landing had its busiest year since the Trust took it over in 2019, with takings of 141,000 pounds and a profit of 23,000 pounds, which goes towards the cost of running the ferry. Two new part-time staff were taken on for the summer, and the café began selling its own coffee in reusable cups, which passengers can return at either landing.
+
+## 10. Governance
+The Trust is a charity governed by a board of nine trustees, three of whom are appointed by the county council and six elected by members at the annual open meeting. Two trustees stood down during the year after long service, and two new trustees were elected in March, one of them a regular commuter who has used the ferry every working day for eleven years. The board met eight times in 2025, and its finance and safety committees met quarterly.
+
+In October the board commissioned an independent review of the Trust's governance, the first in ten years. The reviewers found the Trust well run, but recommended that the board publish the minutes of its meetings, recruit a trustee with experience of large building projects before the Westgate work begins, and set out clearly how passengers can raise a complaint and what happens to it. All three recommendations have been accepted.
+
+## 11. The environment
+Our diesel use fell by 31 percent in 2025, and the Trust's carbon emissions fell by a similar amount, even though we ran more sailings than in 2024. When the Kittiwake is replaced, we expect our emissions from sailing to fall by more than ninety percent compared with 2024. The electricity for charging comes from a supply contract that is matched with renewable generation, and we are discussing with the harbour authority whether solar panels could be fitted to the roof of the depot.
+
+The quieter electric ferry has also been welcomed by people who live near the landings, and by the harbour's wildlife group, which has reported that the seals that rest on the old pontoon near Westgate are now disturbed less often by passing boats.
+
+## 12. Plans for 2026
+The trustees' priorities for the coming year are the following. First, to order the second electric ferry, subject to securing at least two thirds of its cost from grants. Second, to build a new pontoon and covered waiting shelter at Westgate, at an estimated cost of 640,000 pounds, which will end the long-standing complaints about waiting in the rain and make boarding easier for passengers with pushchairs and wheelchairs. Work is planned for the autumn, when the service is quieter.
+
+Third, to review the evening timetable. As described in section 4, the late summer sailings will run on Fridays and Saturdays only. We will also trial a sailing at half past nine on weekday evenings throughout the year, which passengers have asked for repeatedly, and keep it if it carries an average of at least thirty people. Fourth, to bring the Trust back to a surplus, through a full year of lower fuel costs and the fare rise in April.
+
+Finally, we will publish a short summary of this report on the boards at both landings and in the town library, for passengers who do not read reports of this length. We are always glad to hear from anyone who uses the ferry, and we will meet passengers at our annual open meeting in the Assembly Rooms on 18 March.

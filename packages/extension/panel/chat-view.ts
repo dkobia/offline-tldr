@@ -169,6 +169,10 @@ export function turnErrorText(code: SummarizeErrorCode, message: string): string
     "empty-summary": "The model finished without writing an answer (thinking models sometimes spend their whole output budget reasoning). Ask again, or pick a different model in settings.",
     // A summary's error only; a question never reads the selection.
     "selection-too-short": "Select a longer passage to summarize.",
+    // A video or PDF read for the question: the background's own words say what went wrong.
+    "needs-click": message,
+    "transcript-unavailable": message,
+    "pdf-unreadable": message,
     "engine-error": `The model server reported an error: ${message}`,
   };
   return text[code] ?? message;

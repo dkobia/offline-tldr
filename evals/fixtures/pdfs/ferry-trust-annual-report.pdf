@@ -1,0 +1,271 @@
+%PDF-1.4
+% Authored fixture: a long multi-page PDF annual report with a metadata title,
+% a running header, "Page N of M" footers, numbered headings, paragraphs that run
+% on across page breaks, and words hyphenated at line ends. Long enough that a
+% small model's context summarizes it in parts. Made up for the evals; nothing
+% here describes a real organisation.
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [7 0 R 9 0 R 11 0 R 13 0 R 15 0 R] /Count 5 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Title (Kestle Harbour Ferry Trust: Annual Report 2025) /Producer (offline-tldr fixture writer) >>
+endobj
+6 0 obj
+<< /Length 4833 >>
+stream
+BT /F1 8 Tf 72.00 805.00 Td (Kestle Harbour Ferry Trust \267 Annual Report 2025) Tj ET
+BT /F2 20 Tf 72.00 744.00 Td (Kestle Harbour Ferry Trust) Tj ET
+BT /F2 13 Tf 72.00 716.00 Td (Annual Report 2025) Tj ET
+BT /F2 13 Tf 72.00 694.00 Td (1. Foreword from the chair) Tj ET
+BT /F1 10.5 Tf 72.00 676.00 Td (This has been the most eventful year in the Trust's history. In June our first electric ferry, the) Tj ET
+BT /F1 10.5 Tf 72.00 662.00 Td (Marguerite, carried her first passengers across the harbour, after three years of planning, two) Tj ET
+BT /F1 10.5 Tf 72.00 648.00 Td (years of building, and more meetings than any of us would like to count. By the end of the year) Tj ET
+BT /F1 10.5 Tf 72.00 634.00 Td (she was making more than half of all our crossings, and the difference has been felt by everyone) Tj ET
+BT /F1 10.5 Tf 72.00 620.00 Td (who uses the ferry: she is quieter, smoother, and, for the first time in decades, the quay no) Tj ET
+BT /F1 10.5 Tf 72.00 606.00 Td (longer smells of diesel on a still morning.) Tj ET
+BT /F1 10.5 Tf 72.00 585.00 Td (It has also been a hard year. The storms of February and March cost us more sailings than any) Tj ET
+BT /F1 10.5 Tf 72.00 571.00 Td (winter since 2014, and the cost of insurance rose sharply for the second year running. We ended) Tj ET
+BT /F1 10.5 Tf 72.00 557.00 Td (the year with a small deficit, which I will not pretend is welcome, but which the trustees agreed to) Tj ET
+BT /F1 10.5 Tf 72.00 543.00 Td (accept in a year of such large change. The rest of this report explains where the money came) Tj ET
+BT /F1 10.5 Tf 72.00 529.00 Td (from and where it went, how the service performed, and what we plan for 2026.) Tj ET
+BT /F1 10.5 Tf 72.00 508.00 Td (I want to thank our crews, who kept the service running through a winter that tested everyone,) Tj ET
+BT /F1 10.5 Tf 72.00 494.00 Td (our volunteers, who staff the quay office and the information point, and the many passengers) Tj ET
+BT /F1 10.5 Tf 72.00 480.00 Td (who wrote to us during the year, with praise and with complaints. Both kinds of letter were read,) Tj ET
+BT /F1 10.5 Tf 72.00 466.00 Td (and several of the changes described in this report began as a passenger's suggestion.) Tj ET
+BT /F2 13 Tf 72.00 441.00 Td (2. Passengers) Tj ET
+BT /F1 10.5 Tf 72.00 423.00 Td (The ferry carried 412,000 passenger journeys in 2025, up from 386,000 the year before, an incr-) Tj ET
+BT /F1 10.5 Tf 72.00 409.00 Td (ease of just under seven percent. Most of the growth came in the summer months, when visitor) Tj ET
+BT /F1 10.5 Tf 72.00 395.00 Td (numbers in the old town were the highest on record, but commuter journeys also rose, by about) Tj ET
+BT /F1 10.5 Tf 72.00 381.00 Td (four percent, after the bus route along the estuary road was cut back in April and some of its) Tj ET
+BT /F1 10.5 Tf 72.00 367.00 Td (passengers moved to the ferry.) Tj ET
+BT /F1 10.5 Tf 72.00 346.00 Td (Season ticket holders made 148,000 of the year's journeys. The number of season tickets sold) Tj ET
+BT /F1 10.5 Tf 72.00 332.00 Td (rose to 1,310, the highest since the scheme began, helped by the new monthly ticket introduced) Tj ET
+BT /F1 10.5 Tf 72.00 318.00 Td (in January for people who work in the town only part of the year. Bicycles were carried on 31,000) Tj ET
+BT /F1 10.5 Tf 72.00 304.00 Td (crossings, and on summer weekends the limit of twelve bicycles per sailing was reached so often) Tj ET
+BT /F1 10.5 Tf 72.00 290.00 Td (that we have asked the builders of the second electric ferry to make room for twenty.) Tj ET
+BT /F1 10.5 Tf 72.00 269.00 Td (In March we began carrying children under twelve free of charge when travelling with an adult.) Tj ET
+BT /F1 10.5 Tf 72.00 255.00 Td (The trustees agreed this as an experiment, worried that it might cost us more than we could) Tj ET
+BT /F1 10.5 Tf 72.00 241.00 Td (afford. In fact free child journeys numbered about 38,000 over the year, and the adults travelling) Tj ET
+BT /F1 10.5 Tf 72.00 227.00 Td (with them paid full fares, so the scheme has more than paid for itself. It will continue.) Tj ET
+BT /F1 10.5 Tf 72.00 206.00 Td (Our passenger survey in September asked 1,100 people about the service. Eighty-eight percent) Tj ET
+BT /F1 10.5 Tf 72.00 192.00 Td (rated it good or very good, a little higher than last year. The most common complaints were) Tj ET
+BT /F1 10.5 Tf 72.00 178.00 Td (about queues at the Quay Road landing on summer afternoons, the lack of shelter for waiting) Tj ET
+BT /F1 10.5 Tf 72.00 164.00 Td (passengers at Westgate, and the timetable after nine in the evening, which many people told us) Tj ET
+BT /F1 10.5 Tf 72.00 150.00 Td (is too thin. We have acted on the first, we have plans for the second, and the third is discussed in) Tj ET
+BT /F1 10.5 Tf 72.00 136.00 Td (section 12.) Tj ET
+BT /F1 8 Tf 277.04 40.00 Td (Page 1 of 5) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+8 0 obj
+<< /Length 5442 >>
+stream
+BT /F1 8 Tf 72.00 805.00 Td (Kestle Harbour Ferry Trust \267 Annual Report 2025) Tj ET
+BT /F2 13 Tf 72.00 752.00 Td (3. The fleet) Tj ET
+BT /F1 10.5 Tf 72.00 734.00 Td (At the start of the year the Trust owned three ferries: the Kittiwake and the Shearwater, both) Tj ET
+BT /F1 10.5 Tf 72.00 720.00 Td (diesel vessels built in 1998, and the Tern, a smaller boat used mainly in winter and as a reserve.) Tj ET
+BT /F1 10.5 Tf 72.00 706.00 Td (In June the Marguerite joined them. She was built at a yard on the east coast at a cost of 2.9) Tj ET
+BT /F1 10.5 Tf 72.00 692.00 Td (million pounds, of which 2.1 million came from the national coastal transport fund and the rest) Tj ET
+BT /F1 10.5 Tf 72.00 678.00 Td (from the Trust's reserves and a loan from the county council.) Tj ET
+BT /F1 10.5 Tf 72.00 657.00 Td (The Marguerite carries up to 120 passengers and fourteen bicycles. Her batteries are charged at) Tj ET
+BT /F1 10.5 Tf 72.00 643.00 Td (the Quay Road landing during the four minutes she spends there on each round trip, and overni-) Tj ET
+BT /F1 10.5 Tf 72.00 629.00 Td (ght at the depot. In her first six months she completed 9,870 crossings, and she was out of) Tj ET
+BT /F1 10.5 Tf 72.00 615.00 Td (service for only five days, three of them for a planned inspection and two because a charging) Tj ET
+BT /F1 10.5 Tf 72.00 601.00 Td (connector failed in October and had to be replaced. Her crews say she is easier to handle in a) Tj ET
+BT /F1 10.5 Tf 72.00 587.00 Td (crosswind than the older boats, which surprised some of us.) Tj ET
+BT /F1 10.5 Tf 72.00 566.00 Td (The Shearwater was withdrawn from regular service in July and is now kept as the reserve) Tj ET
+BT /F1 10.5 Tf 72.00 552.00 Td (vessel. The Kittiwake continues to run alongside the Marguerite. Both diesel boats are now) Tj ET
+BT /F1 10.5 Tf 72.00 538.00 Td (twenty-seven years old, and the cost of keeping them seaworthy rises every year: the Kittiwake's) Tj ET
+BT /F1 10.5 Tf 72.00 524.00 Td (annual refit in November cost 186,000 pounds, nearly double the cost of the same work five) Tj ET
+BT /F1 10.5 Tf 72.00 510.00 Td (years ago. The trustees have therefore agreed in principle to replace the Kittiwake with a second) Tj ET
+BT /F1 10.5 Tf 72.00 496.00 Td (electric ferry, and we hope to place the order in 2026 for delivery by 2028.) Tj ET
+BT /F2 13 Tf 72.00 471.00 Td (4. Reliability and the timetable) Tj ET
+BT /F1 10.5 Tf 72.00 453.00 Td (Over the year we ran 98.1 percent of timetabled sailings. That figure hides a difficult start. In) Tj ET
+BT /F1 10.5 Tf 72.00 439.00 Td (February and March, storms forced us to cancel 214 sailings, and on two days the harbour) Tj ET
+BT /F1 10.5 Tf 72.00 425.00 Td (master closed the harbour to all traffic. From April onwards reliability was the best we have recor-) Tj ET
+BT /F1 10.5 Tf 72.00 411.00 Td (ded, at 99.6 percent, and we lost no sailings at all to mechanical faults in the summer season.) Tj ET
+BT /F1 10.5 Tf 72.00 390.00 Td (Punctuality was weaker. Only 91 percent of sailings left within two minutes of their timetabled) Tj ET
+BT /F1 10.5 Tf 72.00 376.00 Td (time, mostly because of the queues at Quay Road on busy afternoons, which delayed loading. In) Tj ET
+BT /F1 10.5 Tf 72.00 362.00 Td (August we added a second gangway and a volunteer marshal at the landing on summer weeke-) Tj ET
+BT /F1 10.5 Tf 72.00 348.00 Td (nds, and on those days punctuality rose to 96 percent. The second gangway will be in use all) Tj ET
+BT /F1 10.5 Tf 72.00 334.00 Td (year from 2026.) Tj ET
+BT /F1 10.5 Tf 72.00 313.00 Td (The timetable itself was unchanged except for the summer evening service, which we extended) Tj ET
+BT /F1 10.5 Tf 72.00 299.00 Td (until eleven at night from June to September. Late sailings were well used on Fridays and) Tj ET
+BT /F1 10.5 Tf 72.00 285.00 Td (Saturdays, carrying an average of 64 passengers each, but on other nights the last two sailings) Tj ET
+BT /F1 10.5 Tf 72.00 271.00 Td (often carried fewer than ten people. We will keep the late service on Fridays and Saturdays only) Tj ET
+BT /F1 10.5 Tf 72.00 257.00 Td (next summer.) Tj ET
+BT /F2 13 Tf 72.00 232.00 Td (5. Finances) Tj ET
+BT /F1 10.5 Tf 72.00 214.00 Td (The Trust's income in 2025 was 2.4 million pounds. Fares and season tickets provided 61) Tj ET
+BT /F1 10.5 Tf 72.00 200.00 Td (percent of it. A grant from the county council towards the cost of carrying concessionary passen-) Tj ET
+BT /F1 10.5 Tf 72.00 186.00 Td (gers provided 18 percent, and the rest came from advertising on the boats and at the landings,) Tj ET
+BT /F1 10.5 Tf 72.00 172.00 Td (from charters, and from the caf\351 at the Quay Road landing, which had its best year since we took) Tj ET
+BT /F1 10.5 Tf 72.00 158.00 Td (it over.) Tj ET
+BT /F1 10.5 Tf 72.00 137.00 Td (Spending was 2.49 million pounds, leaving a deficit of 86,000 pounds, which was met from reser-) Tj ET
+BT /F1 10.5 Tf 72.00 123.00 Td (ves. Staff costs were the largest item at 1.31 million pounds. Fuel cost 214,000 pounds, down) Tj ET
+BT /F1 10.5 Tf 72.00 109.00 Td (from 309,000 the year before, almost entirely because the Marguerite replaced most of the) Tj ET
+BT /F1 10.5 Tf 72.00 95.00 Td (Shearwater's diesel sailings; her electricity cost 58,000 pounds. Insurance cost 172,000 pounds,) Tj ET
+BT /F1 10.5 Tf 72.00 81.00 Td (a rise of 22 percent, and maintenance, including the Kittiwake's refit, cost 398,000 pounds.) Tj ET
+BT /F1 8 Tf 277.04 40.00 Td (Page 2 of 5) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 8 0 R >>
+endobj
+10 0 obj
+<< /Length 5344 >>
+stream
+BT /F1 8 Tf 72.00 805.00 Td (Kestle Harbour Ferry Trust \267 Annual Report 2025) Tj ET
+BT /F1 10.5 Tf 72.00 756.00 Td (The loan for the Marguerite, of 450,000 pounds, will be repaid over twelve years. Repayments) Tj ET
+BT /F1 10.5 Tf 72.00 742.00 Td (began in October. The trustees expect to return to a small surplus in 2026, mainly because a full) Tj ET
+BT /F1 10.5 Tf 72.00 728.00 Td (year of electric sailings should cut fuel costs further, but they have also agreed a fare rise of five) Tj ET
+BT /F1 10.5 Tf 72.00 714.00 Td (percent from April 2026, the first rise in three years. Season tickets will rise by three percent.) Tj ET
+BT /F1 10.5 Tf 72.00 693.00 Td (Our reserves at the end of the year stood at 640,000 pounds, which the trustees consider the) Tj ET
+BT /F1 10.5 Tf 72.00 679.00 Td (minimum safe level for an organisation of our size. We will not draw on them further for) Tj ET
+BT /F1 10.5 Tf 72.00 665.00 Td (day-to-day costs.) Tj ET
+BT /F2 13 Tf 72.00 640.00 Td (6. Safety) Tj ET
+BT /F1 10.5 Tf 72.00 622.00 Td (There were two reportable incidents in 2025. In May a passenger slipped on the wet gangway at) Tj ET
+BT /F1 10.5 Tf 72.00 608.00 Td (Westgate and was taken to hospital as a precaution; she was not seriously hurt, and we have) Tj ET
+BT /F1 10.5 Tf 72.00 594.00 Td (since fitted a new non-slip surface to both gangways. In September the Kittiwake touched the) Tj ET
+BT /F1 10.5 Tf 72.00 580.00 Td (harbour wall while berthing in a strong tide, causing minor damage to her fender. Nobody was) Tj ET
+BT /F1 10.5 Tf 72.00 566.00 Td (injured in either incident, and both were investigated by our safety committee and reported to the) Tj ET
+BT /F1 10.5 Tf 72.00 552.00 Td (harbour authority.) Tj ET
+BT /F1 10.5 Tf 72.00 531.00 Td (All crew completed their annual safety training, and in November we held a full evacuation exerc-) Tj ET
+BT /F1 10.5 Tf 72.00 517.00 Td (ise on the Marguerite with the coastguard and the lifeboat crew. The exercise showed that the) Tj ET
+BT /F1 10.5 Tf 72.00 503.00 Td (new boat can be evacuated faster than the old ones, but also that our procedures for passengers) Tj ET
+BT /F1 10.5 Tf 72.00 489.00 Td (with limited mobility needed clearer instructions, which have now been rewritten.) Tj ET
+BT /F2 13 Tf 72.00 464.00 Td (7. Our people and the community) Tj ET
+BT /F1 10.5 Tf 72.00 446.00 Td (The Trust employed 46 crew and office staff at the end of the year, and 23 volunteers gave) Tj ET
+BT /F1 10.5 Tf 72.00 432.00 Td (around 4,100 hours of their time, mainly at the quay office and the information point. Four appre-) Tj ET
+BT /F1 10.5 Tf 72.00 418.00 Td (ntices began training as deckhands in September, two of whom will go on to train as skippers.) Tj ET
+BT /F1 10.5 Tf 72.00 404.00 Td (Six of our crew completed training to work on electric vessels, and we now have enough qualif-) Tj ET
+BT /F1 10.5 Tf 72.00 390.00 Td (ied skippers to run the Marguerite on every shift.) Tj ET
+BT /F1 10.5 Tf 72.00 369.00 Td (The ferry carried 1,900 pupils on school trips during the year, free of charge, many of them visit-) Tj ET
+BT /F1 10.5 Tf 72.00 355.00 Td (ing the maritime museum across the harbour. The Trust also ran four open days, at which more) Tj ET
+BT /F1 10.5 Tf 72.00 341.00 Td (than 2,000 people toured the Marguerite and the depot, and our crews took part in the harbour) Tj ET
+BT /F1 10.5 Tf 72.00 327.00 Td (festival in July, carrying visitors on short trips around the moorings to raise 7,400 pounds for the) Tj ET
+BT /F1 10.5 Tf 72.00 313.00 Td (lifeboat station.) Tj ET
+BT /F2 13 Tf 72.00 288.00 Td (8. Landings and access) Tj ET
+BT /F1 10.5 Tf 72.00 270.00 Td (Both landings saw work in 2025. At Quay Road, the charging equipment for the Marguerite was) Tj ET
+BT /F1 10.5 Tf 72.00 256.00 Td (installed in a new kiosk beside the ticket office, and the landing's lights were replaced with) Tj ET
+BT /F1 10.5 Tf 72.00 242.00 Td (low-glare fittings after complaints from the flats opposite. The second gangway added in August) Tj ET
+BT /F1 10.5 Tf 72.00 228.00 Td (is described in section 4. At Westgate, the old timber steps were rebuilt in stone after one of) Tj ET
+BT /F1 10.5 Tf 72.00 214.00 Td (them gave way in January, fortunately when nobody was standing on it.) Tj ET
+BT /F1 10.5 Tf 72.00 193.00 Td (Access for passengers with limited mobility remains the area where we fall furthest short. The) Tj ET
+BT /F1 10.5 Tf 72.00 179.00 Td (Marguerite has a level boarding ramp, wide doors, and two wheelchair spaces, and her crews) Tj ET
+BT /F1 10.5 Tf 72.00 165.00 Td (have been trained to help passengers on and off. But at Westgate the landing depends on the) Tj ET
+BT /F1 10.5 Tf 72.00 151.00 Td (state of the tide: for about two hours either side of low water, the slope of the gangway is too) Tj ET
+BT /F1 10.5 Tf 72.00 137.00 Td (steep for a wheelchair, and passengers are advised to travel at other times. The new pontoon) Tj ET
+BT /F1 10.5 Tf 72.00 123.00 Td (described in section 12 would end this problem, because a floating pontoon rises and falls with) Tj ET
+BT /F1 10.5 Tf 72.00 109.00 Td (the water and keeps the gangway at a gentle slope at every state of the tide.) Tj ET
+BT /F1 10.5 Tf 72.00 88.00 Td (In the meantime, we have published a tide guide on the boards at both landings and in the quay) Tj ET
+BT /F1 8 Tf 277.04 40.00 Td (Page 3 of 5) Tj ET
+endstream
+endobj
+11 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 10 0 R >>
+endobj
+12 0 obj
+<< /Length 5166 >>
+stream
+BT /F1 8 Tf 72.00 805.00 Td (Kestle Harbour Ferry Trust \267 Annual Report 2025) Tj ET
+BT /F1 10.5 Tf 72.00 756.00 Td (office, showing the times each day when the Westgate landing is step-free, and our crews will) Tj ET
+BT /F1 10.5 Tf 72.00 742.00 Td (hold a sailing for a few minutes if a passenger who needs help is on the way. Twelve passengers) Tj ET
+BT /F1 10.5 Tf 72.00 728.00 Td (wrote to thank us for the guide, and four to tell us, rightly, that it is not good enough as a lasting) Tj ET
+BT /F1 10.5 Tf 72.00 714.00 Td (answer.) Tj ET
+BT /F2 13 Tf 72.00 689.00 Td (9. Charters, events, and the caf\351) Tj ET
+BT /F1 10.5 Tf 72.00 671.00 Td (Charter sailings brought in 96,000 pounds, a little less than last year, because the Shearwater,) Tj ET
+BT /F1 10.5 Tf 72.00 657.00 Td (which did most of the charter work, spent part of the summer on standby as the reserve boat.) Tj ET
+BT /F1 10.5 Tf 72.00 643.00 Td (Weddings remain the most popular charter, followed by school and college groups and the) Tj ET
+BT /F1 10.5 Tf 72.00 629.00 Td (annual dawn crossing organised by the rowing club, which this year raised money for the) Tj ET
+BT /F1 10.5 Tf 72.00 615.00 Td (harbour's new defibrillator.) Tj ET
+BT /F1 10.5 Tf 72.00 594.00 Td (The caf\351 at the Quay Road landing had its busiest year since the Trust took it over in 2019, with) Tj ET
+BT /F1 10.5 Tf 72.00 580.00 Td (takings of 141,000 pounds and a profit of 23,000 pounds, which goes towards the cost of running) Tj ET
+BT /F1 10.5 Tf 72.00 566.00 Td (the ferry. Two new part-time staff were taken on for the summer, and the caf\351 began selling its) Tj ET
+BT /F1 10.5 Tf 72.00 552.00 Td (own coffee in reusable cups, which passengers can return at either landing.) Tj ET
+BT /F2 13 Tf 72.00 527.00 Td (10. Governance) Tj ET
+BT /F1 10.5 Tf 72.00 509.00 Td (The Trust is a charity governed by a board of nine trustees, three of whom are appointed by the) Tj ET
+BT /F1 10.5 Tf 72.00 495.00 Td (county council and six elected by members at the annual open meeting. Two trustees stood) Tj ET
+BT /F1 10.5 Tf 72.00 481.00 Td (down during the year after long service, and two new trustees were elected in March, one of) Tj ET
+BT /F1 10.5 Tf 72.00 467.00 Td (them a regular commuter who has used the ferry every working day for eleven years. The board) Tj ET
+BT /F1 10.5 Tf 72.00 453.00 Td (met eight times in 2025, and its finance and safety committees met quarterly.) Tj ET
+BT /F1 10.5 Tf 72.00 432.00 Td (In October the board commissioned an independent review of the Trust's governance, the first in) Tj ET
+BT /F1 10.5 Tf 72.00 418.00 Td (ten years. The reviewers found the Trust well run, but recommended that the board publish the) Tj ET
+BT /F1 10.5 Tf 72.00 404.00 Td (minutes of its meetings, recruit a trustee with experience of large building projects before the) Tj ET
+BT /F1 10.5 Tf 72.00 390.00 Td (Westgate work begins, and set out clearly how passengers can raise a complaint and what) Tj ET
+BT /F1 10.5 Tf 72.00 376.00 Td (happens to it. All three recommendations have been accepted.) Tj ET
+BT /F2 13 Tf 72.00 351.00 Td (11. The environment) Tj ET
+BT /F1 10.5 Tf 72.00 333.00 Td (Our diesel use fell by 31 percent in 2025, and the Trust's carbon emissions fell by a similar) Tj ET
+BT /F1 10.5 Tf 72.00 319.00 Td (amount, even though we ran more sailings than in 2024. When the Kittiwake is replaced, we) Tj ET
+BT /F1 10.5 Tf 72.00 305.00 Td (expect our emissions from sailing to fall by more than ninety percent compared with 2024. The) Tj ET
+BT /F1 10.5 Tf 72.00 291.00 Td (electricity for charging comes from a supply contract that is matched with renewable generation,) Tj ET
+BT /F1 10.5 Tf 72.00 277.00 Td (and we are discussing with the harbour authority whether solar panels could be fitted to the roof) Tj ET
+BT /F1 10.5 Tf 72.00 263.00 Td (of the depot.) Tj ET
+BT /F1 10.5 Tf 72.00 242.00 Td (The quieter electric ferry has also been welcomed by people who live near the landings, and by) Tj ET
+BT /F1 10.5 Tf 72.00 228.00 Td (the harbour's wildlife group, which has reported that the seals that rest on the old pontoon near) Tj ET
+BT /F1 10.5 Tf 72.00 214.00 Td (Westgate are now disturbed less often by passing boats.) Tj ET
+BT /F2 13 Tf 72.00 189.00 Td (12. Plans for 2026) Tj ET
+BT /F1 10.5 Tf 72.00 171.00 Td (The trustees' priorities for the coming year are the following. First, to order the second electric) Tj ET
+BT /F1 10.5 Tf 72.00 157.00 Td (ferry, subject to securing at least two thirds of its cost from grants. Second, to build a new) Tj ET
+BT /F1 10.5 Tf 72.00 143.00 Td (pontoon and covered waiting shelter at Westgate, at an estimated cost of 640,000 pounds, which) Tj ET
+BT /F1 10.5 Tf 72.00 129.00 Td (will end the long-standing complaints about waiting in the rain and make boarding easier for) Tj ET
+BT /F1 10.5 Tf 72.00 115.00 Td (passengers with pushchairs and wheelchairs. Work is planned for the autumn, when the service) Tj ET
+BT /F1 10.5 Tf 72.00 101.00 Td (is quieter.) Tj ET
+BT /F1 10.5 Tf 72.00 80.00 Td (Third, to review the evening timetable. As described in section 4, the late summer sailings will) Tj ET
+BT /F1 8 Tf 277.04 40.00 Td (Page 4 of 5) Tj ET
+endstream
+endobj
+13 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 12 0 R >>
+endobj
+14 0 obj
+<< /Length 1109 >>
+stream
+BT /F1 8 Tf 72.00 805.00 Td (Kestle Harbour Ferry Trust \267 Annual Report 2025) Tj ET
+BT /F1 10.5 Tf 72.00 756.00 Td (run on Fridays and Saturdays only. We will also trial a sailing at half past nine on weekday eveni-) Tj ET
+BT /F1 10.5 Tf 72.00 742.00 Td (ngs throughout the year, which passengers have asked for repeatedly, and keep it if it carries an) Tj ET
+BT /F1 10.5 Tf 72.00 728.00 Td (average of at least thirty people. Fourth, to bring the Trust back to a surplus, through a full year) Tj ET
+BT /F1 10.5 Tf 72.00 714.00 Td (of lower fuel costs and the fare rise in April.) Tj ET
+BT /F1 10.5 Tf 72.00 693.00 Td (Finally, we will publish a short summary of this report on the boards at both landings and in the) Tj ET
+BT /F1 10.5 Tf 72.00 679.00 Td (town library, for passengers who do not read reports of this length. We are always glad to hear) Tj ET
+BT /F1 10.5 Tf 72.00 665.00 Td (from anyone who uses the ferry, and we will meet passengers at our annual open meeting in the) Tj ET
+BT /F1 10.5 Tf 72.00 651.00 Td (Assembly Rooms on 18 March.) Tj ET
+BT /F1 8 Tf 277.04 40.00 Td (Page 5 of 5) Tj ET
+endstream
+endobj
+15 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 14 0 R >>
+endobj
+xref
+0 16
+0000000000 65535 f 
+0000000366 00000 n 
+0000000415 00000 n 
+0000000499 00000 n 
+0000000596 00000 n 
+0000000698 00000 n 
+0000000815 00000 n 
+0000005700 00000 n 
+0000005836 00000 n 
+0000011330 00000 n 
+0000011466 00000 n 
+0000016863 00000 n 
+0000017001 00000 n 
+0000022220 00000 n 
+0000022358 00000 n 
+0000023520 00000 n 
+trailer
+<< /Size 16 /Root 1 0 R /Info 5 0 R >>
+startxref
+23658
+%%EOF

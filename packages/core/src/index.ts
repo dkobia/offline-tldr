@@ -6,6 +6,8 @@
 // A question about the page is one more request: planAnswer decides what of
 // the page (whole, or the passages selectPassages ranks highest), the summary,
 // and the conversation so far goes into it, as an "answer" pass.
+// A YouTube video (youtube.ts) and a PDF (pdf.ts) become articles too, from
+// captions and text the extension fetched and handed over.
 // Core is pure logic: standard DOM types on documents handed to it are fine,
 // chrome.* / browser.* and network calls are not.
 
@@ -16,6 +18,13 @@ export interface ExtractedArticle {
   text: string;
   /** Language hint from the document, if present (e.g. "en"). */
   lang?: string;
+  /**
+   * The text's paragraphs open with the time they start, "[m:ss]" (a video's
+   * transcript): notes and condensing passes are asked to keep each point's
+   * time, so a long transcript's summary can still say when. Absent for a
+   * page or a PDF, whose requests stay exactly as they were.
+   */
+  timestamped?: boolean;
 }
 
 /**
@@ -125,6 +134,7 @@ export {
   buildPrompt,
   readerInstructionsSection,
   languagePromptChars,
+  timestampPromptChars,
   summaryOutputLanguage,
   MAX_PRESETS,
   MAX_PRESET_NAME,
@@ -155,3 +165,36 @@ export {
   type AnswerPlanInput,
 } from "./answer";
 export { selectPassages } from "./passages";
+export {
+  youTubeVideoId,
+  isYouTubeHost,
+  playerResponseFrom,
+  videoDetailsOf,
+  chooseCaptionTrack,
+  captionTrackUrl,
+  json3Segments,
+  transcriptPanelSegments,
+  transcriptPanelText,
+  transcriptParagraphs,
+  parseTimestamp,
+  formatTimestamp,
+  descriptionLead,
+  videoArticle,
+  type CaptionTrack,
+  type VideoDetails,
+  type TranscriptSegment,
+  type TranscriptParagraph,
+} from "./youtube";
+export {
+  isPdfViewer,
+  pdfPageLines,
+  pdfArticle,
+  pdfFileName,
+  pdfPagesNote,
+  joinLines,
+  MAX_PDF_BYTES,
+  MAX_PDF_PAGES,
+  type PdfTextItem,
+  type PdfLine,
+  type PdfContent,
+} from "./pdf";

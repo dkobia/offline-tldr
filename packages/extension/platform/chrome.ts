@@ -1,4 +1,5 @@
 import { builtInModelOf } from "./built-in-model";
+import { chromeOffscreenApi, createOffscreenPdfReader } from "./offscreen-pdf";
 import type { ActiveTab, ContextMenuClick, ContextMenuItem, MessageHandler, Platform, PlatformPort } from "./types";
 
 function wrapPort(port: chrome.runtime.Port): PlatformPort {
@@ -18,6 +19,13 @@ export const platform: Platform = {
   // in extension pages from Chrome 138; an older Chrome has no global and
   // reports the model as unavailable.
   builtInModel: builtInModelOf(typeof LanguageModel === "undefined" ? undefined : LanguageModel),
+
+  // pdf.js in an offscreen document; created only for a PDF the reader asked to summarize.
+  pdfReader: createOffscreenPdfReader(chromeOffscreenApi()),
+
+  async fileSchemeAccess(): Promise<boolean | undefined> {
+    return chrome.extension.isAllowedFileSchemeAccess();
+  },
 
   async getSetting<T>(key: string, fallback: T): Promise<T> {
     const stored = await chrome.storage.local.get(key);
@@ -74,6 +82,9 @@ export const platform: Platform = {
       return undefined;
     }
     const active: ActiveTab = { id: tab.id, complete: tab.status === "complete" };
+    if (tab.url) {
+      active.url = tab.url;
+    }
     return active;
   },
 

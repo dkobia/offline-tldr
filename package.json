@@ -14,7 +14,7 @@
     "pack:chrome": "node scripts/pack.mjs chrome",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --build --force && tsc -p evals/tsconfig.json",
+    "typecheck": "tsc --build --force && tsc -p packages/extension/tsconfig.test.json && tsc -p evals/tsconfig.json",
     "clean": "rm -rf dist packages/*/dist packages/*/*.tsbuildinfo",
     "eval": "offline-evals run"
   },
@@ -23,6 +23,7 @@
     "esbuild": "^0.28.2",
     "linkedom": "^0.18.13",
     "offline-evals": "^0.1.0",
+    "pdfjs-dist": "6.5.438",
     "typescript": "^7.0.2",
     "vitest": "^4.1.11"
   }

@@ -32,9 +32,11 @@ describe("viewFromState", () => {
       selection: false,
       title: "T",
       truncated: true,
+      note: "",
       markdown: "Old summary",
       chat: [],
     });
+    expect(viewFromState({ ...DONE_STATE, note: "This PDF has 400 pages; only the first 300 were read." }).note).toBe("This PDF has 400 pages; only the first 300 were read.");
     expect(viewFromState({ ...DONE_STATE, status: { kind: "running", phase: "summarizing" } }).running).toBe(true);
     expect(viewFromState({ ...DONE_STATE, status: { kind: "error", code: "no-content", message: "" } }).running).toBe(false);
   });
@@ -60,7 +62,7 @@ describe("viewFromState", () => {
 });
 
 describe("applyRunEvent", () => {
-  const oldView: RunView = { running: false, done: true, auto: true, selection: false, title: "T", truncated: true, markdown: "Old summary", chat: [] };
+  const oldView: RunView = { running: false, done: true, auto: true, selection: false, title: "T", truncated: true, note: "Old note", markdown: "Old summary", chat: [] };
 
   it("resets the accumulation when a run opens, adopting the new run's mode", () => {
     // The old view came from an auto run; the new run is manual (and vice

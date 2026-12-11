@@ -16,6 +16,14 @@ export const platform: Platform = {
   // Firefox ships no Prompt API; the settings offer local servers only.
   builtInModel: undefined,
 
+  // Firefox shows PDFs in its own viewer, where extensions' content scripts
+  // never run, so no PDF tab can hand the extension its bytes.
+  pdfReader: undefined,
+
+  async fileSchemeAccess(): Promise<boolean | undefined> {
+    return undefined;
+  },
+
   async getSetting<T>(key: string, fallback: T): Promise<T> {
     const stored = await browser.storage.local.get(key);
     return (stored[key] as T | undefined) ?? fallback;
@@ -63,6 +71,9 @@ export const platform: Platform = {
       return undefined;
     }
     const active: ActiveTab = { id: tab.id, complete: tab.status === "complete" };
+    if (tab.url) {
+      active.url = tab.url;
+    }
     return active;
   },
 

@@ -152,6 +152,26 @@ describe("buildPrompt for a long article's passes", () => {
     expect(user).not.toContain("150 words");
   });
 
+  it("asks a transcript's notes and condensing passes to keep each point's time, and changes nothing else", () => {
+    const transcript = { ...baseRequest, article: { ...baseRequest.article, timestamped: true } };
+    const notes = { kind: "notes", part: 2, parts: 4, words: 120 } as const;
+    const condense = { kind: "condense", first: 3, last: 5, parts: 8, words: 180 } as const;
+    const notesUser = buildPrompt({ ...transcript, pass: notes }).user;
+    expect(notesUser).toContain("Start each note with the time that opens the paragraph it comes from, copied exactly");
+    expect(notesUser).toContain("such as [12:30]");
+    const condenseUser = buildPrompt({ ...transcript, pass: condense }).user;
+    expect(condenseUser).toContain("Start each shorter note with the time of the first note it draws on");
+    // Only that sentence is added, before "Write only the notes."
+    const plain = buildPrompt({ ...baseRequest, pass: notes }).user;
+    expect(notesUser.replace(/ Each paragraph of this transcript[^]*?never write any other time\./, "")).toBe(plain);
+    expect(plain).not.toContain("[12:30]");
+    expect(buildPrompt({ ...baseRequest, pass: condense }).user).not.toContain("[12:30]");
+    // The single and combining passes, and the system prompt, are the same for a transcript.
+    for (const pass of [undefined, { kind: "combine", parts: 3 } as const]) {
+      expect(buildPrompt({ ...transcript, ...(pass ? { pass } : {}) })).toEqual(buildPrompt({ ...baseRequest, ...(pass ? { pass } : {}) }));
+    }
+  });
+
   it("combines the notes in the user's format and word cap", () => {
     const { system, user } = buildPrompt({ ...baseRequest, format: "executive", pass: { kind: "combine", parts: 3 } });
     expect(system).toBe(buildPrompt(baseRequest).system);

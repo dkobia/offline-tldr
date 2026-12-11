@@ -10,11 +10,13 @@
         "chrome-excluded": 1,
         "content-recall": 1,
         "lang": 1,
+        "same-origin-fetches": 1,
         "title": 1
       },
-      "cases": 15,
+      "cases": 20,
       "repeat": 1,
-      "date": "2026-12-10"
+      "date": "2026-12-11",
+      "commit": "0f71bc5ff8701e4d291d49bf01c4f380b00cc0c9"
     }
   }
 }

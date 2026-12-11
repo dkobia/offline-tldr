@@ -4,9 +4,13 @@
 // - Aliases "@platform" to the target's platform implementation, so only
 //   packages/extension/platform/ differs between browsers.
 // - Merges manifests/base.json with manifests/<target>.json into the output.
+// - Chrome only: the offscreen document that reads PDFs, with pdf.js's worker,
+//   character maps, and license (Firefox's PDF viewer runs no content
+//   scripts, so its build has no PDF reader).
 
 import { build } from "esbuild";
-import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -22,12 +26,17 @@ const outdir = path.join(root, "dist", target);
 
 await mkdir(outdir, { recursive: true });
 
+const entryPoints = {
+  background: path.join(ext, "background", "index.ts"),
+  content: path.join(ext, "content", "index.ts"),
+  panel: path.join(ext, "panel", "main.ts"),
+};
+if (target === "chrome") {
+  entryPoints.offscreen = path.join(ext, "platform", "offscreen.ts");
+}
+
 await build({
-  entryPoints: {
-    background: path.join(ext, "background", "index.ts"),
-    content: path.join(ext, "content", "index.ts"),
-    panel: path.join(ext, "panel", "main.ts"),
-  },
+  entryPoints,
   outdir,
   bundle: true,
   format: "esm",
@@ -49,6 +58,19 @@ await writeFile(
 await cp(path.join(ext, "panel", "panel.css"), path.join(outdir, "panel.css"));
 await cp(path.join(ext, "panel", "fonts"), path.join(outdir, "fonts"), { recursive: true });
 await cp(path.join(root, "images", "icons"), path.join(outdir, "icons"), { recursive: true });
+
+if (target === "chrome") {
+  // pdf.js as pinned in packages/extension: its worker, the character maps
+  // some CJK fonts need to map to text, and its Apache-2.0 license.
+  const pdfjs = path.dirname(createRequire(path.join(ext, "package.json")).resolve("pdfjs-dist/package.json"));
+  const pdfjsOut = path.join(outdir, "pdfjs");
+  await rm(pdfjsOut, { recursive: true, force: true });
+  await mkdir(pdfjsOut, { recursive: true });
+  await cp(path.join(pdfjs, "build", "pdf.worker.min.mjs"), path.join(pdfjsOut, "pdf.worker.mjs"));
+  await cp(path.join(pdfjs, "cmaps"), path.join(pdfjsOut, "cmaps"), { recursive: true });
+  await cp(path.join(pdfjs, "LICENSE"), path.join(pdfjsOut, "LICENSE"));
+  await cp(path.join(ext, "platform", "offscreen.html"), path.join(outdir, "offscreen.html"));
+}
 
 const base = JSON.parse(await readFile(path.join(root, "manifests", "base.json"), "utf8"));
 const overlay = JSON.parse(await readFile(path.join(root, "manifests", `${target}.json`), "utf8"));

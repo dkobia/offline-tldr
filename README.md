@@ -27,9 +27,10 @@ Everything here runs on hardware you control:
 - **Fits your model.** The article budget follows the context length the runtime has loaded (Ollama, LM Studio, and oMLX report it); runtimes that do not report one get a conservative default.
 - **Reads long pages in full.** A page too long for one pass is summarized in parts (up to 8), and the notes from each part are combined into one summary.
 - **Ask about the page.** After a summary, ask your own question or start from Key numbers, Main criticisms, or Action items. Answers come from the page's text only, on the same local model; a long page is answered from the summary and the passages that best match the question.
+- **YouTube videos and PDFs.** Summarize a YouTube video from its captions, or a PDF open in Chrome, with the same click. The extension fetches them only then, from the same site as the page, or from your computer for a PDF file (see [PRIVACY.md](PRIVACY.md)). Long PDFs are read up to 300 pages. Firefox's PDF viewer is not supported yet.
 - **Summarize a selection.** Select text and pick **Summarize selection** from the right-click menu or the panel. **Summarize page** in the right-click menu summarizes the page without opening the panel first.
 - **Your format.** Bullet points, a structured executive summary (bold takeaway, then short paragraphs), or a TL;DR one-liner, with a configurable length cap - plus a small comparison table when the article calls for one.
-- **Your own presets.** Save instructions you use often ("Explain simply", "3 bullets for Slack") in settings and pick them from the format menu.
+- **Your own presets.** Save instructions you use often ("Explain simply", "3 bullets for Slack", "Key moments" for a video) in settings and pick them from the format menu.
 - **Your language.** Summaries follow the page's language, or one you pick in settings (20 languages). Chrome's built-in model writes only a few of them; the panel says when to try a local server.
 - **Auto mode.** An optional switch summarizes each page as you browse while the panel is open.
 - **Per-tab memory.** Each tab keeps its own summary and questions; switching tabs restores them, and a run keeps going if you close the panel.
@@ -53,6 +54,7 @@ flowchart TD
 Extraction and chunking are pure logic in `packages/core`, testable against static HTML fixtures without a browser.
 The engines are thin clients in the extension (two HTTP clients and one over Chrome's Prompt API), each implementing the `SummarizationEngine` contract that core defines.
 Nothing in any code path sends page content, prompts, or metadata to a remote host; the manifest requests localhost access only.
+The only other requests are the two you start yourself on a video or a PDF: its captions from YouTube, or the PDF again from its own address, both from the page to its own site. A PDF file on your computer is read from your disk by the extension itself.
 
 ## Backends
 

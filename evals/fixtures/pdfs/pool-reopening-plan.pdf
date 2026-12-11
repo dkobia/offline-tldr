@@ -1,0 +1,92 @@
+%PDF-1.4
+% Authored fixture: a short two-page PDF report with a metadata title, a running
+% header, "Page N of M" footers, headings, and words hyphenated at line ends.
+% Made up for the evals; nothing here describes a real place.
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [7 0 R 9 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Title (Ashcombe Lido: Reopening Plan) /Producer (offline-tldr fixture writer) >>
+endobj
+6 0 obj
+<< /Length 2908 >>
+stream
+BT /F1 8 Tf 72.00 805.00 Td (Ashcombe Town Council \267 Leisure Committee) Tj ET
+BT /F2 20 Tf 72.00 744.00 Td (Ashcombe Lido: Reopening Plan) Tj ET
+BT /F2 13 Tf 72.00 716.00 Td (Summary) Tj ET
+BT /F1 10.5 Tf 72.00 698.00 Td (The open-air pool on Mill Lane closed in September 2024 after an inspection found a crack in the) Tj ET
+BT /F1 10.5 Tf 72.00 684.00 Td (main tank and a failing filtration plant. This plan sets out how the council intends to reopen it for) Tj ET
+BT /F1 10.5 Tf 72.00 670.00 Td (the summer of 2026, what the work will cost, and how the pool will be run once it reopens.) Tj ET
+BT /F2 13 Tf 72.00 645.00 Td (What is wrong with the pool) Tj ET
+BT /F1 10.5 Tf 72.00 627.00 Td (The inspection found a crack about four metres long in the floor of the deep end, which was) Tj ET
+BT /F1 10.5 Tf 72.00 613.00 Td (letting the pool lose roughly eleven thousand litres of water a day. The sand filters, installed in) Tj ET
+BT /F1 10.5 Tf 72.00 599.00 Td (1987, can no longer keep the water clear on busy days, and twice in the 2024 season the pool) Tj ET
+BT /F1 10.5 Tf 72.00 585.00 Td (had to close early because the water failed its quality test. The changing rooms are usable but) Tj ET
+BT /F1 10.5 Tf 72.00 571.00 Td (cold, and the roof over the kiosk leaks.) Tj ET
+BT /F2 13 Tf 72.00 546.00 Td (The work) Tj ET
+BT /F1 10.5 Tf 72.00 528.00 Td (The contractor will reline the tank with a stainless steel liner rather than patching the concrete,) Tj ET
+BT /F1 10.5 Tf 72.00 514.00 Td (because a patch would be likely to fail again within a few winters. The filtration plant will be repla-) Tj ET
+BT /F1 10.5 Tf 72.00 500.00 Td (ced with a modern system that uses about a third less energy, and solar panels on the changing) Tj ET
+BT /F1 10.5 Tf 72.00 486.00 Td (room roof will heat the water for most of the season. The kiosk roof will be repaired at the same) Tj ET
+BT /F1 10.5 Tf 72.00 472.00 Td (time. Work starts in October and is due to finish by the end of April, leaving May for testing and) Tj ET
+BT /F1 10.5 Tf 72.00 458.00 Td (training.) Tj ET
+BT /F2 13 Tf 72.00 433.00 Td (Cost and funding) Tj ET
+BT /F1 10.5 Tf 72.00 415.00 Td (The total cost is estimated at 1.8 million pounds. The council will contribute 600,000 pounds from) Tj ET
+BT /F1 10.5 Tf 72.00 401.00 Td (its reserves, a regional sports fund has offered a grant of 750,000 pounds, and the Friends of) Tj ET
+BT /F1 10.5 Tf 72.00 387.00 Td (Ashcombe Lido have raised 210,000 pounds from residents and local businesses. The remaining) Tj ET
+BT /F1 10.5 Tf 72.00 373.00 Td (240,000 pounds will come from a loan, to be repaid from ticket income over ten years. If the) Tj ET
+BT /F1 10.5 Tf 72.00 359.00 Td (costs run over by more than ten percent, the committee will decide whether to delay the solar) Tj ET
+BT /F1 10.5 Tf 72.00 345.00 Td (panels rather than borrow more.) Tj ET
+BT /F1 8 Tf 277.04 40.00 Td (Page 1 of 2) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+8 0 obj
+<< /Length 1378 >>
+stream
+BT /F1 8 Tf 72.00 805.00 Td (Ashcombe Town Council \267 Leisure Committee) Tj ET
+BT /F2 13 Tf 72.00 752.00 Td (Opening hours and prices) Tj ET
+BT /F1 10.5 Tf 72.00 734.00 Td (The pool will open from late May to mid September, from seven in the morning until eight in the) Tj ET
+BT /F1 10.5 Tf 72.00 720.00 Td (evening on weekdays, and from eight until six at weekends. An adult swim will cost 5 pounds) Tj ET
+BT /F1 10.5 Tf 72.00 706.00 Td (and a child's 2.50 pounds, with a season ticket at 95 pounds. Children under five swim free with) Tj ET
+BT /F1 10.5 Tf 72.00 692.00 Td (an adult. The first hour every Saturday will be set aside for lane swimming only.) Tj ET
+BT /F2 13 Tf 72.00 667.00 Td (Running the pool) Tj ET
+BT /F1 10.5 Tf 72.00 649.00 Td (Rather than running the lido itself, the council proposes to lease it to the Friends of Ashcombe) Tj ET
+BT /F1 10.5 Tf 72.00 635.00 Td (Lido, who will employ the lifeguards and keep any surplus for maintenance. The council will) Tj ET
+BT /F1 10.5 Tf 72.00 621.00 Td (remain responsible for the tank and the plant room. A public meeting to discuss the lease will be) Tj ET
+BT /F1 10.5 Tf 72.00 607.00 Td (held in the Corn Exchange on 14 November, and written comments can be sent to the Leisure) Tj ET
+BT /F1 10.5 Tf 72.00 593.00 Td (Committee until the end of that month.) Tj ET
+BT /F1 8 Tf 277.04 40.00 Td (Page 2 of 2) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 8 0 R >>
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000230 00000 n 
+0000000279 00000 n 
+0000000342 00000 n 
+0000000439 00000 n 
+0000000541 00000 n 
+0000000641 00000 n 
+0000003601 00000 n 
+0000003737 00000 n 
+0000005167 00000 n 
+trailer
+<< /Size 10 /Root 1 0 R /Info 5 0 R >>
+startxref
+5303
+%%EOF

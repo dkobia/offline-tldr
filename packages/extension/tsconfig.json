@@ -10,5 +10,6 @@
     }
   },
   "include": ["platform", "background", "content", "panel", "lib"],
+  "exclude": ["**/*.test.ts"],
   "references": [{ "path": "../shared" }, { "path": "../core" }]
 }

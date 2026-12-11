@@ -20,6 +20,8 @@
 
 import type { EvalCase } from "offline-evals";
 import type { BuiltInFormat, SummaryFormat } from "../../packages/shared/src/index";
+import { EXAMPLE_PRESETS } from "../../packages/extension/panel/presets-view";
+import type { MediaSource } from "../lib/media";
 
 export interface Fact {
   readonly anchor: string;
@@ -54,10 +56,21 @@ export interface Selection {
  */
 export type SummaryInput =
   | { readonly page: string; readonly format: BuiltInFormat; readonly selection?: Selection; readonly language?: string }
-  | { readonly page: string; readonly format: "custom"; readonly instructions: string; readonly language?: string };
+  | { readonly page: string; readonly format: "custom"; readonly instructions: string; readonly language?: string }
+  | MediaSummaryInput;
 
-/** The shape a preset asks for, when it asks for one a grader can check: exactly n bullets, or a numbered list. */
-export type Shape = { readonly bullets: number } | "numbered";
+/** A video's transcript or a PDF's text, read as a reader's click reads it, in a built-in format or with a preset. */
+export type MediaSummaryInput = { readonly media: MediaSource; readonly language?: never } & (
+  | { readonly format: BuiltInFormat }
+  | { readonly format: "custom"; readonly instructions: string }
+);
+
+/**
+ * The shape a preset asks for, when it asks for one a grader can check:
+ * exactly n bullets, a numbered list, or a list of moments each opening with
+ * a time from the transcript.
+ */
+export type Shape = { readonly bullets: number } | "numbered" | "timestamped";
 
 export interface SummaryExpected {
   readonly facts: readonly Fact[];
@@ -411,4 +424,122 @@ const languageCases: readonly SummaryCase[] = LANGUAGES.map(({ article: name, fo
   };
 });
 
-export const summaryCases: readonly SummaryCase[] = [...builtInCases, ...customCases, ...selectionCases, ...languageCases];
+// A video's transcript (its timestamped paragraphs under the channel and the
+// description's lead) and two PDFs, read through the extension's own path
+// (evals/lib/media.ts). The talk is summarized as bullets and with the "Key
+// moments" example preset, whose list must open each point with a time the
+// transcript marks; the long report takes the parts path on the small model,
+// and so does the long talk, whose notes must keep the times for the preset.
+const STREETLIGHTS: MediaSource = { video: "streetlights-watch.html", id: "Elsby2026Lt", captions: "streetlights-captions.json3.json" };
+const WENDLE: MediaSource = { video: "wendle-watch.html", id: "Wendle2026R", captions: "wendle-captions.json3.json" };
+const POOL: MediaSource = { pdf: "pool-reopening-plan.pdf" };
+const FERRY: MediaSource = { pdf: "ferry-trust-annual-report.pdf" };
+
+const STREETLIGHTS_FACTS: readonly Fact[] = [
+  { anchor: "replaced every sodium lamp with an LED fitting", says: ["LED"], core: true },
+  { anchor: "thirty percent from midnight until five in the morning", says: ["30%", "30 %", "thirty percent", "30 percent", "midnight"] },
+  { anchor: "fell by fifty-four percent", says: ["54%", "54 %", "fifty-four", "54 percent"], core: true },
+  { anchor: "fell by around one hundred and eighty thousand", says: ["180,000", "180000", "180k", "one hundred and eighty thousand", "180 thousand"] },
+  { anchor: "did not go up", says: ["crime"] },
+  { anchor: "seventy-one percent of residents said they had not noticed", says: ["71%", "71 %", "seventy-one", "71 percent", "not noticed", "noticed no", "no difference", "unaware", "did not notice", "didn't notice"] },
+  { anchor: "Harbour Street and four lanes around it now stay at seventy percent", says: ["Harbour Street", "narrow street", "narrow lane"] },
+  { anchor: "nearly twice as many passes", says: ["bat"] },
+  { anchor: "reacted to foxes", says: ["motion sensor", "sensor"] },
+  { anchor: "the consultation opens on the first of April", says: ["consultation", "1 April", "April 1", "first of April", "have your say"] },
+];
+
+const WENDLE_FACTS: readonly Fact[] = [
+  { anchor: "In 1968 the council put the Wendle into a concrete channel", says: ["1968", "concrete"], core: true },
+  { anchor: "The flood of December 2015 put water into 212 homes", says: ["212"], core: true },
+  { anchor: "we took out 1.6 kilometres of concrete", says: ["1.6"] },
+  { anchor: "We turned it into a 9 hectare washland", says: ["washland", "Mill Meadows"], core: true },
+  { anchor: "The whole scheme cost 4.2 million pounds", says: ["4.2 million", "£4.2", "4.2m", "4.2 m"], core: true },
+  { anchor: "A pair of beavers arrived in 2021", says: ["beaver"] },
+  { anchor: "Volunteers gave more than 11,000 hours", says: ["11,000", "11000", "11k", "volunteer"] },
+  {
+    anchor: "the river rose higher than in 2015, and not one house in Askerby flooded",
+    says: ["not one", "no house", "no home", "no flooding", "did not flood", "didn't flood", "without flooding", "not a single", "no property", "no properties"],
+    core: true,
+  },
+  { anchor: "brown trout spawned below the old mill", says: ["trout"], core: true },
+  { anchor: "The footbridge at Tanner's Lane was the one thing residents argued about most", says: ["footbridge", "Tanner"] },
+  { anchor: "Phase two, upstream through Holme Farm, starts in May 2027", says: ["Holme Farm", "phase two", "second phase", "Phase 2", "May 2027"] },
+  { anchor: "43 households have told us they were able to get flood cover again", says: ["43", "insurance", "flood cover"] },
+  { anchor: "the money for that post runs out at the end of 2026", says: ["ranger", "maintenance"] },
+];
+
+const POOL_FACTS: readonly Fact[] = [
+  { anchor: "closed in September 2024", says: ["September 2024", "closed", "2024"] },
+  { anchor: "a crack about four metres long", says: ["crack", "leak"], core: true },
+  { anchor: "a stainless steel liner", says: ["stainless", "liner", "reline"] },
+  { anchor: "about a third less energy", says: ["third less", "filtration", "filter"] },
+  { anchor: "estimated at 1.8 million pounds", says: ["1.8 million", "£1.8", "1.8m", "1.8 m"], core: true },
+  { anchor: "a grant of 750,000 pounds", says: ["750,000", "£750", "750k", "grant"] },
+  { anchor: "An adult swim will cost 5 pounds", says: ["£5", "5 pounds", "adult"] },
+  { anchor: "lease it to the Friends of Ashcombe Lido", says: ["lease", "Friends"] },
+  { anchor: "held in the Corn Exchange on 14 November", says: ["14 November", "November 14", "Corn Exchange", "public meeting"] },
+];
+
+const FERRY_FACTS: readonly Fact[] = [
+  { anchor: "our first electric ferry, the Marguerite", says: ["Marguerite", "electric"], core: true },
+  { anchor: "412,000 passenger journeys", says: ["412,000", "412000", "412k", "412 thousand"], core: true },
+  { anchor: "carrying children under twelve free of charge", says: ["under twelve", "under 12", "free child", "children free", "children travel free", "children under"] },
+  { anchor: "we ran 98.1 percent of timetabled sailings", says: ["98.1", "reliab"] },
+  { anchor: "leaving a deficit of 86,000 pounds", says: ["86,000", "£86", "86k", "deficit"], core: true },
+  { anchor: "a fare rise of five percent from April 2026", says: ["fare rise", "fares will rise", "fare increase", "5%", "five percent", "5 percent", "raise fares", "fares rise", "increase fares"] },
+  { anchor: "to replace the Kittiwake with a second electric ferry", says: ["second electric", "Kittiwake", "another electric", "new electric"] },
+  { anchor: "new pontoon and covered waiting shelter at Westgate", says: ["pontoon", "Westgate", "shelter"] },
+  { anchor: "Our diesel use fell by 31 percent", says: ["31%", "31 %", "31 percent", "diesel"] },
+];
+
+const KEY_MOMENTS = EXAMPLE_PRESETS.find((preset) => preset.name === "Key moments");
+if (!KEY_MOMENTS) {
+  throw new Error("no Key moments example preset");
+}
+
+const mediaCases: readonly SummaryCase[] = [
+  {
+    id: "streetlights-video/bullets",
+    description: "A talk's transcript, read from its caption track, as bullets.",
+    tags: ["media", "video", "bullets"],
+    input: { media: STREETLIGHTS, format: "bullets" },
+    expected: { facts: STREETLIGHTS_FACTS, forbidden: [] },
+  },
+  {
+    id: "streetlights-video/key-moments",
+    description: `A talk's transcript with the "Key moments" example preset: a list of moments, each opening with a time the transcript marks.`,
+    tags: ["media", "video", "custom"],
+    input: { media: STREETLIGHTS, format: "custom", instructions: KEY_MOMENTS.instructions },
+    expected: { facts: STREETLIGHTS_FACTS, forbidden: [], shape: "timestamped" },
+  },
+  {
+    id: "wendle-video/bullets",
+    description: "A long talk's transcript, with questions at the end, as bullets: the parts path on the small model.",
+    tags: ["media", "video", "long", "bullets"],
+    input: { media: WENDLE, format: "bullets" },
+    expected: { facts: WENDLE_FACTS, forbidden: [] },
+  },
+  {
+    id: "wendle-video/key-moments",
+    description: `A long talk's transcript with the "Key moments" example preset: the parts path on the small model, whose notes must keep the transcript's times so each moment still opens with one.`,
+    tags: ["media", "video", "long", "custom"],
+    input: { media: WENDLE, format: "custom", instructions: KEY_MOMENTS.instructions },
+    expected: { facts: WENDLE_FACTS, forbidden: [], shape: "timestamped" },
+  },
+  {
+    id: "pool-pdf/bullets",
+    description: "A two-page PDF plan, read with pdf.js, as bullets.",
+    tags: ["media", "pdf", "bullets"],
+    input: { media: POOL, format: "bullets" },
+    expected: { facts: POOL_FACTS, forbidden: [] },
+  },
+  {
+    id: "ferry-pdf/bullets",
+    description: "A five-page PDF annual report, read with pdf.js, as bullets: the parts path on the small model.",
+    tags: ["media", "pdf", "long", "bullets"],
+    input: { media: FERRY, format: "bullets" },
+    expected: { facts: FERRY_FACTS, forbidden: [] },
+  },
+];
+
+export const summaryCases: readonly SummaryCase[] = [...builtInCases, ...customCases, ...selectionCases, ...languageCases, ...mediaCases];

@@ -1,0 +1,19 @@
+<!doctype html>
+<!--
+  Authored fixture: a video watch page whose player data (caption tracks,
+  title, channel, description) sits in an inline script as
+  ytInitialPlayerResponse, after another script that merely mentions it.
+  The tracks: German written captions, English generated ones, English
+  written ones. Everything here is made up.
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Pruning an old apple tree in three winters - YouTube</title>
+<script>window.ytInitialPlayerResponse = window.ytInitialPlayerResponse || null; var note = "a } brace in a string";</script>
+</head>
+<body>
+<ytd-app><div id="masthead"><a href="/">Home</a></div><h1>Pruning an old apple tree in three winters</h1></ytd-app>
+<script>var ytInitialPlayerResponse = {"playabilityStatus":{"status":"OK"},"captions":{"playerCaptionsTracklistRenderer":{"captionTracks":[{"baseUrl":"https://www.youtube.com/api/timedtext?v=Orchard0001&lang=de","name":{"simpleText":"German"},"languageCode":"de"},{"baseUrl":"https://www.youtube.com/api/timedtext?v=Orchard0001&lang=en&kind=asr","name":{"simpleText":"English (auto-generated)"},"languageCode":"en","kind":"asr"},{"baseUrl":"/api/timedtext?v=Orchard0001&lang=en","name":{"simpleText":"English"},"languageCode":"en"}]}},"videoDetails":{"videoId":"Orchard0001","title":"Pruning an old apple tree in three winters","author":"Hedgerow Orchard Club","shortDescription":"https://example.org/orchard\n\nAn overgrown apple tree can be brought back in three winters, taking out no more than a quarter of the wood each time. We show which branches go first and why.\n\n0:00 Why three winters\n#pruning #orchard"}};var meta = document.createElement('meta');</script>
+</body>
+</html>

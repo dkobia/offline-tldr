@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MAX_PARTS, planBudget } from "./chunk";
 import type { SummarizationEngine, SummaryRequest } from "./index";
-import { buildPrompt, languagePromptChars, readerInstructionsSection } from "./prompt";
+import { buildPrompt, languagePromptChars, readerInstructionsSection, timestampPromptChars } from "./prompt";
 import { MAX_NOTE_WORDS, MIN_NOTE_WORDS, planSummary, runSummary, sentText, type SummaryPlan, type SummaryProgress } from "./summarize";
 
 /** Paragraphs of about `length` characters, numbered so order is checkable. */
@@ -170,6 +170,19 @@ describe("planSummary", () => {
     expect(both.combineChars).toBe(final.inputChars - reserved - readerInstructionsSection("Simply.").length - 2);
     // A selection's line names a passage, which is the same length; measured as sent all the same.
     expect(planSummary({ text: fits, contextTokens: 8192, maxWords: 150, language: "de", source: "selection" })).toEqual(german);
+  });
+
+  it("keeps room in a transcript's parts for the line asking its notes to keep their times", () => {
+    const text = article(80);
+    const page = planSummary({ text, contextTokens: 8192, maxWords: 150 });
+    const transcript = planSummary({ text, contextTokens: 8192, maxWords: 150, timestamped: true });
+    if (page.kind !== "parts" || transcript.kind !== "parts") throw new Error("expected parts");
+    expect(transcript.partChars).toBe(page.partChars - timestampPromptChars());
+    for (const part of transcript.parts) {
+      expect(part.length).toBeLessThanOrEqual(transcript.partChars);
+    }
+    // A transcript that fits is one pass, exactly as a page's.
+    expect(planSummary({ text: "Short.", contextTokens: 8192, maxWords: 150, timestamped: true })).toEqual(planSummary({ text: "Short.", contextTokens: 8192, maxWords: 150 }));
   });
 
   it("plans exactly as before without a language, or with an empty or unknown one", () => {
