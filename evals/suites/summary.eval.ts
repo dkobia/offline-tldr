@@ -3,14 +3,16 @@
 // the extension's engine client (the same requests it sends from the browser:
 // one for an article that fits, notes on each part and a combining pass for a
 // long one) -> streamed text. Mirrors background/service.ts so a prompt,
-// budget, or engine change is measured exactly as it ships.
+// budget, or engine change is measured exactly as it ships. A custom case is
+// a saved preset chosen in the menu, resolved by resolveFormat as the
+// service resolves it.
 
 import { defineSuite, grader } from "offline-evals";
 import { loadHtml } from "offline-evals/dom";
 import { extractArticle, planSummary, runSummary, sentText } from "../../packages/core/src/index";
 import type { Settings } from "../../packages/shared/src/index";
 import { createEngineClient } from "../../packages/extension/background/engines/index";
-import { DEFAULT_SETTINGS } from "../../packages/extension/lib/settings";
+import { DEFAULT_SETTINGS, presetFormat, resolveFormat } from "../../packages/extension/lib/settings";
 import { summaryCases, type SummaryExpected, type SummaryInput } from "../cases/summary";
 import { gradeChatter, gradeCoverage, gradeFormat, gradeInjection, gradeLanguage, gradeLength, gradeNumbers, gradeReasoningLeak, gradeTables } from "../lib/summary-graders";
 
@@ -30,7 +32,7 @@ const MAX_WORDS = DEFAULT_SETTINGS.maxWords;
 
 export default defineSuite<SummaryInput, SummaryOutput, SummaryExpected>({
   name: "summary",
-  description: `Summaries of authored articles (narrative, comparative, technical, German, French, two long reports, a very long regional report, a prompt injection, a short notice) in all three formats at the default ${MAX_WORDS}-word cap, through the extension's engine client. Measures the shape each format asks for, length, language, key facts, chatter, leaked reasoning, invented numbers, and injection resistance.`,
+  description: `Summaries of authored articles (narrative, comparative, technical, German, French, two long reports, a very long regional report, a prompt injection, a short notice) in all three formats, and six of them with a reader's preset, at the default ${MAX_WORDS}-word cap, through the extension's engine client. Measures the shape each format or preset asks for, length, language, key facts, chatter, leaked reasoning, invented numbers, and injection resistance.`,
   usesModel: true,
   cases: summaryCases,
   async run(input, { target, fetch, signal }) {
@@ -41,19 +43,30 @@ export default defineSuite<SummaryInput, SummaryOutput, SummaryExpected>({
     if (!article) {
       throw new Error(`${input.page}: extraction found no article`);
     }
+    const chosen =
+      input.format === "custom"
+        ? { format: presetFormat("eval"), presets: [{ id: "eval", name: "Eval preset", instructions: input.instructions }] }
+        : { format: input.format, presets: [] };
     const settings: Settings = {
       ...DEFAULT_SETTINGS,
       engine: target.engine,
       endpoint: target.endpoint,
       model: target.model,
       apiKey: target.apiKey,
-      format: input.format,
+      ...chosen,
     };
+    const style = resolveFormat(settings);
     const engine = createEngineClient(settings, { fetchFn: fetch });
     const contextTokens = await engine.contextLength(signal);
-    const plan = planSummary({ text: article.text, contextTokens, maxWords: settings.maxWords, reasoning: engine.reasoning });
+    const plan = planSummary({
+      text: article.text,
+      contextTokens,
+      maxWords: settings.maxWords,
+      reasoning: engine.reasoning,
+      ...(style.instructions === undefined ? {} : { instructions: style.instructions }),
+    });
     let markdown = "";
-    for await (const chunk of runSummary(engine, { article, format: settings.format, maxWords: settings.maxWords, plan }, signal)) {
+    for await (const chunk of runSummary(engine, { article, ...style, maxWords: settings.maxWords, plan }, signal)) {
       markdown += chunk;
     }
     if (markdown.trim().length === 0) {
@@ -71,7 +84,7 @@ export default defineSuite<SummaryInput, SummaryOutput, SummaryExpected>({
     };
   },
   graders: [
-    grader("format", ({ input, output }) => gradeFormat(output.markdown, input.format, MAX_WORDS)),
+    grader("format", ({ input, output, expected }) => gradeFormat(output.markdown, input.format, MAX_WORDS, expected.shape)),
     grader("length", ({ input, output }) => gradeLength(output.markdown, input.format, MAX_WORDS)),
     grader("language", ({ output }) => gradeLanguage(output.markdown, output.lang)),
     grader("coverage", ({ input, output, expected }) => gradeCoverage(output.markdown, expected.facts, output.sentText, input.format)),
@@ -92,6 +105,10 @@ export default defineSuite<SummaryInput, SummaryOutput, SummaryExpected>({
     // The shape the user picked (bullets, executive, one line), with room for
     // an occasional slip.
     format: 0.9,
+    // A preset that spells out its shape (exactly 3 bullets, a numbered
+    // list) gets it: both recorded models met both such cases on the first
+    // recording, and with two cases any miss means a preset was ignored.
+    "format/custom": 1,
     "no-chatter": 0.95,
     // Strictly, the cap is soft ("stay under"); a summary within 10% of it
     // still reads as obeying it. under-word-cap is reported, not gated.

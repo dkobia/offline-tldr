@@ -9,6 +9,7 @@ const base: Settings = {
   apiKey: "",
   format: "bullets",
   maxWords: 150,
+  presets: [],
   autoSummarize: false,
 };
 

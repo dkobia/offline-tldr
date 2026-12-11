@@ -1,5 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, acceptsApiKey, availableEngines, defaultSettings, isLocalEndpoint, isModelAvailable, isServerEngine, normalizeSettings } from "./settings";
+import { MAX_PRESET_INSTRUCTIONS, MAX_PRESET_NAME, MAX_PRESETS } from "@offline-tldr/core";
+import {
+  DEFAULT_SETTINGS,
+  acceptsApiKey,
+  availableEngines,
+  defaultSettings,
+  isLocalEndpoint,
+  isModelAvailable,
+  isServerEngine,
+  normalizePresets,
+  normalizeSettings,
+  presetFormat,
+  presetIdOf,
+  resolveFormat,
+} from "./settings";
 
 describe("isModelAvailable", () => {
   it("matches exact names and, for Ollama only, the implicit :latest tag", () => {
@@ -58,7 +72,8 @@ describe("normalizeSettings", () => {
       endpoint: "http://localhost:1234/",
       model: "phi3",
       apiKey: "sk-local",
-      format: "executive",
+      format: "preset:p1",
+      presets: [{ id: "p1", name: "Simple", instructions: "Explain it simply." }],
       maxWords: 200,
       autoSummarize: true,
     };
@@ -109,6 +124,81 @@ describe("normalizeSettings", () => {
     expect(normalizeSettings({ autoSummarize: true }).autoSummarize).toBe(true);
     expect(normalizeSettings({ autoSummarize: "yes" }).autoSummarize).toBe(false);
     expect(normalizeSettings({ autoSummarize: 1 }).autoSummarize).toBe(false);
+  });
+});
+
+describe("presets", () => {
+  const preset = (id: string, name = `Preset ${id}`, instructions = "Explain it simply.") => ({ id, name, instructions });
+
+  it("normalizes settings stored before presets existed", () => {
+    const old = { engine: "lmstudio", endpoint: "http://localhost:1234", model: "phi3", apiKey: "", format: "one-liner", maxWords: 120, autoSummarize: false };
+    expect(normalizeSettings(old)).toEqual({ ...old, presets: [] });
+    expect(normalizeSettings({ format: "executive" })).toMatchObject({ format: "executive", presets: [] });
+  });
+
+  it("keeps valid presets in order, trimmed", () => {
+    expect(normalizePresets([preset("a", "  One  ", "  Do one.  "), preset("b")])).toEqual([preset("a", "One", "Do one."), preset("b")]);
+  });
+
+  it("drops invalid presets and keeps the rest", () => {
+    const raw = [
+      preset("ok"),
+      "nonsense",
+      null,
+      { id: "no-name", instructions: "x" },
+      preset("blank", "   "),
+      preset("empty", "Empty", "  "),
+      preset("long-name", "n".repeat(MAX_PRESET_NAME + 1)),
+      preset("long-text", "Long", "x".repeat(MAX_PRESET_INSTRUCTIONS + 1)),
+      { id: 7, name: "Number id", instructions: "x" },
+      preset("", "No id"),
+      preset("ok", "Duplicate id"),
+      preset("edge", "n".repeat(MAX_PRESET_NAME), "x".repeat(MAX_PRESET_INSTRUCTIONS)),
+    ];
+    expect(normalizePresets(raw).map((entry) => entry.id)).toEqual(["ok", "edge"]);
+    expect(normalizePresets("nonsense")).toEqual([]);
+    expect(normalizePresets({ 0: preset("a") })).toEqual([]);
+  });
+
+  it("keeps at most MAX_PRESETS", () => {
+    const many = Array.from({ length: MAX_PRESETS + 3 }, (_, i) => preset(`p${i}`));
+    expect(normalizePresets(many)).toEqual(many.slice(0, MAX_PRESETS));
+    // A dropped entry does not take a place.
+    expect(normalizePresets([preset("bad", ""), ...many]).at(-1)?.id).toBe(`p${MAX_PRESETS - 1}`);
+  });
+
+  it("keeps a format that names a kept preset and falls back to bullet points otherwise", () => {
+    const presets = [preset("a"), preset("b")];
+    expect(normalizeSettings({ presets, format: "preset:b" }).format).toBe("preset:b");
+    expect(normalizeSettings({ presets, format: "preset:gone" }).format).toBe("bullets");
+    expect(normalizeSettings({ presets: [preset("a", "")], format: "preset:a" }).format).toBe("bullets");
+    expect(normalizeSettings({ format: "preset:a" }).format).toBe("bullets");
+    expect(normalizeSettings({ presets, format: "preset:" }).format).toBe("bullets");
+    expect(normalizeSettings({ presets, format: "custom" }).format).toBe("bullets");
+    expect(normalizeSettings({ presets, format: "toString" }).format).toBe("bullets");
+  });
+
+  it("names a preset in the format menu by id", () => {
+    expect(presetFormat("abc")).toBe("preset:abc");
+    expect(presetIdOf("preset:abc")).toBe("abc");
+    expect(presetIdOf("bullets")).toBeNull();
+  });
+});
+
+describe("resolveFormat", () => {
+  const presets = [{ id: "a", name: "Simple", instructions: "Explain it simply." }];
+
+  it("asks for a built-in format as it is", () => {
+    expect(resolveFormat({ format: "executive", presets })).toEqual({ format: "executive" });
+    expect(resolveFormat(DEFAULT_SETTINGS)).toEqual({ format: "bullets" });
+  });
+
+  it("asks for a custom summary with the chosen preset's instructions", () => {
+    expect(resolveFormat({ format: "preset:a", presets })).toEqual({ format: "custom", instructions: "Explain it simply." });
+  });
+
+  it("reads a preset that is gone as bullet points", () => {
+    expect(resolveFormat({ format: "preset:gone", presets })).toEqual({ format: "bullets" });
   });
 });
 

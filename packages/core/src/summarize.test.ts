@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MAX_PARTS, planBudget } from "./chunk";
 import type { SummarizationEngine, SummaryRequest } from "./index";
+import { readerInstructionsSection } from "./prompt";
 import { MAX_NOTE_WORDS, MIN_NOTE_WORDS, planSummary, runSummary, sentText, type SummaryPlan, type SummaryProgress } from "./summarize";
 
 /** Paragraphs of about `length` characters, numbered so order is checkable. */
@@ -134,6 +135,27 @@ describe("planSummary", () => {
     expect(sentText(plan)).toHaveLength(30_000 + 2);
   });
 
+  it("sends no page, rather than one cut from the end, when the instructions fill a tiny context", () => {
+    const instructions = "x".repeat(1000);
+    const plan = planSummary({ text: "A sentence of the article. ".repeat(400), contextTokens: 700, maxWords: 150, instructions });
+    expect(plan.kind).toBe("single");
+    expect(plan.kind === "single" ? plan.text : null).toBe("");
+  });
+
+  it("keeps room for a reader's instructions in the single and combining passes", () => {
+    const instructions = "Explain it simply. ".repeat(50).trim();
+    const reserved = readerInstructionsSection(instructions).length + 2;
+    const final = planBudget({ contextTokens: 8192, maxWords: 150 });
+    // An article that just fits on its own needs the instructions' room, so it goes in parts.
+    const fits = "x".repeat(final.inputChars);
+    expect(planSummary({ text: fits, contextTokens: 8192, maxWords: 150 }).kind).toBe("single");
+    const custom = planSummary({ text: fits, contextTokens: 8192, maxWords: 150, instructions });
+    if (custom.kind !== "parts") throw new Error("expected parts");
+    expect(custom.combineChars).toBe(final.inputChars - reserved);
+    const short = planSummary({ text: "Short body.", contextTokens: 8192, maxWords: 150, instructions });
+    expect(short).toEqual(planSummary({ text: "Short body.", contextTokens: 8192, maxWords: 150 }));
+  });
+
   it("falls back to one truncated pass when the context cannot hold a useful part", () => {
     const plan = planSummary({ text: article(40), contextTokens: 900, maxWords: 150 });
     expect(plan.kind).toBe("single");
@@ -154,6 +176,22 @@ describe("runSummary", () => {
       { article: { ...meta.article, text: "Short body." }, format: "bullets", maxWords: 150, maxOutputTokens: single.outputTokens },
     ]);
     expect(progress).toEqual([]);
+  });
+
+  it("sends a custom summary's instructions with every pass, and none for a built-in format", async () => {
+    const custom = { ...meta, format: "custom" as const, instructions: "Three bullets." };
+    const single = new FakeEngine(() => ["ok"]);
+    await collect(runSummary(single, { ...custom, plan: planSummary({ text: "Short body.", contextTokens: 8192, maxWords: 150, instructions: custom.instructions }) }));
+    expect(single.requests).toEqual([expect.objectContaining({ format: "custom", instructions: "Three bullets." })]);
+
+    const long = new FakeEngine((request) => (request.pass?.kind === "notes" ? ["- note"] : ["ok"]));
+    await collect(runSummary(long, { ...custom, plan: plan() }));
+    expect(long.requests.length).toBeGreaterThan(2);
+    expect(long.requests.every((request) => request.format === "custom" && request.instructions === "Three bullets.")).toBe(true);
+
+    const builtIn = new FakeEngine(() => ["ok"]);
+    await collect(runSummary(builtIn, { ...meta, plan: plan() }));
+    expect(builtIn.requests.every((request) => !("instructions" in request))).toBe(true);
   });
 
   it("takes notes on each part in order, then streams only the combining pass", async () => {

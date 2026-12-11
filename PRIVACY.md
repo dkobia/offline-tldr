@@ -24,6 +24,8 @@ That server is on your machine, under your control, and is not operated by the d
 When you ask a question about a page, the extension reads the page's text again and gives it to the same on-device model, together with your question, the page's summary, and your earlier questions and answers about that page.
 Nothing else is added: the answer is written from the page alone.
 
+When you summarize with one of your presets, its instructions go to the same on-device model with the page text.
+
 No page content, no page address, no question, no prompt, and no metadata is ever sent to the developer or to any third party.
 
 The extension declares access only to `localhost` and `127.0.0.1`.
@@ -35,7 +37,7 @@ In addition, the address you configure is checked against a list of local hostna
 Two kinds of data are stored locally in your browser profile.
 Neither is uploaded anywhere.
 
-- **Settings.** The selected engine, its localhost address, the model name, the summary format, and the length cap. These persist until you change them or remove the extension.
+- **Settings.** The selected engine, its localhost address, the model name, the summary format, your presets (their names and instructions), and the length cap. These persist until you change them or remove the extension.
 - **Summaries and questions.** The summary text for each open tab, and the questions you asked about that page with their answers, kept so that they survive a background restart while your browser is running. A tab's are dropped when it closes, or when the extension next finds it showing another page (when the panel shows that tab, or you summarize or ask there). All of them are cleared when the browser session ends.
 
 Removing the extension deletes both.

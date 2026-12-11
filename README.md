@@ -28,6 +28,7 @@ Everything here runs on hardware you control:
 - **Reads long pages in full.** A page too long for one pass is summarized in parts (up to 8), and the notes from each part are combined into one summary.
 - **Ask about the page.** After a summary, ask your own question or start from Key numbers, Main criticisms, or Action items. Answers come from the page's text only, on the same local model; a long page is answered from the summary and the passages that best match the question.
 - **Your format.** Bullet points, a structured executive summary (bold takeaway, then short paragraphs), or a TL;DR one-liner, with a configurable length cap - plus a small comparison table when the article calls for one.
+- **Your own presets.** Save instructions you use often ("Explain simply", "3 bullets for Slack") in settings and pick them from the format menu.
 - **Auto mode.** An optional switch summarizes each page as you browse while the panel is open.
 - **Per-tab memory.** Each tab keeps its own summary and questions; switching tabs restores them, and a run keeps going if you close the panel.
 

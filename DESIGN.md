@@ -115,6 +115,16 @@ The Ask button is quiet, since Summarize stays the panel's one primary action; w
 Clear is a quiet text button beside the label.
 The card hides while a summary is being written and returns with it.
 
+### Presets
+
+The format menu lists the three built-in formats, then the reader's presets under a "Your presets" group (left out while there are none); a long name ends in an ellipsis.
+In settings, a Presets section sits below the length cap: a micro-label, one hint line, then one card per preset (hairline border, 10px radius, surface fill).
+A card's head holds a mono "Preset n" micro-label and its quiet actions: Move up and Move down as chevron icon buttons, disabled at either end, and Delete as a quiet text button; every action's `aria-label` names the preset.
+Below the head are the Name field and the Instructions box, both in display type, since they are words rather than data.
+While there are none, a short line and three outlined example chips (Explain simply, Technical takeaways, 3 bullets for Slack) add a prefilled preset in one click.
+Add preset is a quiet button under the cards and focuses the new name; at the limit it is disabled beside a muted "Up to 12 presets." hint.
+Presets save with the rest of the form: an empty name or instructions blocks Save with a red message under the field (`aria-invalid`, a red border) and the form's status line, focus moves to the first field to fix, and each message clears as its field is filled.
+
 ### Reference
 
-`packages/extension/panel/panel.css`, with the pure view modules beside it (`status-view.ts`, `auto.ts`, `tab-stream.ts`, `chat-view.ts`, `markdown.ts`).
+`packages/extension/panel/panel.css`, with the pure view modules beside it (`status-view.ts`, `auto.ts`, `tab-stream.ts`, `chat-view.ts`, `presets-view.ts`, `markdown.ts`).

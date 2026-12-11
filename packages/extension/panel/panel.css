@@ -314,6 +314,12 @@ h2 {
 
 .inline-field {
   flex: 1;
+  min-width: 0;
+}
+
+/* A long preset name ends in an ellipsis instead of a cut-off word. */
+#format-select {
+  text-overflow: ellipsis;
 }
 
 button {
@@ -342,6 +348,22 @@ button.primary {
   font-weight: 600;
 }
 
+/* The button keeps the width of its longest label, so the format menu beside
+   it does not jump when it reads Stop. The hidden copy reserves that width. */
+#summarize-button {
+  flex: none;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+#summarize-button::after {
+  content: "Summarize this page";
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
 button.primary:hover:not(:disabled) {
   background: var(--ink);
   opacity: 0.88;
@@ -357,7 +379,7 @@ button.primary:disabled {
 }
 
 .run-status {
-  margin: 0 2px;
+  margin: 0;
   font: 500 10px/1.4 var(--font-mono);
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -665,7 +687,8 @@ button.primary:disabled {
   margin: 0;
 }
 
-.chat-starters {
+.chat-starters,
+.chips {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -838,4 +861,102 @@ input.switch:checked::before {
 
 .settings-status[data-tone="ok"] {
   color: var(--ok);
+}
+
+/* ---- Presets ---- */
+
+/* The reader's own formats: a label, a hint, the rows, and Add preset. */
+.presets {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.preset-examples {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.presets-empty {
+  margin: 0;
+  font-size: 12px;
+}
+
+.preset-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* One preset: a card holding its name, its instructions, and quiet actions. */
+.preset {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.preset-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+}
+
+.preset-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.preset-actions .icon-button {
+  width: 28px;
+  height: 28px;
+}
+
+.preset-actions .icon-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+  background: transparent;
+  color: var(--muted);
+}
+
+.preset-actions .link-button {
+  margin-right: -6px;
+}
+
+/* A preset's name and instructions are words, not data: display type. */
+.preset input,
+.preset textarea {
+  font-family: var(--font-display);
+}
+
+.preset textarea {
+  display: block;
+  min-height: 60px;
+  max-height: 40vh;
+  resize: vertical;
+}
+
+.preset [aria-invalid="true"] {
+  border-color: var(--down);
+}
+
+.field-error {
+  font-size: 11px;
+  color: var(--down);
+}
+
+.preset-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }

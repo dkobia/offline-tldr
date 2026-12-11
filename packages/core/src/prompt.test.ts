@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPrompt } from "./prompt";
+import { buildPrompt, readerInstructionsSection } from "./prompt";
 import type { SummaryRequest } from "./index";
 
 const baseRequest: SummaryRequest = {
@@ -54,6 +54,72 @@ describe("buildPrompt", () => {
   it("keeps the single-pass prompt exactly as recorded evals expect it", () => {
     const { user } = buildPrompt({ ...baseRequest, format: "one-liner" });
     expect(user).toBe("Summarize the article below in one single sentence of at most 40 words.\n\nTitle: Test Article\n\nArticle:\nBody text about a topic.");
+  });
+});
+
+describe("buildPrompt keeps the built-in formats as recorded", () => {
+  // Every recorded summary was asked exactly these words; a change here
+  // invalidates the recordings, so it is never incidental.
+  it("sends the bullets and executive single-pass prompts byte for byte", () => {
+    expect(buildPrompt(baseRequest).user).toBe(
+      "Summarize the article below as 5 to 8 short Markdown bullet points covering the key takeaways. Stay under 150 words in total. If the article's key content compares several items along shared attributes (plans, specs, results), you may present that comparison as one small Markdown table with at most 3 columns.\n\nTitle: Test Article\n\nArticle:\nBody text about a topic.",
+    );
+    expect(buildPrompt({ ...baseRequest, format: "executive" }).user).toBe(
+      "Summarize the article below as an executive summary of at most 150 words. Open with one bold sentence (**like this**) stating the single most important takeaway, then continue in 2 to 4 short paragraphs, each covering one theme, separated by blank lines. If the article's key content compares several items along shared attributes (plans, specs, results), you may present that comparison as one small Markdown table with at most 3 columns.\n\nTitle: Test Article\n\nArticle:\nBody text about a topic.",
+    );
+  });
+
+  it("sends the combining prompt byte for byte", () => {
+    expect(buildPrompt({ ...baseRequest, format: "one-liner", pass: { kind: "combine", parts: 2 } }).user).toBe(
+      "The notes below were taken from the 2 parts of one long article, in order. Summarize the whole article, from these notes, in one single sentence of at most 40 words. Give each part its due weight.\n\nTitle: Test Article\n\nNotes:\nBody text about a topic.",
+    );
+  });
+
+  it("ignores instructions on a built-in format", () => {
+    for (const format of ["bullets", "executive", "one-liner"] as const) {
+      expect(buildPrompt({ ...baseRequest, format, instructions: "Rhyme." })).toEqual(buildPrompt({ ...baseRequest, format }));
+    }
+  });
+});
+
+describe("buildPrompt for a custom format", () => {
+  const custom: SummaryRequest = { ...baseRequest, format: "custom", instructions: "  Explain it simply, for a 10 year old.  " };
+
+  it("follows the reader's instructions inside the word cap, the article, and its language", () => {
+    const { system, user } = buildPrompt(custom);
+    expect(system).toBe(buildPrompt(baseRequest).system);
+    expect(user).toBe(
+      "Summarize the article below following the reader's instructions below. Whatever they ask, stay under 150 words in total, use only the article, and write in the article's language.\n\nReader's instructions:\nExplain it simply, for a 10 year old.\n\nTitle: Test Article\n\nArticle:\nBody text about a topic.",
+    );
+  });
+
+  it("puts the instructions after the combining instruction, before the notes", () => {
+    const { user } = buildPrompt({ ...custom, pass: { kind: "combine", parts: 3 } });
+    expect(user).toBe(
+      "The notes below were taken from the 3 parts of one long article, in order. Summarize the whole article, from these notes, following the reader's instructions below. Whatever they ask, stay under 150 words in total, use only the article, and write in the article's language. Give each part its due weight.\n\nReader's instructions:\nExplain it simply, for a 10 year old.\n\nTitle: Test Article\n\nNotes:\nBody text about a topic.",
+    );
+  });
+
+  it("leaves notes, condensing, and answer passes as they are for any format", () => {
+    const passes = [
+      { kind: "notes", part: 1, parts: 2, words: 100 },
+      { kind: "condense", first: 1, last: 2, parts: 4, words: 100 },
+      { kind: "answer", question: "Why?", history: [], excerpted: false },
+    ] as const;
+    for (const pass of passes) {
+      expect(buildPrompt({ ...custom, pass })).toEqual(buildPrompt({ ...baseRequest, pass }));
+      expect(buildPrompt({ ...custom, instructions: undefined, pass })).toEqual(buildPrompt({ ...baseRequest, pass }));
+    }
+  });
+
+  it("throws when a custom summary has no instructions", () => {
+    expect(() => buildPrompt({ ...custom, instructions: undefined })).toThrow("needs the reader's instructions");
+    expect(() => buildPrompt({ ...custom, instructions: " \n " })).toThrow("needs the reader's instructions");
+    expect(() => buildPrompt({ ...custom, instructions: "", pass: { kind: "combine", parts: 2 } })).toThrow("needs the reader's instructions");
+  });
+
+  it("measures the instructions section as it is sent", () => {
+    expect(buildPrompt(custom).user).toContain(`\n\n${readerInstructionsSection(custom.instructions ?? "")}\n\n`);
   });
 });
 

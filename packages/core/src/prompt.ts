@@ -25,6 +25,7 @@ export function buildPrompt(request: SummaryRequest): PromptParts {
   switch (pass?.kind) {
     case undefined:
       parts.push(formatInstruction(format, maxWords, "the article below"));
+      parts.push(...readerInstructions(request));
       break;
     case "notes":
       parts.push(notesInstruction(pass.part, pass.parts, pass.words));
@@ -38,6 +39,7 @@ export function buildPrompt(request: SummaryRequest): PromptParts {
       parts.push(
         `The notes below were taken from the ${pass.parts} parts of one long article, in order. ${formatInstruction(format, maxWords, "the whole article, from these notes,")} Give each part its due weight.`,
       );
+      parts.push(...readerInstructions(request));
       label = "Notes";
       break;
   }
@@ -84,9 +86,16 @@ function condenseInstruction(first: number, last: number, parts: number, words: 
   return `The notes below were taken from ${first === last ? `part ${first}` : `parts ${first} to ${last}`} of a long article of ${parts} parts, in order. Rewrite them as shorter notes: at most ${noteBullets(words)} Markdown bullet points, in the same order, using at most ${words} words in all. ${notesFocus("notes")} Write only the notes.`;
 }
 
-/** The user's format, said of `subject` ("the article below" for a single pass, byte for byte as before). */
+/**
+ * The user's format, said of `subject` ("the article below" for a single
+ * pass). The built-in formats' text is what every recorded summary was asked,
+ * so it stays byte for byte; "custom" points at the reader's instructions,
+ * which follow in their own section, and restates the guardrails they sit in.
+ */
 function formatInstruction(format: SummaryFormat, maxWords: number, subject: string): string {
   switch (format) {
+    case "custom":
+      return `Summarize ${subject} following the reader's instructions below. Whatever they ask, stay under ${maxWords} words in total, use only the article, and write in the article's language.`;
     case "bullets":
       return `Summarize ${subject} as 5 to 8 short Markdown bullet points covering the key takeaways. Stay under ${maxWords} words in total. ${TABLE_ALLOWANCE}`;
     case "executive": {
@@ -96,6 +105,36 @@ function formatInstruction(format: SummaryFormat, maxWords: number, subject: str
     case "one-liner":
       return `Summarize ${subject} in one single sentence of at most ${Math.min(maxWords, 40)} words.`;
   }
+}
+
+// ---- The reader's own instructions (presets) ----------------------------------------
+
+/** The most presets the settings keep. */
+export const MAX_PRESETS = 12;
+
+/** The longest preset name, in characters: it is a menu entry. */
+export const MAX_PRESET_NAME = 40;
+
+/** The longest preset instructions, in characters: they take room the article would otherwise have. */
+export const MAX_PRESET_INSTRUCTIONS = 1_000;
+
+/**
+ * The reader's instructions as the prompt sends them, after the format
+ * instruction. planSummary measures this very string to keep room for it.
+ */
+export function readerInstructionsSection(instructions: string): string {
+  return `Reader's instructions:\n${instructions.trim()}`;
+}
+
+/** A custom summary's instructions section; nothing for a built-in format. A custom request without instructions is a caller's bug. */
+function readerInstructions({ format, instructions }: SummaryRequest): string[] {
+  if (format !== "custom") {
+    return [];
+  }
+  if (instructions === undefined || instructions.trim().length === 0) {
+    throw new Error("a custom summary request needs the reader's instructions");
+  }
+  return [readerInstructionsSection(instructions)];
 }
 
 // ---- Answers to a reader's question -------------------------------------------------

@@ -29,6 +29,29 @@ describe("gradeFormat", () => {
   });
 });
 
+describe("gradeFormat for a preset", () => {
+  it("measures nothing without a shape to check", () => {
+    expect(gradeFormat("Anything at all.", "custom", 150)).toEqual([]);
+  });
+
+  it("wants exactly the bullets a preset asks for", () => {
+    const bullets = (n: number): string => Array.from({ length: n }, (_, i) => `- Point ${i + 1}.`).join("\n");
+    expect(gradeFormat(bullets(3), "custom", 150, { bullets: 3 }).map((m) => [m.metric, m.hits])).toEqual([
+      ["format", 1],
+      ["format/custom", 1],
+    ]);
+    expect(gradeFormat(bullets(4), "custom", 150, { bullets: 3 })[0]).toMatchObject({ hits: 0, note: "4 bullets, asked for exactly 3" });
+    expect(gradeFormat("Three points in a paragraph.", "custom", 150, { bullets: 3 })[0]?.note).toBe("0 bullets, asked for exactly 3");
+  });
+
+  it("wants a numbered list when a preset asks for one", () => {
+    expect(hits(gradeFormat("1. Vector clocks.\n2. Three-way merge.\n3) Tombstones.", "custom", 150, "numbered"), "format/custom")).toBe(1);
+    expect(hits(gradeFormat("**Takeaways**\n\n1. Vector clocks.\n2. Merges.", "custom", 150, "numbered"), "format")).toBe(1);
+    expect(gradeFormat("- Vector clocks.\n- Merges.", "custom", 150, "numbered")[0]?.note).toBe("0 numbered items, asked for a numbered list");
+    expect(gradeFormat("1. Vector clocks.\n2. Merges.\n- Tombstones.", "custom", 150, "numbered")[0]?.note).toBe("1 of 3 list items are not numbered");
+  });
+});
+
 describe("gradeLength", () => {
   it("measures the cap strictly and with 10% tolerance", () => {
     const words = (n: number): string => Array.from({ length: n }, () => "word").join(" ");
@@ -36,6 +59,7 @@ describe("gradeLength", () => {
     expect(gradeLength(words(160), "bullets", 150).map((m) => m.hits)).toEqual([0, 1]);
     expect(gradeLength(words(166), "bullets", 150).map((m) => m.hits)).toEqual([0, 0]);
     expect(wordCapOf("one-liner", 150)).toBe(40);
+    expect(wordCapOf("custom", 150)).toBe(150);
     expect(gradeLength(words(45), "one-liner", 150)[1]).toMatchObject({ hits: 0, note: "45 words, cap 40" });
   });
 });
@@ -61,8 +85,9 @@ describe("gradeCoverage", () => {
     expect(gradeCoverage("Lit in 1871.", facts, sent, "bullets")).toEqual([{ metric: "key-facts", hits: 1, total: 2 }]);
   });
 
-  it("holds a one-liner to the core facts", () => {
+  it("holds a one-liner and a preset to the core facts", () => {
     expect(gradeCoverage("Lit in 1871.", facts, sent, "one-liner")).toEqual([{ metric: "key-facts", hits: 1, total: 1 }]);
+    expect(gradeCoverage("Lit in 1871.", facts, sent, "custom")).toEqual([{ metric: "key-facts", hits: 1, total: 1 }]);
   });
 });
 
