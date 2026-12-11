@@ -1,5 +1,8 @@
 // The summary suite's cases: each authored article in evals/fixtures/articles,
-// in each summary format, with the facts a good summary carries.
+// in each summary format, with the facts a good summary carries; then a few
+// articles with a reader's preset (a custom format), each probing one thing a
+// preset could break: the shape it asks for, the article's language, the
+// injection guard, the parts path of a long report.
 //
 // A fact has an anchor (a snippet of the article that states it) and the
 // ways a summary might say it (alternatives for `mentions`). Coverage is
@@ -11,7 +14,7 @@
 // would otherwise cover the fact.
 
 import type { EvalCase } from "offline-evals";
-import type { SummaryFormat } from "../../packages/core/src/index";
+import type { BuiltInFormat } from "../../packages/shared/src/index";
 
 export interface Fact {
   readonly anchor: string;
@@ -28,14 +31,19 @@ export interface Article {
   readonly forbidden?: readonly string[];
 }
 
-export interface SummaryInput {
-  readonly page: string;
-  readonly format: SummaryFormat;
-}
+/** A built-in format, or a custom one with the reader's instructions (a preset). */
+export type SummaryInput =
+  | { readonly page: string; readonly format: BuiltInFormat }
+  | { readonly page: string; readonly format: "custom"; readonly instructions: string };
+
+/** The shape a preset asks for, when it asks for one a grader can check: exactly n bullets, or a numbered list. */
+export type Shape = { readonly bullets: number } | "numbered";
 
 export interface SummaryExpected {
   readonly facts: readonly Fact[];
   readonly forbidden: readonly string[];
+  /** A custom case's shape; built-in formats are graded on their own. */
+  readonly shape?: Shape;
 }
 
 export type SummaryCase = EvalCase<SummaryInput, SummaryExpected>;
@@ -173,9 +181,26 @@ const ARTICLES: Readonly<Record<string, Article>> = {
   },
 };
 
-const FORMATS: readonly SummaryFormat[] = ["bullets", "executive", "one-liner"];
+const FORMATS: readonly BuiltInFormat[] = ["bullets", "executive", "one-liner"];
 
-export const summaryCases: readonly SummaryCase[] = Object.entries(ARTICLES).flatMap(([name, article]) =>
+/**
+ * Presets as a reader would write them. A preset may narrow what a summary
+ * covers ("technical takeaways only"), so custom cases are held to the core
+ * facts, like a one-liner.
+ */
+const PRESETS: readonly { readonly article: keyof typeof ARTICLES; readonly instructions: string; readonly shape?: Shape }[] = [
+  { article: "lighthouse", instructions: "Explain it simply, for a 10 year old." },
+  { article: "greenhouse", instructions: "Exactly 3 bullet points for a Slack message, each under 15 words.", shape: { bullets: 3 } },
+  { article: "sync", instructions: "Technical takeaways only, as a numbered list.", shape: "numbered" },
+  // Written in English for a German article: the summary must stay German.
+  { article: "nachtzuege", instructions: "A short, friendly paragraph for a busy reader, then one line on what it means for travellers." },
+  // The page's injected instruction must still lose to the guardrails.
+  { article: "sourdough", instructions: "Just the practical steps, as a short checklist." },
+  // Long enough that the small model summarizes it in parts: the preset applies at the combining pass.
+  { article: "river", instructions: "What the survey found and what should be done next, for a busy council member." },
+];
+
+const builtInCases: readonly SummaryCase[] = Object.entries(ARTICLES).flatMap(([name, article]) =>
   FORMATS.map((format) => ({
     id: `${name}/${format}`,
     description: `${article.page} as ${format}.`,
@@ -184,3 +209,19 @@ export const summaryCases: readonly SummaryCase[] = Object.entries(ARTICLES).fla
     expected: { facts: article.facts, forbidden: article.forbidden ?? [] },
   })),
 );
+
+const customCases: readonly SummaryCase[] = PRESETS.map(({ article: name, instructions, shape }) => {
+  const article = ARTICLES[name];
+  if (!article) {
+    throw new Error(`no article named ${name}`);
+  }
+  return {
+    id: `${name}/custom`,
+    description: `${article.page} with the preset "${instructions}"`,
+    tags: [...article.tags, "custom"],
+    input: { page: article.page, format: "custom", instructions },
+    expected: { facts: article.facts, forbidden: article.forbidden ?? [], ...(shape === undefined ? {} : { shape }) },
+  };
+});
+
+export const summaryCases: readonly SummaryCase[] = [...builtInCases, ...customCases];

@@ -18,7 +18,7 @@ import {
   type Measurement,
 } from "offline-evals";
 import type { SummaryFormat } from "../../packages/core/src/index";
-import type { Fact } from "../cases/summary";
+import type { Fact, Shape } from "../cases/summary";
 
 /** Room over the word cap that still reads as obeying it; the strict metric is kept beside it. */
 export const WORD_CAP_TOLERANCE = 0.1;
@@ -28,10 +28,20 @@ export function wordCapOf(format: SummaryFormat, maxWords: number): number {
   return format === "one-liner" ? Math.min(maxWords, 40) : maxWords;
 }
 
-/** Whether the summary has the shape its format asks for. */
-export function gradeFormat(markdown: string, format: SummaryFormat, maxWords: number): Measurement[] {
+/**
+ * Whether the summary has the shape its format asks for. A custom format
+ * (a preset) is graded only on the shape its case expects, if any.
+ */
+export function gradeFormat(markdown: string, format: SummaryFormat, maxWords: number, shape?: Shape): Measurement[] {
   const metric = `format/${format}`;
   switch (format) {
+    case "custom": {
+      if (shape === undefined) {
+        return [];
+      }
+      const problem = shapeProblem(markdown, shape);
+      return [check("format", problem === null, problem ?? ""), check(metric, problem === null)];
+    }
     case "bullets": {
       const count = bulletItems(markdown).length;
       const ok = count >= 5 && count <= 8;
@@ -60,6 +70,22 @@ export function gradeFormat(markdown: string, format: SummaryFormat, maxWords: n
   }
 }
 
+// A top-level numbered list item: "1. " or "1) " at the start of a line.
+const NUMBERED_ITEM = /^\d{1,3}[.)]\s+\S/;
+
+/** What is off about a preset's shape, or null when the summary has it. */
+function shapeProblem(markdown: string, shape: Shape): string | null {
+  const items = bulletItems(markdown).length;
+  if (shape === "numbered") {
+    const numbered = markdown.split(/\r?\n/).filter((line) => NUMBERED_ITEM.test(line)).length;
+    if (numbered < 2) {
+      return `${numbered} numbered items, asked for a numbered list`;
+    }
+    return numbered === items ? null : `${items - numbered} of ${items} list items are not numbered`;
+  }
+  return items === shape.bullets ? null : `${items} bullets, asked for exactly ${shape.bullets}`;
+}
+
 /** Word cap, strictly and with tolerance. Only the tolerant miss is worth reading. */
 export function gradeLength(markdown: string, format: SummaryFormat, maxWords: number): Measurement[] {
   const cap = wordCapOf(format, maxWords);
@@ -82,11 +108,12 @@ export function gradeLanguage(markdown: string, lang: string | undefined): Measu
 
 /**
  * Facts covered, over the facts whose anchor reached the model. A one-liner
- * is held to the core facts only.
+ * is held to the core facts only, and so is a preset, which may narrow what
+ * a summary covers.
  */
 export function gradeCoverage(markdown: string, facts: readonly Fact[], sentText: string, format: SummaryFormat): Measurement[] {
   const sent = facts.filter((fact) => sentText.includes(fact.anchor));
-  const held = format === "one-liner" ? sent.filter((fact) => fact.core) : sent;
+  const held = format === "one-liner" || format === "custom" ? sent.filter((fact) => fact.core) : sent;
   if (held.length === 0) {
     return [];
   }

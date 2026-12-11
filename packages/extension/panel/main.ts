@@ -47,6 +47,30 @@ import {
   type DraftPlace,
 } from "./chat-view";
 import { describeStatusShort, effectiveStatus, statusView, type DownloadState } from "./status-view";
+import {
+  EXAMPLE_PRESETS,
+  MAX_PRESET_INSTRUCTIONS,
+  MAX_PRESET_NAME,
+  PRESET_LIMIT_HINT,
+  PRESETS_GROUP_LABEL,
+  PRESETS_INVALID_MESSAGE,
+  addPreset,
+  canAddPreset,
+  canMove,
+  deletePreset,
+  examplesVisible,
+  firstInvalidField,
+  focusAfterDelete,
+  focusAfterMove,
+  formatMenu,
+  hasPresetErrors,
+  movePreset,
+  presetErrors,
+  presetLabels,
+  presetsToSave,
+  type MoveDirection,
+  type PresetDraft,
+} from "./presets-view";
 import { renderMarkdown } from "./markdown";
 import type { PlatformPort } from "../platform/types";
 
@@ -78,6 +102,11 @@ const el = {
   apiKeyInput: byId<HTMLInputElement>("api-key-input"),
   apiKeyHint: byId<HTMLSpanElement>("api-key-hint"),
   maxWordsInput: byId<HTMLInputElement>("max-words-input"),
+  presetExamples: byId<HTMLDivElement>("preset-examples"),
+  presetExampleChips: byId<HTMLDivElement>("preset-example-chips"),
+  presetList: byId<HTMLOListElement>("preset-list"),
+  addPresetButton: byId<HTMLButtonElement>("add-preset-button"),
+  presetLimitHint: byId<HTMLSpanElement>("preset-limit-hint"),
   autoSummarizeInput: byId<HTMLInputElement>("auto-summarize-input"),
   testConnectionButton: byId<HTMLButtonElement>("test-connection-button"),
   saveSettingsButton: byId<HTMLButtonElement>("save-settings-button"),
@@ -135,7 +164,7 @@ const autoRun = createAutoRun({
     const shown = effectiveStatus(settings, status, download);
     return settings.autoSummarize && shown !== null && statusView(settings, shown, platform.name).summarizeEnabled;
   },
-  getPage: async () => ((await platform.sendMessage({ type: "get-active-page" })) as GetActivePageResponse).page,
+  getPage: async () => activePage(await platform.sendMessage({ type: "get-active-page" })),
   hasState: async (page) => {
     const response = (await platform.sendMessage({
       type: "get-tab-state",
@@ -175,16 +204,22 @@ async function init(): Promise<void> {
     option.textContent = ENGINE_LABELS[kind];
     el.engineSelect.append(option);
   }
+  buildPresetExamples();
   syncSettingsForm();
-  el.formatSelect.value = settings.format;
+  renderFormatMenu();
   buildChatControls();
 
   wireEvents();
+  window.addEventListener("focus", () => void refreshSettings());
   platform.onActiveTabChanged(() => void activate());
   // SPA navigations come from the content script, not the tabs API.
   platform.onMessage((message) => {
-    if ((message as { type?: string })?.type === "page-changed") {
+    const type = (message as { type?: string })?.type;
+    if (type === "page-changed") {
       void activate();
+    } else if (type === "settings-changed") {
+      // Saved here or in another window's panel: this panel follows what is stored.
+      void refreshSettings();
     }
     return undefined;
   });
@@ -203,7 +238,7 @@ async function init(): Promise<void> {
  */
 async function activate(): Promise<void> {
   const seq = ++activationSeq;
-  const { page: pageInfo } = (await platform.sendMessage({ type: "get-active-page" })) as GetActivePageResponse;
+  const pageInfo = activePage(await platform.sendMessage({ type: "get-active-page" }));
   let tabId = pageInfo?.tabId;
   if (tabId === undefined) {
     tabId = (await platform.getActiveTab())?.id;
@@ -228,6 +263,15 @@ async function activate(): Promise<void> {
   }
   ensurePort().postMessage(command);
   autoRun.trigger();
+}
+
+/**
+ * The active page from a get-active-page reply. A background that is still
+ * starting (just installed or restarted) can answer with nothing at all;
+ * that reads as "no page", not as an error.
+ */
+function activePage(response: unknown): GetActivePageResponse["page"] {
+  return (response as GetActivePageResponse | undefined)?.page ?? null;
 }
 
 function ensurePort(): PlatformPort {
@@ -270,7 +314,7 @@ function wireEvents(): void {
   });
 
   el.formatSelect.addEventListener("change", () => {
-    void saveSettings({ ...settings, format: el.formatSelect.value as Settings["format"] });
+    void updateSettings({ format: el.formatSelect.value as Settings["format"] });
   });
 
   // The switch applies instantly, like the format select; the header label
@@ -282,7 +326,7 @@ function wireEvents(): void {
     settings = { ...settings, autoSummarize: el.autoSummarizeInput.checked };
     renderStatus();
     autoRun.trigger();
-    void saveSettings(settings);
+    void updateSettings({ autoSummarize: settings.autoSummarize });
   });
 
   el.engineSelect.addEventListener("change", () => {
@@ -293,6 +337,12 @@ function wireEvents(): void {
     el.apiKeyInput.value = "";
     setModelOptions([]);
     renderEngineFields(engine);
+  });
+
+  el.addPresetButton.addEventListener("click", () => {
+    presetDrafts = addPreset(presetDrafts, crypto.randomUUID());
+    renderPresets();
+    focusPresetField(presetDrafts.length - 1, "name");
   });
 
   el.testConnectionButton.addEventListener("click", () => void testConnection());
@@ -334,6 +384,10 @@ function syncSettingsForm(): void {
   el.apiKeyInput.value = settings.apiKey;
   el.maxWordsInput.value = String(settings.maxWords);
   el.autoSummarizeInput.checked = settings.autoSummarize;
+  // Unsaved preset edits are dropped with the rest of the form's.
+  presetDrafts = settings.presets.map((preset) => ({ ...preset }));
+  presetErrorsShown = false;
+  renderPresets();
   setModelOptions(status?.state === "ok" && isServerEngine(settings.engine) ? status.models : []);
   renderEngineFields(settings.engine);
 }
@@ -359,6 +413,7 @@ function settingsFromForm(): Settings {
       model: el.modelInput.value.trim(),
       apiKey: el.apiKeyInput.value.trim(),
       format: el.formatSelect.value,
+      presets: presetsToSave(presetDrafts),
       maxWords: Number(el.maxWordsInput.value),
       autoSummarize: el.autoSummarizeInput.checked,
     },
@@ -410,6 +465,18 @@ async function saveFromForm(): Promise<void> {
     showSettingsStatus("Endpoint must be a localhost URL (http://localhost or http://127.0.0.1).", "error");
     return;
   }
+  const errors = presetErrors(presetDrafts);
+  if (hasPresetErrors(errors)) {
+    presetErrorsShown = true;
+    renderPresetErrors();
+    showSettingsStatus(PRESETS_INVALID_MESSAGE, "error");
+    const first = firstInvalidField(errors);
+    if (first) {
+      focusPresetField(first.row, first.field);
+    }
+    return;
+  }
+  // A deleted preset that was the menu's choice falls back to bullet points in normalization.
   await saveSettings(settingsFromForm());
   closeSettings();
   // The probe re-evaluates auto mode, so enabling the switch takes effect
@@ -421,6 +488,10 @@ function closeSettings(): void {
   el.settingsView.hidden = true;
   el.summaryView.hidden = false;
   el.settingsToggle.setAttribute("aria-expanded", "false");
+  // The focused Save button was just hidden; focus returns to the control that opened settings.
+  if (document.activeElement === document.body || el.settingsView.contains(document.activeElement)) {
+    el.settingsToggle.focus();
+  }
 }
 
 /**
@@ -436,13 +507,283 @@ async function saveSettings(next: Settings): Promise<void> {
     status = null;
   }
   settings = next;
+  renderFormatMenu();
   const seq = ++settingsSeq;
   const response = (await platform.sendMessage({ type: "save-settings", settings: next })) as GetSettingsResponse;
   if (seq !== settingsSeq) {
     return;
   }
   settings = response.settings;
+  renderFormatMenu();
+}
+
+/**
+ * Changes only the given fields: applied here at once, and over the stored
+ * settings in the background, so this panel's copy of the other fields
+ * (which another window's panel may have changed since) is never written.
+ */
+async function updateSettings(changes: Partial<Settings>, when?: Partial<Pick<Settings, "engine" | "endpoint" | "model">>): Promise<void> {
+  settings = { ...settings, ...changes };
+  renderFormatMenu();
+  const seq = ++settingsSeq;
+  const response = (await platform.sendMessage(when ? { type: "update-settings", changes, when } : { type: "update-settings", changes })) as GetSettingsResponse;
+  if (seq !== settingsSeq) {
+    return;
+  }
+  adoptStoredSettings(response.settings);
+}
+
+/**
+ * Takes the settings as stored, which another window's panel may have
+ * changed: the menu and the auto switch follow them, the engine is probed
+ * again if it changed, and an open settings form keeps the reader's edits.
+ */
+function adoptStoredSettings(stored: Settings): void {
+  const engineChanged = stored.engine !== settings.engine || stored.endpoint !== settings.endpoint || stored.apiKey !== settings.apiKey || stored.model !== settings.model;
+  settings = stored;
+  renderFormatMenu();
+  el.autoSummarizeInput.checked = settings.autoSummarize;
+  if (el.settingsView.hidden) {
+    syncSettingsForm();
+  }
+  if (engineChanged) {
+    engineSeq += 1;
+    status = null;
+    void probeAndRender();
+  } else {
+    renderStatus();
+  }
+}
+
+/** Picks up settings saved from another window's panel when this one is used again. */
+async function refreshSettings(): Promise<void> {
+  const seq = settingsSeq;
+  const response = (await platform.sendMessage({ type: "get-settings" })) as GetSettingsResponse | undefined;
+  if (!response || seq !== settingsSeq) {
+    // A save from this panel started meanwhile; its answer is newer.
+    return;
+  }
+  adoptStoredSettings(response.settings);
+}
+
+/** The format menu: the built-in formats, then a group of the reader's presets (none when there are none). */
+function renderFormatMenu(): void {
+  const menu = formatMenu(settings.presets);
+  const option = ({ value, label }: { value: string; label: string }): HTMLOptionElement => {
+    const node = document.createElement("option");
+    node.value = value;
+    node.textContent = label;
+    return node;
+  };
+  const children: HTMLElement[] = menu.builtIns.map(option);
+  if (menu.presets.length > 0) {
+    const group = document.createElement("optgroup");
+    group.label = PRESETS_GROUP_LABEL;
+    group.append(...menu.presets.map(option));
+    children.push(group);
+  }
+  el.formatSelect.replaceChildren(...children);
   el.formatSelect.value = settings.format;
+}
+
+// ---- Presets ------------------------------------------------------------------------
+
+// Which rows show, how they move, and what blocks a save are pure policy in
+// presets-view.ts; this only paints the rows and wires their controls. The
+// rows edit drafts, which reach settings only through Save.
+
+/** The presets as the form holds them, until Save. */
+let presetDrafts: PresetDraft[] = [];
+/** Whether a blocked save has marked the unfinished fields; they then update as the user types. */
+let presetErrorsShown = false;
+/** Gives each row's fields stable ids for their error messages. */
+let presetRowSeq = 0;
+
+function buildPresetExamples(): void {
+  el.presetExampleChips.replaceChildren(
+    ...EXAMPLE_PRESETS.map((example) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "chip";
+      button.textContent = example.name;
+      button.title = example.instructions;
+      button.setAttribute("aria-label", `Add the “${example.name}” example preset`);
+      button.addEventListener("click", () => {
+        presetDrafts = addPreset(presetDrafts, crypto.randomUUID(), example);
+        renderPresets();
+        focusPresetField(presetDrafts.length - 1, "name");
+      });
+      return button;
+    }),
+  );
+}
+
+function renderPresets(): void {
+  el.presetExamples.hidden = !examplesVisible(presetDrafts);
+  el.presetList.hidden = presetDrafts.length === 0;
+  el.presetList.replaceChildren(...presetDrafts.map((draft, index) => presetRow(draft, index)));
+  const canAdd = canAddPreset(presetDrafts);
+  el.addPresetButton.disabled = !canAdd;
+  el.presetLimitHint.hidden = canAdd;
+  el.presetLimitHint.textContent = PRESET_LIMIT_HINT;
+  renderPresetErrors();
+}
+
+function presetRow(draft: PresetDraft, index: number): HTMLLIElement {
+  const rowId = `preset-${++presetRowSeq}`;
+  const row = document.createElement("li");
+  row.className = "preset";
+  row.setAttribute("role", "group");
+
+  const head = document.createElement("div");
+  head.className = "preset-head";
+  const title = document.createElement("span");
+  title.className = "field-label";
+  title.textContent = `Preset ${index + 1}`;
+  const actions = document.createElement("div");
+  actions.className = "preset-actions";
+  const up = moveButton(index, "up");
+  const down = moveButton(index, "down");
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "link-button";
+  remove.dataset["action"] = "delete";
+  remove.textContent = "Delete";
+  remove.addEventListener("click", () => {
+    presetDrafts = deletePreset(presetDrafts, index);
+    renderPresets();
+    const target = focusAfterDelete(index, presetDrafts.length);
+    if (target === "add") {
+      el.addPresetButton.focus();
+    } else {
+      presetRowAt(target.row)?.querySelector<HTMLButtonElement>('[data-action="delete"]')?.focus();
+    }
+  });
+  actions.append(up, down, remove);
+  head.append(title, actions);
+
+  const name = document.createElement("input");
+  name.type = "text";
+  name.maxLength = MAX_PRESET_NAME;
+  name.value = draft.name;
+  name.placeholder = "Shown in the Format menu";
+  name.spellcheck = false;
+  name.dataset["field"] = "name";
+  const instructions = document.createElement("textarea");
+  instructions.rows = 3;
+  instructions.maxLength = MAX_PRESET_INSTRUCTIONS;
+  instructions.value = draft.instructions;
+  instructions.placeholder = "What the summary should be like: a tone, a reader, a shape.";
+  instructions.dataset["field"] = "instructions";
+
+  const labelRow = (): void => {
+    const labels = presetLabels(draft, index);
+    row.setAttribute("aria-label", labels.group);
+    up.setAttribute("aria-label", labels.up);
+    down.setAttribute("aria-label", labels.down);
+    remove.setAttribute("aria-label", labels.remove);
+  };
+  name.addEventListener("input", () => {
+    draft.name = name.value;
+    labelRow();
+    if (presetErrorsShown) {
+      renderPresetErrors();
+    }
+  });
+  instructions.addEventListener("input", () => {
+    draft.instructions = instructions.value;
+    if (presetErrorsShown) {
+      renderPresetErrors();
+    }
+  });
+  labelRow();
+
+  row.append(head, presetField("Name", name, `${rowId}-name-error`), presetField("Instructions", instructions, `${rowId}-instructions-error`));
+  return row;
+}
+
+function presetField(label: string, control: HTMLInputElement | HTMLTextAreaElement, errorId: string): HTMLLabelElement {
+  const field = document.createElement("label");
+  field.className = "field";
+  const caption = document.createElement("span");
+  caption.className = "field-label";
+  caption.textContent = label;
+  const error = document.createElement("span");
+  error.className = "field-error";
+  error.id = errorId;
+  error.hidden = true;
+  control.setAttribute("aria-describedby", errorId);
+  field.append(caption, control, error);
+  return field;
+}
+
+function moveButton(index: number, direction: MoveDirection): HTMLButtonElement {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "icon-button";
+  button.dataset["action"] = direction;
+  button.title = direction === "up" ? "Move up" : "Move down";
+  button.disabled = !canMove(index, presetDrafts.length, direction);
+  // A chevron pointing the way the preset moves.
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("width", "16");
+  svg.setAttribute("height", "16");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", direction === "up" ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6");
+  path.setAttribute("fill", "none");
+  path.setAttribute("stroke", "currentColor");
+  path.setAttribute("stroke-width", "2");
+  path.setAttribute("stroke-linecap", "round");
+  path.setAttribute("stroke-linejoin", "round");
+  svg.append(path);
+  button.append(svg);
+  button.addEventListener("click", () => {
+    const to = direction === "up" ? index - 1 : index + 1;
+    presetDrafts = movePreset(presetDrafts, index, direction);
+    renderPresets();
+    const focus = focusAfterMove(to, presetDrafts.length, direction);
+    presetRowAt(to)?.querySelector<HTMLButtonElement>(`[data-action="${focus}"]`)?.focus();
+  });
+  return button;
+}
+
+/** Marks the unfinished fields once a save was blocked; clears each as it is fixed. */
+function renderPresetErrors(): void {
+  const errors = presetErrorsShown ? presetErrors(presetDrafts) : [];
+  for (const [index, row] of [...el.presetList.children].entries()) {
+    for (const field of ["name", "instructions"] as const) {
+      const control = row.querySelector<HTMLElement>(`[data-field="${field}"]`);
+      const message = control?.parentElement?.querySelector<HTMLElement>(".field-error");
+      const text = errors[index]?.[field];
+      if (!control || !message) {
+        continue;
+      }
+      if (text === undefined) {
+        control.removeAttribute("aria-invalid");
+      } else {
+        control.setAttribute("aria-invalid", "true");
+      }
+      message.hidden = text === undefined;
+      message.textContent = text ?? "";
+    }
+  }
+  if (presetErrorsShown && !hasPresetErrors(errors)) {
+    // Every error is fixed: the next preset added starts clean, not marked invalid before it is typed.
+    presetErrorsShown = false;
+    if (el.settingsStatus.textContent === PRESETS_INVALID_MESSAGE) {
+      showSettingsStatus("", "muted");
+    }
+  }
+}
+
+function presetRowAt(index: number): HTMLElement | null {
+  return el.presetList.children.item(index) as HTMLElement | null;
+}
+
+function focusPresetField(index: number, field: "name" | "instructions"): void {
+  presetRowAt(index)?.querySelector<HTMLElement>(`[data-field="${field}"]`)?.focus();
 }
 
 function setModelOptions(models: string[]): void {
@@ -486,7 +827,8 @@ async function probeAndRender(): Promise<void> {
 
   // First run convenience: adopt the server's first model when none is chosen.
   if (probed.state === "ok" && isServerEngine(settings.engine) && !settings.model && probed.models[0]) {
-    await saveSettings({ ...settings, model: probed.models[0] });
+    // Only if the stored engine is still the one probed and still has no model: another window may have switched it or chosen one.
+    await updateSettings({ model: probed.models[0] }, { engine: settings.engine, endpoint: settings.endpoint, model: "" });
     if (seq !== probeSeq || engineSeq !== engineAtProbe) {
       return;
     }
@@ -616,7 +958,7 @@ function startSummarize({ auto = false, tabId }: { auto?: boolean; tabId?: numbe
   // re-summarize the page the user just summarized by hand.
   if (!auto) {
     autoRun.noteManualRun(
-      platform.sendMessage({ type: "get-active-page" }).then((response) => (response as GetActivePageResponse).page),
+      platform.sendMessage({ type: "get-active-page" }).then(activePage),
     );
   }
   // Auto runs pin the tab they qualified; show the working state only when it

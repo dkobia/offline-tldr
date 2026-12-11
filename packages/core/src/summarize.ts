@@ -13,6 +13,7 @@
 
 import type { ExtractedArticle, SummarizationEngine, SummaryFormat } from "./index";
 import { fitLines, fitToBudget, MAX_PARTS, planBudget, splitIntoParts } from "./chunk";
+import { readerInstructionsSection } from "./prompt";
 
 /** Notes on one part never ask for more than this; it also sizes the parts, so a part and its notes fit the context. */
 export const MAX_NOTE_WORDS = 250;
@@ -34,6 +35,12 @@ export interface SummaryPlanInput {
   maxWords: number;
   /** Whether the model may spend output tokens reasoning (default: assume it may). */
   reasoning?: boolean;
+  /**
+   * The reader's instructions a custom summary sends with the single or the
+   * combining pass; their room comes out of the article's (or the notes').
+   * Absent for a built-in format, which plans exactly as before.
+   */
+  instructions?: string;
 }
 
 export type SummaryPlan =
@@ -63,8 +70,14 @@ export type SummaryPlan =
       combineChars: number;
     };
 
-export function planSummary({ text, contextTokens, maxWords, reasoning = true }: SummaryPlanInput): SummaryPlan {
-  const final = planBudget({ contextTokens, maxWords, reasoning });
+export function planSummary({ text, contextTokens, maxWords, reasoning = true, instructions }: SummaryPlanInput): SummaryPlan {
+  const budget = planBudget({ contextTokens, maxWords, reasoning });
+  // The prompt's fixed overhead covers the built-in instructions; a reader's
+  // own (up to MAX_PRESET_INSTRUCTIONS) are measured as sent, with the blank
+  // line that joins them to the format instruction.
+  const reserved = instructions === undefined ? 0 : readerInstructionsSection(instructions).length + 2;
+  // Never below zero: a context too small for the instructions sends no page, not a page cut from the end.
+  const final = { ...budget, inputChars: Math.max(0, budget.inputChars - reserved) };
   if (text.length <= final.inputChars) {
     return { kind: "single", text, truncated: false, outputTokens: final.outputTokens };
   }
@@ -117,6 +130,8 @@ export interface SummaryRun {
   /** The article; its text is replaced by the plan's for each pass. */
   article: ExtractedArticle;
   format: SummaryFormat;
+  /** The reader's instructions, for a custom format; planSummary must have been given the same. */
+  instructions?: string;
   maxWords: number;
   plan: SummaryPlan;
   /** Called before each pass of a long run; never for a single pass. */
@@ -131,8 +146,11 @@ export interface SummaryRun {
  */
 export async function* runSummary(engine: SummarizationEngine, run: SummaryRun, signal?: AbortSignal): AsyncIterable<string> {
   const { article, format, maxWords, plan, onProgress } = run;
+  // Every request carries the format and, for a custom one, the reader's
+  // instructions; the prompt uses them only in the single and combining passes.
+  const style = run.instructions === undefined ? { format } : { format, instructions: run.instructions };
   if (plan.kind === "single") {
-    yield* engine.summarize({ article: { ...article, text: plan.text }, format, maxWords, maxOutputTokens: plan.outputTokens }, signal);
+    yield* engine.summarize({ article: { ...article, text: plan.text }, ...style, maxWords, maxOutputTokens: plan.outputTokens }, signal);
     return;
   }
 
@@ -150,7 +168,7 @@ export async function* runSummary(engine: SummarizationEngine, run: SummaryRun, 
       engine.summarize(
         {
           article: { ...article, text },
-          format,
+          ...style,
           maxWords,
           maxOutputTokens: plan.partOutputTokens,
           pass: { kind: "notes", part, parts: total, words: plan.noteWords },
@@ -179,7 +197,7 @@ export async function* runSummary(engine: SummarizationEngine, run: SummaryRun, 
   yield* engine.summarize(
     {
       article: { ...article, text: blocks.map((block) => block.text).join("\n\n") },
-      format,
+      ...style,
       maxWords,
       maxOutputTokens: plan.outputTokens,
       pass: { kind: "combine", parts: total },
@@ -219,7 +237,7 @@ export async function* runSummary(engine: SummarizationEngine, run: SummaryRun, 
         engine.summarize(
           {
             article: { ...article, text: group.map((block) => block.text).join("\n\n") },
-            format,
+            ...style,
             maxWords,
             maxOutputTokens: plan.partOutputTokens,
             pass: { kind: "condense", first, last, parts: total, words: wordsFor(share) },

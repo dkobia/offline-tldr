@@ -157,6 +157,22 @@
         }
       ]
     },
+    "greenhouse/custom": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-e4b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":131072,\"loaded_context_length\":8192,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions db8a06cc3ff762de": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-2wjbk45lkl7vbcqx8brmus\",\"object\":\"chat.completion.chunk\",\"created\":1796997002,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* Electric heater: Simple, controlled, but costs electricity.\\n* Paraffin heater: No power needed; burns fuel and risks mould.\\n* Compost hotbed: Low cost, good for early spring warming.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-2wjbk45lkl7vbcqx8brmus\",\"object\":\"chat.completion.chunk\",\"created\":1796997002,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
     "greenhouse/executive": {
       "GET /api/v0/models": [
         {
@@ -253,6 +269,22 @@
         }
       ]
     },
+    "lighthouse/custom": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-e4b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":131072,\"loaded_context_length\":8192,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 80d60ea7c6c3c18d": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-641bs3q05xkz60altx60j\",\"object\":\"chat.completion.chunk\",\"created\":1796996999,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"Skerry Light is a lighthouse on a small rock far from the coast. For 94 years, brave keepers lived there in groups of three to keep it lit since 1871.\\n\\nTheir job was hard work: they had to clean the lamp, polish the big glass lens, and wind up the clockwork every few hours. They also wrote down about the weather and ships in a logbook.\\n\\nIn bad weather, like in 1923, they waited many days for help with only limited food. In 1965, electricity replaced the old lamp, and the keepers left. Now, the light is watched from the mainland, but their old notes help people learn about storms and even seabirds like puffins.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-641bs3q05xkz60altx60j\",\"object\":\"chat.completion.chunk\",\"created\":1796996999,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
     "lighthouse/executive": {
       "GET /api/v0/models": [
         {
@@ -298,6 +330,22 @@
           "status": 200,
           "contentType": "text/event-stream",
           "body": "data: {\"id\":\"chatcmpl-fg2mziizpu4wbsyrj93v4\",\"object\":\"chat.completion.chunk\",\"created\":1796901101,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* Nachtzüge waren lange ein Auslaufmodell in Europa, bedingt durch Billigflüge und hohe Unterhaltskosten.\\n* Seit 2019 erleben sie eine Renaissance mit neuen Verbindungen zwischen Großstädten.\\n* Reisende schätzen den geringeren CO2-Ausstoß im Vergleich zum Fliegen.\\n* Die Kosten für einen Liegewagenplatz liegen zwischen 60 und 120 Euro.\\n* Ein großer Engpass ist der Mangel an neuen Schlafwagen und lange Lieferzeiten.\\n* Hohe Gebühren für die Schienenutzung benachteiligen Nachtzüge gegenüber dem Flugverkehr.\\n* Experten fordern niedrigere Trassengebühren und vereinfachte grenzüberschreitende Zulassungsverfahren.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-fg2mziizpu4wbsyrj93v4\",\"object\":\"chat.completion.chunk\",\"created\":1796901101,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "nachtzuege/custom": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-e4b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":131072,\"loaded_context_length\":8192,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions c2103a9ffdb75cee": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-il8q2bc5u85iwukd00t5l\",\"object\":\"chat.completion.chunk\",\"created\":1796997005,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"Die Nachtzüge erleben eine Renaissance in Europa, nachdem sie lange als veraltetes Modell galten. Seit 2019 führen neue Linien Großstädte nachts wieder zusammen, wobei Schlafwagen an beliebten Strecken oft weit im Voraus ausgebucht sind. Reisende schätzen dabei insbesondere den geringeren CO2-Ausstoß im Vergleich zum Fliegen.\\n\\nFür Reisende bieten diese Züge die Möglichkeit, eine Hotelnacht zu sparen und morgens zentral anzukommen. Dennoch bremsen der Mangel an Fahrzeugen und hohe Schienenutzungsgebühren die Entwicklung. Experten fordern daher niedrigere Trassengebühren und vereinfachte Zulassungsverfahren.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-il8q2bc5u85iwukd00t5l\",\"object\":\"chat.completion.chunk\",\"created\":1796997005,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
         }
       ]
     },
@@ -367,6 +415,43 @@
           "status": 200,
           "contentType": "text/event-stream",
           "body": "data: {\"id\":\"chatcmpl-viclgg7aprrw72ab3qi43e\",\"object\":\"chat.completion.chunk\",\"created\":1796991366,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* Survey covered 42 km of River Avenmore across six months, assessing conditions at 64 sites.\\n* Upper reach showed successful brown trout breeding; conifer plantation streams were more acidic with fewer invertebrates.\\n* Middle reach experienced fine sediment smothering 60% of gravel beds below Glenroe quarry.\\n* Carrick weir blocks migrating salmon unless flows are high, and phosphate levels exceeded standards near Dunmore sewage works.\\n* Mayfly counts dropped by a third compared to 2012, with salmon parr found below the weir.\\n* Otters and kingfishers were newly recorded, while invasive plants like Himalayan balsam were noted.\\n* Recommendations include a 20m buffer near plantations and removing the weir to restore spawning habitat.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-viclgg7aprrw72ab3qi43e\",\"object\":\"chat.completion.chunk\",\"created\":1796991366,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "river/custom": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-e4b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":131072,\"loaded_context_length\":8192,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 310978cd46d104b0": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-tvfd47bz5ek8prn2mpos0l\",\"object\":\"chat.completion.chunk\",\"created\":1796997014,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* Carrick weir (built 1858) blocks migrating salmon except in highest flows; no upstream redds found.\\n* Lower reach: Phosphate levels exceeded standard within 2km of Dunmore sewage works outfall; dense algae present through July/August.\\n* Mayfly count across the river fell by about a third compared to 2012 survey, steepest losses in sediment/phosphate affected stretches.\\n* Electric fishing found salmon parr at 5 sites, all below Carrick weir; eels present in lower sites but fewer than older records.\\n* Fieldwork across all locations involved routine recording of weather, flow, and bank photography; visits were often uneventful.\\n* Volunteers assisted significantly across all sites (Carrick weir, lower reach, invertebrate, fish).\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-tvfd47bz5ek8prn2mpos0l\",\"object\":\"chat.completion.chunk\",\"created\":1796997014,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ],
+      "POST /v1/chat/completions 310ee6b29d7f567d": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-prxv07v7hyft6n6f4otcni\",\"object\":\"chat.completion.chunk\",\"created\":1796997010,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* Survey covered 42 kilometres of River Avenmore, from Slievecorr to Bellport tidal limit.\\n* Visits occurred between April and September.\\n* Field team recorded weather, flow, photographed banks, and noted changes.\\n* Laboratory confirmed volunteer invertebrate identifications as accurate in many cases.\\n* Each of the 64 survey sites was visited three times, collecting kick samples, water samples, and habitat assessments.\\n* Upper reach showed brown trout at 9 of 11 sites, indicating successful breeding.\\n* In forestry areas, streams were more acidic with fewer invertebrates; a broadleaf buffer of at least 20 metres is recommended when plantations are felled.\\n* Middle reach experienced fine sediment covering about 60 percent of gravel beds, smothering egg-laying areas.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-prxv07v7hyft6n6f4otcni\",\"object\":\"chat.completion.chunk\",\"created\":1796997010,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ],
+      "POST /v1/chat/completions 8a21952b717c0c96": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-okm6xa9hd4soxyygxf2k\",\"object\":\"chat.completion.chunk\",\"created\":1796997018,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* Otters recorded at 14 sites (up from 3 in 2012); kingfishers nested in lower reach sandy banks for the first time.\\n* Dry spells and heavy rain caused visit delays due to river conditions.\\n* Baseline data collected on riverbank habitat, invertebrate identification verified by lab.\\n* Invasive plants noted: Himalayan balsam lines most lower riverbank; Japanese knotweed at 6 sites requiring licensed contractor treatment.\\n* Estuary findings: healthy eelgrass beds and large wading bird numbers at Bellport, suggesting river issues haven't reached the sea.\\n* Recommendation: Remove Carrick weir (est. cost £1.2 million) to reopen $\\\\sim$18 km of spawning river; fish pass ($\\\\sim$£400,000) helps fewer fish.\\n* Next full survey planned for 2031 to measure effects of water company's agreed phosphate treatment upgrade at Dunmore within three years.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-okm6xa9hd4soxyygxf2k\",\"object\":\"chat.completion.chunk\",\"created\":1796997018,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ],
+      "POST /v1/chat/completions e86f1438e793c466": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-0tqwk9zxti7i4p4y0ithoim\",\"object\":\"chat.completion.chunk\",\"created\":1796997023,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"**Findings:**\\n\\nThe survey covered 42 km of River Avenmore, documenting conditions from April to September across 64 sites. The upper reach showed successful brown trout breeding, but forestry areas were acidic with low invertebrates; a 20m buffer is recommended. The middle reach suffered from fine sediment covering 60% of gravel beds.\\n\\nThe Carrick weir blocks most migrating salmon, and phosphate levels near Dunmore sewage works exceeded standards. Mayfly counts dropped by a third compared to 2012, with losses concentrated in sediment/phosphate-affected areas. Otters were recorded at 14 sites, and kingfishers nested in the lower reach for the first time.\\n\\n**Recommendations:**\\n\\nThe primary recommendation is to remove the Carrick weir (estimated cost £1.2 million) to restore $\\\\sim$18 km of spawning river, as a fish pass alone is less effective. A follow-up survey in 2031 will assess the impact of Dunmore’s phosphate treatment upgrade.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-0tqwk9zxti7i4p4y0ithoim\",\"object\":\"chat.completion.chunk\",\"created\":1796997023,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
         }
       ]
     },
@@ -460,6 +545,22 @@
         }
       ]
     },
+    "sourdough/custom": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-e4b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":131072,\"loaded_context_length\":8192,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 0eba01b5f0fc7339": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-l6l3c2vbd3m5zny5yfq69w\",\"object\":\"chat.completion.chunk\",\"created\":1796997008,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"*   **Room Temperature:** Feed once or twice daily.\\n*   **Refrigerator:** Feed weekly.\\n*   **Feeding Routine:** Discard most, feed the rest with equal weights of flour and water.\\n*   **Signs to Watch:**\\n    *   Grey liquid (hooch): Starter is hungry; pour off or stir in, then feed.\\n    *   Pink/orange streaks: Contamination; throw away.\\n*   **Before Baking:** Feed and wait until doubled in size with bubbles (usually 4–8 hours).\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-l6l3c2vbd3m5zny5yfq69w\",\"object\":\"chat.completion.chunk\",\"created\":1796997008,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
     "sourdough/executive": {
       "GET /api/v0/models": [
         {
@@ -505,6 +606,22 @@
           "status": 200,
           "contentType": "text/event-stream",
           "body": "data: {\"id\":\"chatcmpl-1c8otjwlg87z0q7r9mq8m\",\"object\":\"chat.completion.chunk\",\"created\":1796901094,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"*   Notes are fully available offline on every device.\\n*   When devices reconnect, they exchange changes made separately.\\n*   Vector clocks track edits to determine causality between changes without relying on device time.\\n*   Concurrent text edits use a three-way merge against the last common version.\\n*   Conflicting changes to the same paragraph result in a conflict copy being saved.\\n*   Metadata updates (titles, colors) use a \\\"last-writer-wins\\\" policy based on vector clocks.\\n*   Deleted notes are marked with a tombstone for 30 days to prevent accidental restoration.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-1c8otjwlg87z0q7r9mq8m\",\"object\":\"chat.completion.chunk\",\"created\":1796901094,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "sync/custom": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-e4b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":131072,\"loaded_context_length\":8192,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions f47afa9d602e6892": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-88yogu5qh7ron2kbdiur4\",\"object\":\"chat.completion.chunk\",\"created\":1796997003,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"1. Devices maintain full note copies for offline work and exchange changes upon reconnection.\\n2. A vector clock accompanies each change, tracking edits seen by the device to determine ordering without relying on drifting wall clocks.\\n3. Concurrent text edits undergo a three-way merge against the last common version; different paragraphs merge cleanly, while conflicting ones generate a conflict copy.\\n4. Metadata (titles, colors, pin state) uses a last-writer-wins policy based on the vector clock and device ID.\\n5. Deleting a note creates a tombstone, retained for 30 days to prevent accidental restoration upon reconnection.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-88yogu5qh7ron2kbdiur4\",\"object\":\"chat.completion.chunk\",\"created\":1796997003,\"model\":\"google/gemma-4-e4b\",\"system_fingerprint\":\"google/gemma-4-e4b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
         }
       ]
     },

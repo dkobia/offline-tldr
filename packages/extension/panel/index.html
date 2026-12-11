@@ -125,6 +125,21 @@
           <input id="max-words-input" type="number" min="30" max="600" step="10" />
         </label>
 
+        <!-- The reader's own formats, listed under the built-in ones in the Format menu. Rows are built by main.ts. -->
+        <div class="presets" role="group" aria-labelledby="presets-label">
+          <span id="presets-label" class="field-label">Presets</span>
+          <span class="field-hint">Your own formats for the Format menu. Summaries follow them within the length above, from the page only.</span>
+          <div id="preset-examples" class="preset-examples" hidden>
+            <p class="presets-empty">No presets yet. Start from an example, or add your own.</p>
+            <div id="preset-example-chips" class="chips"></div>
+          </div>
+          <ol id="preset-list" class="preset-list" hidden></ol>
+          <div class="preset-add">
+            <button id="add-preset-button" type="button">Add preset</button>
+            <span id="preset-limit-hint" class="field-hint" hidden></span>
+          </div>
+        </div>
+
         <label class="field">
           <span class="field-label">Auto-summarize</span>
           <span class="switch-row">

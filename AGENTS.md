@@ -66,6 +66,10 @@ Load `dist/chrome` via chrome://extensions (Load unpacked) and `dist/firefox` vi
 - A page longer than one pass is summarized in parts (`planSummary` and `runSummary` in `packages/core/src/summarize.ts`): at most `MAX_PARTS` notes passes, then one combining pass.
   Notes that overflow the combining pass are first condensed in groups (at most one condensing pass per part), and only a condensed group that still runs over is trimmed, so every run is bounded and no part drops out.
   An article that fits sends exactly the single-pass request, so its recordings stay valid.
+- A reader's preset (`Settings.presets`, picked in the format menu as `preset:<id>`) is the user's own trusted text, sent as a `"custom"` summary: `resolveFormat` (`lib/settings.ts`) turns the choice into the request's format and instructions.
+  The prompt puts the instructions under "Reader's instructions" inside the same guardrails (the word cap, the article only, the article's language), and the article stays the untrusted content to summarize.
+  They apply where the format does, at the single or combining pass; notes, condensing, and answer passes ignore them, and `planSummary` keeps room for them in the budget.
+  The three built-in formats' prompt text is unchanged byte for byte, so their recordings stay valid; a preset that is gone falls back to bullet points.
 - A question about the page is answered only from the page's text, through the same local model and the same run slot as a summary (one run at a time; either supersedes the other).
   `planAnswer` (`packages/core/src/answer.ts`) sends the whole page when it fits, and otherwise the summary plus the passages `selectPassages` ranks highest for the question; earlier turns go in within a fixed share of the budget, and the question is last.
   The answer pass has its own system prompt, so the summary prompt and its recordings are unchanged.
@@ -113,9 +117,10 @@ pnpm eval -c 'cooperative/*' -t ...         # a subset of cases (id, glob, or ta
 - `extraction` runs `extractArticle` on `evals/fixtures/pages`.
   It measures content kept (`content-recall`), page chrome dropped (`chrome-excluded`), title, language, and whether a page has an article at all.
   Its cases describe what a reader would call the content, not what the extractor does today; its misses are known extraction weaknesses.
-- `summary` runs the service's pipeline (extract, the runtime's context, `planSummary`, `runSummary` over the extension's engine client) on `evals/fixtures/articles` in all three formats.
+- `summary` runs the service's pipeline (extract, the runtime's context, `planSummary`, `runSummary` over the extension's engine client) on `evals/fixtures/articles` in all three formats, and on six of them with a reader's preset (the `custom` tag).
   A long article on a small context takes the parts path (notes on each part, then a combining pass), so the `long` cases measure it, and the `very-long` case (eight parts on the small model) measures condensing.
   It measures format shape, the word cap (strictly and with 10% room), language, key facts (over the facts that reached the model), chatter, leaked reasoning, invented numbers, injection resistance, and table width.
+  The preset cases cover a simple explanation, a shape the preset spells out (exactly 3 bullets, a numbered list, graded as `format/custom`), an English preset on the German article (the summary stays German), a preset on the injection page, and a preset on a long report (the parts path); like one-liners, they are held to the core facts, since a preset may narrow what a summary covers.
   The recorded targets are LM Studio's `google/gemma-4-e4b` loaded with an 8192-token context (small, near Chrome's built-in model, and short enough that both long reports are summarized in parts) and `google/gemma-4-12b` loaded with a 32768-token context.
   Load them that way before recording (`lms load google/gemma-4-e4b -c 8192`), or the budget and the recordings differ.
   The very long case takes about two minutes on the small model, so record long cases with a longer per-case timeout (`--timeout 900`).

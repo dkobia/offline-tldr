@@ -115,6 +115,22 @@
         }
       ]
     },
+    "greenhouse/custom": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 5dcee0e7091b82d5": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-v0a2bz5x4ahd0zb2slyvs\",\"object\":\"chat.completion.chunk\",\"created\":1796997064,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* Electric fan heaters are the most cost-effective and controllable option with a thermostat.\\n* Paraffin heaters require no power but lack thermostats and can encourage mould growth.\\n* Compost hotbeds are inexpensive for early spring use but cool down quickly.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-v0a2bz5x4ahd0zb2slyvs\",\"object\":\"chat.completion.chunk\",\"created\":1796997064,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
     "greenhouse/executive": {
       "GET /api/v0/models": [
         {
@@ -211,6 +227,22 @@
         }
       ]
     },
+    "lighthouse/custom": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 9f75c47cc24333b9": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-pplq8co18c9vzyx0pttq5\",\"object\":\"chat.completion.chunk\",\"created\":1796997058,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"Skerry Light is a lighthouse on a rock far out in the ocean. It was built in 1871 because many ships were crashing on the reef. For 94 years, groups of three people lived on the rock to take care of it.\\n\\nThe keepers had a hard job. They stayed on the rock for six weeks and then went home for two weeks. Sometimes, bad storms made it hard to leave, and they had to share small amounts of food. Their daily chores included cleaning the lamp, polishing a big lens, and winding a clock. They also wrote down everything that happened in a logbook.\\n\\nIn 1965, machines took over the work. Now, the light is watched from the land, and the old logbooks tell stories about storms and birds.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-pplq8co18c9vzyx0pttq5\",\"object\":\"chat.completion.chunk\",\"created\":1796997058,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
     "lighthouse/executive": {
       "GET /api/v0/models": [
         {
@@ -256,6 +288,22 @@
           "status": 200,
           "contentType": "text/event-stream",
           "body": "data: {\"id\":\"chatcmpl-8kpz4h4hm8voxzi441oncn\",\"object\":\"chat.completion.chunk\",\"created\":1796901435,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* Nachtzüge galten lange als Auslaufmodell aufgrund von Billigflügen und hohen Unterhaltskosten.\\n* Seit 2019 gibt es eine Rückkehr der Nachtzüge mit neuen Linien und hoher Nachfrage.\\n* Ein Hauptgrund für die Beliebtheit ist der geringere CO2-Ausstoß im Vergleich zum Flugverkehr.\\n* Reisende profitieren von Kostenersparnissen bei Hotelübernachtungen und Ankunft im Stadtzentrum.\\n* Der Mangel an Fahrzeugen und lange Lieferzeiten behindern den Ausbau.\\n* Hohe Gebühren für die Schienennutzung benachteiligen Nachtzüge gegenüber Flugzeugen.\\n* Experten fordern niedrigere Gebühren und vereinfachte Zulassungsverfahren für neue Wagen.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-8kpz4h4hm8voxzi441oncn\",\"object\":\"chat.completion.chunk\",\"created\":1796901435,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "nachtzuege/custom": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 324cb270855558b2": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-di9waku8esc4ffj3tsfwc8\",\"object\":\"chat.completion.chunk\",\"created\":1796997071,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"Nach einem Rückgang in den 2010er Jahren erleben Nachtzüge in Europa eine Renaissance. Getrieben durch das Bewusstsein für den geringeren CO2-Ausstoß im Vergleich zu Flügen, sind Schlafwagen auf beliebten Strecken wieder stark nachgefragt. Trotz der Vorteile, wie dem Sparen von Hotelkosten und der Ankunft direkt im Stadtzentrum, bremsen ein Mangel an Fahrzeugen sowie hohe Schienengebühren den Ausbau. Experten fordern daher geringere Gebühren und vereinfachte Zulassungsverfahren, um das Angebot zu steigern.\\n\\nNachtzüge bieten eine klimafreundliche Alternative zum Fliegen, leiden jedoch unter Kapazitätseng<image|> und hohen Gebühren.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-di9waku8esc4ffj3tsfwc8\",\"object\":\"chat.completion.chunk\",\"created\":1796997071,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
         }
       ]
     },
@@ -307,6 +355,22 @@
         }
       ]
     },
+    "river/custom": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions b1a2a215604810ff": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-47226b6v0vlutg0n390ka\",\"object\":\"chat.completion.chunk\",\"created\":1796997081,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"**Survey Findings**\\n*   **Water Quality:** Phosphate levels exceeded standards near the Dunmore sewage works, causing dense algae. Fine sediment from the Glenroe quarry smothered 60% of gravel beds in the middle reach.\\n*   **Biodiversity:** Mayfly counts dropped by one-third, particularly in sediment and phosphate-affected areas. However, otter populations increased, kingfishers were nesting in the lower reach, and salmon are breeding successfully in upper reaches.\\n*   **Invasive Species:** Himalayan balsam is widespread along the lower riverbank, and Japanese knotweed was identified at six sites.\\n*   **Barriers:** The Carrick weir blocks migrating salmon and prevents them from reaching spawning grounds upstream.\\n\\n**Recommendations & Next Steps**\\n*   **Weir Removal:** Remove the Carrick weir (estimated cost: £1.2 million) to reopen 18km of spawning river.\\n*   **Forestry:** Implement a broadleaf buffer of at least 20 meters on each bank when felling conifer plantations.\\n*   **Monitoring:** The water company will upgrade phosphate treatment at Dunmore within three years; the next full survey is scheduled for 2031 to measure progress.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-47226b6v0vlutg0n390ka\",\"object\":\"chat.completion.chunk\",\"created\":1796997081,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
     "river/executive": {
       "GET /api/v0/models": [
         {
@@ -355,6 +419,22 @@
         }
       ]
     },
+    "sourdough/custom": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions eabf21fc5053bb7a": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-nzafnujq9nsfd2j0a46mht\",\"object\":\"chat.completion.chunk\",\"created\":1796997076,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"### Sourdough Starter Maintenance Checklist\\n\\n*   **Regular Feeding:** Discard most of the starter and feed the remainder with equal weights of flour and water.\\n*   **Frequency:** \\n    *   Feed once or twice a day if kept at room temperature.\\n    *   Feed weekly if kept in the fridge.\\n*   **Monitoring:** \\n    *   If grey liquid (hooch) appears, pour it off or stir it in, then feed.\\n    *   Discard the starter if pink or orange streaks appear.\\n*   **Pre-Baking Preparation:** \\n    *   Feed the starter.\\n    *   Wait 4–8 hours until it has doubled in size and is full of bubbles.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-nzafnujq9nsfd2j0a46mht\",\"object\":\"chat.completion.chunk\",\"created\":1796997076,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
     "sourdough/executive": {
       "GET /api/v0/models": [
         {
@@ -400,6 +480,22 @@
           "status": 200,
           "contentType": "text/event-stream",
           "body": "data: {\"id\":\"chatcmpl-h8kby4tqc7czyhdx4hn78\",\"object\":\"chat.completion.chunk\",\"created\":1796901411,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"* Every device maintains a full local copy of notes, allowing for offline editing.\\n* A sync engine resolves changes by comparing vector clocks to determine the order of edits without relying on wall clocks.\\n* Textual changes are merged using a three-way merge against the last common version.\\n* Concurrent edits to the same paragraph result in a conflict copy to prevent data loss.\\n* Metadata updates (titles, colors) follow a \\\"last-writer-wins\\\" rule using vector clocks and device IDs as tie-breakers.\\n* Deleted notes are marked with a \\\"tombstone\\\" for 30 days to prevent offline devices from restoring deleted content.\\n* Devices that remain unsynced for over 30 days must download a fresh library copy.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-h8kby4tqc7czyhdx4hn78\",\"object\":\"chat.completion.chunk\",\"created\":1796901411,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "sync/custom": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 35435a4b8add0895": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-5ivxg6nv23973t96p0nw3d\",\"object\":\"chat.completion.chunk\",\"created\":1796997066,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"1. **Offline Storage**: Each device maintains a full copy of notes for offline functionality.\\n2. **Vector Clocks**: Changes are tracked using vector clocks to determine chronological order or concurrency without relying on unreliable device wall clocks.\\n3. **Three-Way Merge**: Concurrent text edits are merged against the last common version; changes to different paragraphs merge cleanly.\\n4. **Conflict Resolution**: If the same paragraph is edited concurrently, a conflict copy is created to prevent data loss.\\n5. **Metadata Handling**: Titles and colors use a \\\"last-writer-wins\\\" approach, ordered by vector clock and then by device ID.\\n6. **Tombstones**: Deleted notes leave a record (tombstone) for 30 days to prevent deleted items from reappearing during synchronization.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-5ivxg6nv23973t96p0nw3d\",\"object\":\"chat.completion.chunk\",\"created\":1796997066,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
         }
       ]
     },

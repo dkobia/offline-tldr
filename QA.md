@@ -31,6 +31,8 @@
 3. **Model input and output**
     - Page content is untrusted input to the model: a page can carry instructions aimed at it.
       Prompt changes keep the page clearly delimited as content to summarize or answer from, and the `summary` and `chat` evals' injection cases still hold.
+    - A reader's preset is the user's own trusted text, sent as a custom summary's "Reader's instructions" inside the same guardrails (the word cap, the article only, the article's language), only in the single or combining pass, with room kept for it in the budget.
+      The three built-in formats' prompt text stays byte for byte, so their recordings still replay; a stored preset is validated (`normalizeSettings`), and a choice whose preset is gone falls back to bullet points.
     - Model output is untrusted input to the panel: it is rendered as Markdown without letting it inject HTML, script, event handlers, or `javascript:` links, and without loading remote resources such as images.
     - Leaked reasoning (thinking blocks) is stripped before display.
 
@@ -59,7 +61,7 @@
     - Naming: "Offline TL;DR" in prose and UI, `offline-tldr` everywhere else, never mixed.
 
 6. **Panel and tab state**
-    - Panel logic that decides what to show lives in pure, DOM-free, unit-tested modules (`status-view.ts`, `auto.ts`, `tab-stream.ts`, `chat-view.ts`, `markdown.ts`); `main.ts` only renders and wires.
+    - Panel logic that decides what to show lives in pure, DOM-free, unit-tested modules (`status-view.ts`, `auto.ts`, `tab-stream.ts`, `chat-view.ts`, `presets-view.ts`, `markdown.ts`); `main.ts` only renders and wires.
     - A summary is tied to the tab and page it came from: a tab switch, navigation, or a closed tab during a run must not show one page's summary under another, and auto-summarize triggers coalesce instead of racing.
     - Ports, listeners, timers, and abort controllers are released when a run ends, the panel closes, or a tab closes.
     - The change holds to `DESIGN.md`: the family tokens rather than raw colors, Space Grotesk and JetBrains Mono bundled as woff2, a 4/8 rhythm, hairline borders, a 10px card radius, color for state only, solid ink only for the primary action, and one expressive element (the logo's page lines).

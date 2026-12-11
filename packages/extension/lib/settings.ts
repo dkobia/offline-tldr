@@ -5,7 +5,8 @@
 // default wherever the browser has one, so a fresh install summarizes
 // without installing anything.
 
-import type { EngineKind, Settings } from "@offline-tldr/shared";
+import { MAX_PRESET_INSTRUCTIONS, MAX_PRESET_NAME, MAX_PRESETS } from "@offline-tldr/core";
+import type { BuiltInFormat, EngineKind, FormatChoice, Preset, Settings, SummaryFormat } from "@offline-tldr/shared";
 
 export const ENGINE_LABELS: Record<EngineKind, string> = {
   builtin: "Chrome built-in (Gemini Nano)",
@@ -34,6 +35,7 @@ export const DEFAULT_SETTINGS: Settings = {
   model: "",
   apiKey: "",
   format: "bullets",
+  presets: [],
   maxWords: 150,
   autoSummarize: false,
 };
@@ -61,6 +63,81 @@ export function isServerEngine(engine: EngineKind): boolean {
  */
 export function acceptsApiKey(engine: EngineKind): boolean {
   return isServerEngine(engine) && engine !== "ollama";
+}
+
+/** The built-in formats, in menu order, with their menu labels. */
+export const FORMAT_LABELS: Record<BuiltInFormat, string> = {
+  bullets: "Bullet points",
+  executive: "Executive summary",
+  "one-liner": "One-liner",
+};
+
+const PRESET_PREFIX = "preset:";
+
+/** The format menu's value for a preset. */
+export function presetFormat(id: string): FormatChoice {
+  return `${PRESET_PREFIX}${id}`;
+}
+
+/** The preset id a format choice names, or null for a built-in format. */
+export function presetIdOf(format: string): string | null {
+  return format.startsWith(PRESET_PREFIX) ? format.slice(PRESET_PREFIX.length) : null;
+}
+
+function isBuiltInFormat(format: unknown): format is BuiltInFormat {
+  return typeof format === "string" && Object.hasOwn(FORMAT_LABELS, format);
+}
+
+/**
+ * What a summary request is asked to write: the built-in format, or a
+ * custom summary with the chosen preset's instructions. A preset that is
+ * gone (normalizeSettings already falls back) is read as bullet points.
+ */
+export function resolveFormat(settings: Pick<Settings, "format" | "presets">): { format: SummaryFormat; instructions?: string } {
+  const id = presetIdOf(settings.format);
+  if (id === null) {
+    return { format: isBuiltInFormat(settings.format) ? settings.format : "bullets" };
+  }
+  const preset = settings.presets.find((candidate) => candidate.id === id);
+  return preset ? { format: "custom", instructions: preset.instructions } : { format: "bullets" };
+}
+
+/**
+ * The presets that are usable, in order: a trimmed, non-empty name and
+ * instructions within their limits and an id no earlier preset has, at most
+ * MAX_PRESETS of them. Anything else (from an older version, or hand-edited
+ * storage) is dropped rather than failing the whole settings object.
+ */
+export function normalizePresets(raw: unknown): Preset[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  const presets: Preset[] = [];
+  const ids = new Set<string>();
+  for (const entry of raw as unknown[]) {
+    if (presets.length === MAX_PRESETS) {
+      break;
+    }
+    if (typeof entry !== "object" || entry === null) {
+      continue;
+    }
+    const { id, name, instructions } = entry as Partial<Record<keyof Preset, unknown>>;
+    if (typeof id !== "string" || id.length === 0 || ids.has(id) || typeof name !== "string" || typeof instructions !== "string") {
+      continue;
+    }
+    const preset = { id, name: name.trim(), instructions: instructions.trim() };
+    if (!presetFieldsValid(preset)) {
+      continue;
+    }
+    ids.add(id);
+    presets.push(preset);
+  }
+  return presets;
+}
+
+/** Whether a preset's trimmed name and instructions are within their limits and not empty. */
+export function presetFieldsValid({ name, instructions }: Pick<Preset, "name" | "instructions">): boolean {
+  return name.length > 0 && name.length <= MAX_PRESET_NAME && instructions.length > 0 && instructions.length <= MAX_PRESET_INSTRUCTIONS;
 }
 
 export const MIN_MAX_WORDS = 30;
@@ -121,9 +198,13 @@ export function normalizeSettings(raw: unknown, defaults: Settings = DEFAULT_SET
       ? input.endpoint.replace(/\/+$/, "")
       : DEFAULT_ENDPOINTS[engine];
 
-  const format =
-    input.format === "bullets" || input.format === "executive" || input.format === "one-liner"
-      ? input.format
+  const presets = normalizePresets(input.presets);
+  // A preset that is gone (deleted, or dropped as invalid) falls back to bullet points.
+  const presetId = typeof input.format === "string" ? presetIdOf(input.format) : null;
+  const format: FormatChoice = isBuiltInFormat(input.format)
+    ? input.format
+    : presetId !== null && presets.some((preset) => preset.id === presetId)
+      ? presetFormat(presetId)
       : DEFAULT_SETTINGS.format;
 
   const maxWords =
@@ -138,6 +219,7 @@ export function normalizeSettings(raw: unknown, defaults: Settings = DEFAULT_SET
     // Dropped for engines that take none, so it is never sent where it doesn't belong.
     apiKey: typeof input.apiKey === "string" && acceptsApiKey(engine) ? input.apiKey.trim() : "",
     format,
+    presets,
     maxWords,
     autoSummarize: input.autoSummarize === true,
   };

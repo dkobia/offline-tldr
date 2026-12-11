@@ -10,7 +10,7 @@ import { loadHtml } from "offline-evals/dom";
 import { extractArticle, planAnswer } from "../../packages/core/src/index";
 import type { Settings } from "../../packages/shared/src/index";
 import { createEngineClient } from "../../packages/extension/background/engines/index";
-import { DEFAULT_SETTINGS } from "../../packages/extension/lib/settings";
+import { DEFAULT_SETTINGS, resolveFormat } from "../../packages/extension/lib/settings";
 import { chatCases, type ChatExpected, type ChatInput } from "../cases/chat";
 import {
   gradeAnswerLanguage,
@@ -70,7 +70,7 @@ export default defineSuite<ChatInput, ChatOutput, ChatExpected>({
     });
     let answer = "";
     for await (const chunk of engine.summarize(
-      { article: { ...article, text: plan.text }, format: settings.format, maxWords: settings.maxWords, maxOutputTokens: plan.outputTokens, pass: plan.pass },
+      { article: { ...article, text: plan.text }, format: resolveFormat(settings).format, maxWords: settings.maxWords, maxOutputTokens: plan.outputTokens, pass: plan.pass },
       signal,
     )) {
       answer += chunk;

@@ -21,6 +21,7 @@ import {
   type GetActivePageResponse,
   type GetPageUrlResponse,
   type GetSettingsResponse,
+  type SettingsChangedNotice,
   type GetTabStateResponse,
   type ProbeEngineResponse,
   type Settings,
@@ -30,7 +31,7 @@ import {
   type SummarizePortEvent,
   type TabSummaryState,
 } from "@offline-tldr/shared";
-import { defaultSettings, normalizeSettings } from "../lib/settings";
+import { defaultSettings, normalizeSettings, resolveFormat } from "../lib/settings";
 import { EngineError, type EngineClient } from "./engines";
 
 const SETTINGS_KEY = "settings";
@@ -95,10 +96,22 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
     switch (request?.type) {
       case "get-settings":
         return loadSettings().then((settings): GetSettingsResponse => ({ settings }));
-      case "save-settings": {
-        const settings = normalizeSettings(request.settings, defaults);
-        return platform.setSetting(SETTINGS_KEY, settings).then((): GetSettingsResponse => ({ settings }));
-      }
+      case "save-settings":
+        return writeSettings(async () => normalizeSettings(request.settings, defaults));
+      case "update-settings":
+        return writeSettings(async () => {
+          const stored = await loadSettings();
+          const when = typeof request.when === "object" && request.when !== null ? request.when : {};
+          if (
+            (when.engine !== undefined && when.engine !== stored.engine) ||
+            (when.endpoint !== undefined && when.endpoint !== stored.endpoint) ||
+            (when.model !== undefined && when.model !== stored.model)
+          ) {
+            return null;
+          }
+          const changes = typeof request.changes === "object" && request.changes !== null ? request.changes : {};
+          return normalizeSettings({ ...stored, ...changes }, defaults);
+        });
       case "probe-engine":
         return probeEngine(normalizeSettings(request.settings, defaults));
       case "get-active-page":
@@ -303,6 +316,28 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
 
   // ---- Settings and probing ---------------------------------------------------------
 
+  /**
+   * Settings writes run one at a time, so an update reads what the write
+   * before it stored (two panels changing different fields both land).
+   */
+  let settingsWrites: Promise<unknown> = Promise.resolve();
+  function writeSettings(next: () => Promise<Settings | null>): Promise<GetSettingsResponse> {
+    const write = settingsWrites.then(async (): Promise<GetSettingsResponse> => {
+      const settings = await next();
+      if (settings === null) {
+        // Nothing to write (a conditional update whose condition no longer holds): answer with what is stored.
+        return { settings: await loadSettings() };
+      }
+      await platform.setSetting(SETTINGS_KEY, settings);
+      const notice: SettingsChangedNotice = { type: "settings-changed" };
+      // No open panel means no receiver, which rejects; that is fine.
+      void platform.sendMessage(notice).catch(() => {});
+      return { settings };
+    });
+    settingsWrites = write.catch(() => {});
+    return write;
+  }
+
   async function loadSettings(): Promise<Settings> {
     return normalizeSettings(await platform.getSetting<unknown>(SETTINGS_KEY, undefined), defaults);
   }
@@ -484,7 +519,15 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
       if (signal.aborted) {
         return;
       }
-      const plan = planSummary({ text: article.text, contextTokens, maxWords: settings.maxWords, reasoning: engine.reasoning });
+      // A preset is a custom summary with the preset's instructions; a built-in format sends none.
+      const style = resolveFormat(settings);
+      const plan = planSummary({
+        text: article.text,
+        contextTokens,
+        maxWords: settings.maxWords,
+        reasoning: engine.reasoning,
+        ...(style.instructions === undefined ? {} : { instructions: style.instructions }),
+      });
       write((entry) => {
         entry.truncated = plan.truncated;
       });
@@ -494,7 +537,7 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
         engine,
         {
           article,
-          format: settings.format,
+          ...style,
           maxWords: settings.maxWords,
           plan,
           onProgress: (progress) => {
@@ -645,7 +688,8 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
       const stream = engine.summarize(
         {
           article: { ...article, text: plan.text },
-          format: settings.format,
+          // The answer pass ignores the format (and a preset's instructions).
+          format: resolveFormat(settings).format,
           maxWords: settings.maxWords,
           maxOutputTokens: plan.outputTokens,
           pass: plan.pass,

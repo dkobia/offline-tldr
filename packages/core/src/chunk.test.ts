@@ -30,6 +30,15 @@ describe("fitToBudget", () => {
   });
 });
 
+describe("fitToBudget with no room", () => {
+  it("keeps nothing for a budget of zero or less", () => {
+    const block = "one long block without paragraph breaks ".repeat(20);
+    expect(fitToBudget(block, 0).text).toBe("");
+    // A negative budget must not count from the end (slice(0, -40) keeps nearly all of it).
+    expect(fitToBudget(block, -40).text).toBe("");
+  });
+});
+
 describe("outputTokenCap", () => {
   it("adds flat thinking headroom to the words-to-tokens estimate", () => {
     expect(outputTokenCap(150)).toBe(150 * 4 + 4096);

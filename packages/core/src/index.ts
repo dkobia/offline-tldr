@@ -18,11 +18,22 @@ export interface ExtractedArticle {
   lang?: string;
 }
 
-export type SummaryFormat = "bullets" | "executive" | "one-liner";
+/**
+ * How the summary is written: one of the three built-in formats, or
+ * "custom", which follows the reader's own instructions (a preset) inside the
+ * same guardrails: the word cap, the article only, the article's language.
+ */
+export type SummaryFormat = "bullets" | "executive" | "one-liner" | "custom";
 
 export interface SummaryRequest {
   article: ExtractedArticle;
   format: SummaryFormat;
+  /**
+   * The reader's instructions for a "custom" summary: the user's own text,
+   * trusted (unlike the article). Required when the format is "custom";
+   * ignored otherwise, and by notes, condensing, and answer passes.
+   */
+  instructions?: string;
   /** Soft cap on output length, in words. */
   maxWords: number;
   /**
@@ -94,7 +105,7 @@ export {
   type BudgetInput,
   type FittedText,
 } from "./chunk";
-export { buildPrompt, type PromptParts } from "./prompt";
+export { buildPrompt, readerInstructionsSection, MAX_PRESETS, MAX_PRESET_NAME, MAX_PRESET_INSTRUCTIONS, type PromptParts } from "./prompt";
 export {
   planSummary,
   runSummary,

@@ -108,7 +108,8 @@ function fitOnBoundary(text: string, maxChars: number, separator: string): Fitte
 
   // A single block larger than the whole budget: hard-cut it.
   if (kept.length === 0) {
-    return { text: text.slice(0, maxChars), truncated: true };
+    // slice(0, negative) would count from the end and keep nearly everything.
+    return { text: text.slice(0, Math.max(0, maxChars)), truncated: true };
   }
   return { text: kept.join(separator), truncated: true };
 }
