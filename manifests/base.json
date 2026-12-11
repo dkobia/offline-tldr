@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "Offline TL;DR",
-  "version": "0.4.0",
-  "description": "Summarize web pages entirely on your device. On-device models only (Chrome built-in, Ollama, LM Studio). No cloud, no telemetry.",
+  "name": "Offline TL;DR - Private AI Summarizer",
+  "short_name": "Offline TL;DR",
+  "version": "0.5.0",
+  "description": "AI summarizer that runs on your device. Summarize web pages, PDFs and YouTube videos and chat with them. No cloud, no telemetry.",
   "permissions": ["storage", "activeTab", "scripting", "contextMenus"],
   "host_permissions": [
     "http://localhost/*",

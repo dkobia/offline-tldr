@@ -78,6 +78,7 @@
     - TypeScript strict mode and ESM; no `any`, non-null assertions, or casts that hide a real gap in a type.
     - Dependencies stay minimal, and any new one is justified in the spec.
     - Naming: "Offline TL;DR" in prose and UI, `offline-tldr` everywhere else, never mixed.
+      The manifest's `name` is the store name ("Offline TL;DR - Private AI Summarizer") and its `short_name` is "Offline TL;DR"; no other surface uses the longer name.
 
 6. **Panel and tab state**
     - Panel logic that decides what to show lives in pure, DOM-free, unit-tested modules (`status-view.ts`, `auto.ts`, `auto-sites-view.ts`, `shortcut-view.ts`, `empty-card.ts`, `tab-stream.ts`, `chat-view.ts`, `presets-view.ts`, `selection-view.ts`, `run-error-view.ts`, `summary-export.ts`, `summary-meta-view.ts`, `extracted-view.ts`, `copy-button.ts`, `markdown.ts`); `main.ts` only renders and wires.

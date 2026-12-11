@@ -7,6 +7,7 @@ Summarization runs against an on-device model: the browser's built-in model on C
 No page content, no browsing context, and no telemetry ever leaves the device.
 
 Naming: "Offline TL;DR" in prose and UI, `offline-tldr` everywhere else (repo, packages, filenames).
+The manifest's `name` is the store name, "Offline TL;DR - Private AI Summarizer" (the store weighs the name most in search), and its `short_name` keeps "Offline TL;DR" where the browser has little room.
 Never mix forms.
 
 ## Layout
