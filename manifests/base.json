@@ -25,6 +25,16 @@
       "128": "icons/icon-128.png"
     }
   },
+  "commands": {
+    "summarize-page": {
+      "suggested_key": {
+        "default": "Alt+Shift+S",
+        "mac": "MacCtrl+Shift+S",
+        "chromeos": "Alt+Shift+U"
+      },
+      "description": "Summarize the current page"
+    }
+  },
   "content_scripts": [
     {
       "matches": ["<all_urls>"],

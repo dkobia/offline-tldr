@@ -1,4 +1,4 @@
-import type { ActiveTab, ContextMenuClick, ContextMenuItem, MessageHandler, Platform, PlatformPort } from "./types";
+import type { ActiveTab, CommandInvocation, ContextMenuClick, ContextMenuItem, MessageHandler, Platform, PlatformPort } from "./types";
 
 function wrapPort(port: browser.runtime.Port): PlatformPort {
   return {
@@ -129,8 +129,21 @@ export const platform: Platform = {
   },
 
   openPanel(): void {
-    // The popup opens over the window the click was in; called before any
-    // await, so the click still counts as the user's action.
+    // The popup opens over the focused window, the one the click or the
+    // shortcut was in; called before any await, so it still counts as the
+    // user's action (Firefox before 149 refuses it otherwise).
     browser.action.openPopup().catch(() => {});
+  },
+
+  onCommand(listener: (invocation: CommandInvocation) => void): void {
+    // Firefox passes the tab from 126 on; before that the background asks for the active tab after opening the popup.
+    browser.commands.onCommand.addListener((name: string, tab?: browser.tabs.Tab) => {
+      listener({ name, tabId: tab?.id, windowId: tab?.windowId });
+    });
+  },
+
+  async commandShortcut(name: string): Promise<string> {
+    const commands = await browser.commands.getAll();
+    return commands.find((command) => command.name === name)?.shortcut ?? "";
   },
 };

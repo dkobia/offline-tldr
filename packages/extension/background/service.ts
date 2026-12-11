@@ -44,9 +44,10 @@ import {
   type SummarizePortEvent,
   type TabSummaryState,
 } from "@offline-tldr/shared";
-import { defaultSettings, normalizeSettings, resolveFormat, resolveLanguage } from "../lib/settings";
+import { autoSiteRule, defaultSettings, editAutoSites, normalizeSettings, resolveFormat, resolveLanguage } from "../lib/settings";
 import { EngineError, type EngineClient } from "./engines";
 import { MENU_ITEMS, menuAction, type SelectionSource } from "./context-menu";
+import { commandAction } from "./commands";
 import { articleFrom, type ArticleOutcome, type LocalFiles } from "./media";
 
 const SETTINGS_KEY = "settings";
@@ -63,7 +64,7 @@ interface RunRequest {
   selection?: SelectionSource;
   /** The selection, read and long enough, before the run took the slot (startRun sets it). */
   selected?: ExtractedArticle;
-  /** The page's URL, when startRun already asked for it with the selection. */
+  /** The page's URL, when startRun already asked for it (with the selection, or to check an auto run's site). */
   url?: string;
 }
 
@@ -162,15 +163,68 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
   platform.createContextMenus(MENU_ITEMS).catch((error: unknown) => console.error("[offline-tldr] context menu setup failed", error));
   platform.onContextMenuClick((click) => {
     const action = menuAction(click);
-    if (!action) {
+    if (action) {
+      openPanelAndRun(action.tabId, action.windowId, action.selection ? { auto: false, selection: action.selection } : { auto: false });
+    }
+  });
+  // The keyboard shortcut is the menu's "Summarize page" without the menu:
+  // a run the reader asked for, so a video's transcript or a PDF may be read.
+  platform.onCommand((invocation) => {
+    const action = commandAction(invocation);
+    if (action) {
+      openPanelAndRun(action.tabId, action.windowId, { auto: false });
+    }
+  });
+
+  /**
+   * A run the reader asked for outside the panel: a menu click or the
+   * shortcut. The panel opens first, before any await: the browser lets it
+   * open only while the gesture lasts. Failing to open it is fine; the run
+   * goes on and shows when the panel is opened. Without a tab (a shortcut
+   * on a Firefox that does not say), the run is of the active tab.
+   */
+  function openPanelAndRun(tabId: number | undefined, windowId: number | undefined, run: RunRequest): void {
+    platform.openPanel(tabId, windowId);
+    if (tabId !== undefined) {
+      void startPageRun(tabId, run);
       return;
     }
-    // First, before any await: the browser lets the panel open only while
-    // the click's user gesture lasts. Failing to open it is fine; the run
-    // goes on and shows when the panel is opened.
-    platform.openPanel(action.tabId, action.windowId);
-    void startRun(action.tabId, action.selection ? { auto: false, selection: action.selection } : { auto: false });
-  });
+    void platform.getActiveTab().then(
+      (tab) => (tab === undefined ? undefined : startPageRun(tab.id, run)),
+      () => {},
+    );
+  }
+
+  /** Whether the reader's own summary of the page is running on the tab (not auto mode's, nor a selection's). */
+  function readerPageRunOn(tabId: number): boolean {
+    const state = tabStates.get(tabId);
+    return activeRun?.tabId === tabId && activeRun.kind === "summary" && !activeRun.auto && state?.status.kind === "running" && state.source !== "selection";
+  }
+
+  /**
+   * A menu click or shortcut press: summarizes the page, unless the reader's
+   * own summary of this same page is already running on the tab (a second
+   * press), which goes on instead of starting over and losing what it has
+   * written. A press on another tab or page starts a new run as always; a
+   * selection is always read anew.
+   */
+  async function startPageRun(tabId: number, run: RunRequest): Promise<void> {
+    // A run is going only once the stored states are back, so this needs no wait for them; anything else starts as it always did.
+    if (run.selection || !readerPageRunOn(tabId)) {
+      return startRun(tabId, run);
+    }
+    let url: string | undefined;
+    try {
+      url = ((await askTab(tabId, { type: "get-page-url" })) as GetPageUrlResponse).url;
+    } catch {
+      url = undefined;
+    }
+    const state = tabStates.get(tabId);
+    if (url !== undefined && state !== undefined && readerPageRunOn(tabId) && urlKey(state.url) === urlKey(url)) {
+      return;
+    }
+    await startRun(tabId, run);
+  }
 
   platform.onMessage((message) => {
     const request = message as BackgroundRequest;
@@ -189,7 +243,11 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
             return null;
           }
           const changes = typeof request.changes === "object" && request.changes !== null ? request.changes : {};
-          return normalizeSettings({ ...stored, ...changes }, defaults);
+          // The auto sites change only by an edit made over the stored list,
+          // never by a panel's copy of the whole list, which may predate
+          // another window's change.
+          const autoSites = request.autoSites === undefined ? stored.autoSites : editAutoSites(stored.autoSites, request.autoSites);
+          return normalizeSettings({ ...stored, ...changes, autoSites }, defaults);
         });
       case "probe-engine":
         return probeEngine(normalizeSettings(request.settings, defaults));
@@ -587,6 +645,32 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
     }
     if (!run.auto) {
       selectionNotices.delete(tabId);
+    }
+    if (run.auto) {
+      // The reader's site rules, checked again here against the settings as
+      // stored: the panel that asked may hold a copy from before another
+      // window's panel changed them. A page they rule out keeps what it has;
+      // a page with no site (file://) is the panel's to rule on, as before.
+      let url: string | undefined;
+      try {
+        url = ((await askTab(tabId, { type: "get-page-url" })) as GetPageUrlResponse).url;
+      } catch {
+        url = undefined;
+      }
+      if (url !== undefined) {
+        // A site edit already sent (the quick switch, then the auto run it
+        // lets start) is stored before the rules are read.
+        await settingsWrites;
+        if (autoSiteRule((await loadSettings()).autoSites, url)?.allowed === false) {
+          // The panel gets the tab's entry back. A summary running on the tab
+          // (the reader's, perhaps still starting on this very page) settles
+          // the entry itself: it is neither read against this page nor dropped.
+          const running = activeRun?.tabId === tabId && activeRun.kind === "summary";
+          resync(tabId, running ? (tabStates.get(tabId) ?? null) : await readTabState(tabId, url));
+          return;
+        }
+        run = { ...run, url };
+      }
     }
     if (run.selection) {
       // Read now, at the reader's request, and not before; read before

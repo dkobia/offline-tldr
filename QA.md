@@ -26,7 +26,7 @@
     - Zero telemetry: no analytics, no error reporting services, no update pings.
     - A reader's selection is read only when the reader asks for its summary (the right-click menu or the panel's button), never from a password field (nor the menu's own copy of the text when the page refused to read it); until then the content script reports only the selection's length, never its text.
       `contextMenus` is the only permission the menu needs, and its items read nothing until clicked.
-    - A YouTube video or a PDF is fetched only on the reader's click (Summarize, the menu's "Summarize page", or a question), never in auto mode, and only from the page's own origin: the caption track at `/api/timedtext` (and the current video's watch page when the page's player data is stale), or the tab's own PDF address.
+    - A YouTube video or a PDF is fetched only on the reader's click (Summarize, the menu's "Summarize page", the keyboard shortcut, or a question), never in auto mode, and only from the page's own origin: the caption track at `/api/timedtext` (and the current video's watch page when the page's player data is stale), or the tab's own PDF address.
       Every one of those fetches asks for `mode: "same-origin"`, so a redirect to another host fails before reaching it.
       A PDF open from `file://` is the one exception: a web page's content script may not fetch it, so the content script only reports its address, and the background loads exactly that address (a `file:` URL, the run's own page) with the same streamed 25 MB cap; it names "Allow access to file URLs" only when that load failed and `Platform.fileSchemeAccess()` says the switch is off.
       The transcript panel is found by its segments in whichever engagement panel is open (`ENGAGEMENT_PANEL_VISIBILITY_EXPANDED`, every enclosing panel too), never by its target-id, which YouTube has moved; it is read only when its lines were filled while the reader was on this video (`content/transcript-owner.ts`), and a panel that may be another video's gets the reload message, never a summary.
@@ -75,9 +75,12 @@
     - Naming: "Offline TL;DR" in prose and UI, `offline-tldr` everywhere else, never mixed.
 
 6. **Panel and tab state**
-    - Panel logic that decides what to show lives in pure, DOM-free, unit-tested modules (`status-view.ts`, `auto.ts`, `tab-stream.ts`, `chat-view.ts`, `presets-view.ts`, `selection-view.ts`, `run-error-view.ts`, `markdown.ts`); `main.ts` only renders and wires.
+    - Panel logic that decides what to show lives in pure, DOM-free, unit-tested modules (`status-view.ts`, `auto.ts`, `auto-sites-view.ts`, `shortcut-view.ts`, `empty-card.ts`, `tab-stream.ts`, `chat-view.ts`, `presets-view.ts`, `selection-view.ts`, `run-error-view.ts`, `markdown.ts`); `main.ts` only renders and wires.
     - A selection summary goes through the same run slot, persistence, restore, and thread as a page summary: Summarize still summarizes the page, a stopped re-summarize puts the previous entry back whichever source either has, auto mode never replaces a run or an entry the reader asked for on the same page, and a selection too short to summarize leaves a running summary running and the tab's summary and thread as they were, tells a panel that opens later why, and keeps auto mode off that page until the reader runs.
-    - A menu click opens the panel synchronously in the click handler, before any await, and the run goes on when the panel cannot open.
+    - A menu click or the keyboard shortcut opens the panel synchronously in its handler, before any await, and the run goes on when the panel cannot open; the shortcut is a reader's run of the page (the menu's path), on the tab it was pressed in or, where the browser does not say, the active tab.
+    - Auto mode runs only where the site rules allow (`autoAllowedOn`), checked in the panel and again in the background against the stored rules, after any queued settings write; the reader's own runs ignore them, and refusing an auto run never drops a tab's entry while a summary runs there.
+      Each mode keeps its own list; switching modes never reads one mode's list under the other.
+      The lists change only by an edit applied over the stored lists (`update-settings` with `autoSites`), never through Save or a panel's copy of them, and a rule never names a public suffix (`PUBLIC_SUFFIXES`).
     - A summary is tied to the tab and page it came from: a tab switch, navigation, or a closed tab during a run must not show one page's summary under another, and auto-summarize triggers coalesce instead of racing.
     - Ports, listeners, timers, and abort controllers are released when a run ends, the panel closes, or a tab closes.
     - The change holds to `DESIGN.md`: the family tokens rather than raw colors, Space Grotesk and JetBrains Mono bundled as woff2, a 4/8 rhythm, hairline borders, a 10px card radius, color for state only, solid ink only for the primary action, and one expressive element (the logo's page lines).
@@ -128,7 +131,10 @@
 - Model Markdown rendered through `innerHTML` without sanitizing.
 - Chrome and Firefox diverging outside `platform/`, or Firefox breaking because it has no built-in model.
 - Debug logging left in.
-- `Platform.openPanel` called after an await in a menu click handler, so the browser drops the user gesture.
+- `Platform.openPanel` called after an await in a menu click or shortcut handler, so the browser drops the user gesture.
+- An auto run on a site the reader's rules rule out, or the site lists written from a panel's copy of them (Save, or a whole `autoSites` change) instead of an edit over the stored lists.
+- One site list read under both modes, a rule that widens to a public suffix (`www.gov.uk` stripped to `gov.uk`) or a whole top-level domain typed alone (`com`), or the paused note painted over a quiet run error's own line.
+- A site shown in punycode, or stored or matched in Unicode; a second shortcut press throwing away the run it started on the same page.
 - A selection's text sent before the reader asked for its summary, or in a `selection-changed` notice.
 - A video's captions or a PDF fetched in auto mode, from another origin, or again for a question when the run's text is still held.
 - A PDF parsed in the web page, or player data evaluated rather than parsed.

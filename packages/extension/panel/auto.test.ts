@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ActivePage } from "@offline-tldr/shared";
-import { autoRunKey, createAutoRun, type AutoRunDeps } from "./auto";
+import { LOADING_LOOKS, LOADING_LOOK_MS, autoRunKey, createAutoRun, type AutoRunDeps } from "./auto";
 
 describe("autoRunKey", () => {
   it("keys a loaded http(s) page by tab and URL", () => {
@@ -55,7 +55,13 @@ function makeDeps() {
     stateChecks: 0,
     /** URLs the background already has an entry for. */
     settled: new Set<string>(),
+    /** URLs the reader's site rules rule out. */
+    blocked: new Set<string>(),
+    /** Held open, so a test can change things while the state lookup is pending. */
+    stateGate: null as Promise<void> | null,
     pages: [] as (ActivePage | null | Promise<ActivePage | null>)[],
+    /** Pauses the controller asked for, run by the test. */
+    timers: [] as { callback: () => void; ms: number }[],
   };
   const deps: AutoRunDeps = {
     enabled: () => state.enabled,
@@ -63,12 +69,17 @@ function makeDeps() {
       state.lookups += 1;
       return Promise.resolve(state.pages.shift() ?? null);
     },
-    hasState: (checked) => {
+    allowedOn: (checked) => !state.blocked.has(checked.url),
+    hasState: async (checked) => {
       state.stateChecks += 1;
-      return Promise.resolve(state.settled.has(checked.url));
+      await state.stateGate;
+      return state.settled.has(checked.url);
     },
     start: (started) => {
       state.started.push(started);
+    },
+    later: (callback, ms) => {
+      state.timers.push({ callback, ms });
     },
   };
   return { deps, state };
@@ -183,6 +194,51 @@ describe("createAutoRun", () => {
     expect(state.started).toEqual([page(2), page(1)]);
   });
 
+  it("leaves a page the site rules rule out alone, without asking the background about it", async () => {
+    const { deps, state } = makeDeps();
+    const auto = createAutoRun(deps);
+    state.blocked.add(page(1, "/inbox").url);
+    state.pages = [page(1, "/inbox"), page(1, "/article")];
+    auto.trigger();
+    await flush();
+    expect(state.started).toEqual([]);
+    expect(state.stateChecks).toBe(0);
+    // The next page the rules allow still runs.
+    auto.trigger();
+    await flush();
+    expect(state.started).toEqual([page(1, "/article")]);
+  });
+
+  it("summarizes a ruled-out page once its site is turned back on", async () => {
+    const { deps, state } = makeDeps();
+    const auto = createAutoRun(deps);
+    state.blocked.add(page(1).url);
+    state.pages = [page(1), page(1)];
+    auto.trigger();
+    await flush();
+    expect(state.started).toEqual([]);
+    // The page was not remembered as handled: the quick switch turning it on triggers a run.
+    state.blocked.clear();
+    auto.trigger();
+    await flush();
+    expect(state.started).toEqual([page(1)]);
+  });
+
+  it("does not start a run when the site rules rule the page out during the state lookup", async () => {
+    const { deps, state } = makeDeps();
+    const auto = createAutoRun(deps);
+    let open!: () => void;
+    state.stateGate = new Promise((resolve) => (open = resolve));
+    state.pages = [page(1)];
+    auto.trigger();
+    await flush();
+    expect(state.stateChecks).toBe(1);
+    state.blocked.add(page(1).url);
+    open();
+    await flush();
+    expect(state.started).toEqual([]);
+  });
+
   it("does nothing while disabled", async () => {
     const { deps, state } = makeDeps();
     state.enabled = false;
@@ -205,5 +261,96 @@ describe("createAutoRun", () => {
     release(page(1));
     await flush();
     expect(state.started).toEqual([]);
+  });
+
+  describe("a page still loading", () => {
+    const loading = (tabId: number, path = "/"): ActivePage => ({ ...page(tabId, path), complete: false });
+
+    /** Runs the pause the controller asked for, as the panel's setTimeout would. */
+    async function elapse(state: ReturnType<typeof makeDeps>["state"]): Promise<void> {
+      const timer = state.timers.shift();
+      expect(timer?.ms).toBe(LOADING_LOOK_MS);
+      timer?.callback();
+      await flush();
+    }
+
+    it("is looked at again and summarized once loaded, with no further tab event", async () => {
+      // Chrome's PDF viewer: the tab's "complete" event, then the tab reports
+      // loading for a moment, then complete again without a second event.
+      const { deps, state } = makeDeps();
+      const auto = createAutoRun(deps);
+      state.pages = [loading(1, "/plan.pdf"), page(1, "/plan.pdf")];
+      auto.trigger();
+      await flush();
+      expect(state.started).toEqual([]);
+      expect(state.stateChecks).toBe(0);
+      await elapse(state);
+      expect(state.started).toEqual([page(1, "/plan.pdf")]);
+      expect(state.timers).toEqual([]);
+    });
+
+    it("stops looking after LOADING_LOOKS, leaving a slow page to its own load event", async () => {
+      const { deps, state } = makeDeps();
+      const auto = createAutoRun(deps);
+      state.pages = Array.from({ length: LOADING_LOOKS + 1 }, () => loading(1));
+      auto.trigger();
+      await flush();
+      for (let look = 0; look < LOADING_LOOKS; look += 1) {
+        await elapse(state);
+      }
+      expect(state.lookups).toBe(LOADING_LOOKS + 1);
+      expect(state.timers).toEqual([]);
+      // The load's own event still summarizes it.
+      state.pages = [page(1)];
+      auto.trigger();
+      await flush();
+      expect(state.started).toEqual([page(1)]);
+    });
+
+    it("keeps one look waiting however many triggers arrive", async () => {
+      const { deps, state } = makeDeps();
+      const auto = createAutoRun(deps);
+      state.pages = [loading(1), loading(1), loading(1)];
+      auto.trigger();
+      await flush();
+      auto.trigger();
+      await flush();
+      auto.trigger();
+      await flush();
+      expect(state.timers).toHaveLength(1);
+    });
+
+    it("counts its looks again for another page", async () => {
+      const { deps, state } = makeDeps();
+      const auto = createAutoRun(deps);
+      state.pages = [...Array.from({ length: LOADING_LOOKS + 1 }, () => loading(1, "/a")), loading(1, "/b")];
+      auto.trigger();
+      await flush();
+      for (let look = 0; look < LOADING_LOOKS; look += 1) {
+        await elapse(state);
+      }
+      expect(state.timers).toEqual([]);
+      auto.trigger();
+      await flush();
+      expect(state.timers).toHaveLength(1);
+    });
+
+    it("is not looked at again when auto mode would leave it alone", async () => {
+      const { deps, state } = makeDeps();
+      const auto = createAutoRun(deps);
+      state.blocked.add(page(1, "/ruled-out").url);
+      state.pages = [loading(1, "/ruled-out"), { tabId: 2, url: "about:blank", complete: false }];
+      auto.trigger();
+      await flush();
+      expect(state.timers).toEqual([]);
+      // Already summarized here: a reload still loading is not a new page.
+      state.pages = [page(3, "/done"), loading(3, "/done")];
+      auto.trigger();
+      await flush();
+      auto.trigger();
+      await flush();
+      expect(state.started).toEqual([page(3, "/done")]);
+      expect(state.timers).toEqual([]);
+    });
   });
 });

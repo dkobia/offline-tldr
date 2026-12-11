@@ -34,6 +34,8 @@ export interface Settings {
   maxWords: number;
   /** Summarize automatically while the panel is open and the active page changes. */
   autoSummarize: boolean;
+  /** Which sites auto mode runs on; the reader's buttons, menu, and shortcut ignore it. */
+  autoSites: AutoSites;
   /**
    * The language summaries are written in: a code from core's
    * SUMMARY_LANGUAGES, or "" for the article's own (the default). Answers to
@@ -41,6 +43,38 @@ export interface Settings {
    */
   summaryLanguage: string;
 }
+
+/** Whether auto mode runs on every site but the `except` list, or only on the `only` list. */
+export type AutoSitesMode = "except" | "only";
+
+/**
+ * The sites auto mode runs on. A site is a lowercase host without `www.`
+ * and covers its subdomains (`example.com` covers `mail.example.com`). Each
+ * mode keeps its own list, so switching modes never turns the sites a reader
+ * kept auto mode off into the only ones it runs on. The default, every site
+ * except none, is auto mode as it always was.
+ */
+export interface AutoSites {
+  mode: AutoSitesMode;
+  /** Sites auto mode leaves alone in `except` mode: normalized hosts, sorted, without duplicates. */
+  except: string[];
+  /** The only sites auto mode runs on in `only` mode, kept the same way. */
+  only: string[];
+}
+
+/**
+ * One change to the auto sites, applied by the background over the lists as
+ * stored, so a panel never writes back its own (possibly older) copy of them.
+ * `add` and `remove` name the list they change (the one the panel shows).
+ * `allow` turns auto mode on or off for a page's host under the stored mode:
+ * it removes every rule on that mode's list that covers the host, or adds
+ * the host's site to it.
+ */
+export type AutoSitesEdit =
+  | { kind: "mode"; mode: AutoSitesMode }
+  | { kind: "add"; list: AutoSitesMode; site: string }
+  | { kind: "remove"; list: AutoSitesMode; site: string }
+  | { kind: "allow"; host: string; allow: boolean };
 
 /** The formats the extension writes on its own, without a reader's instructions. */
 export type BuiltInFormat = Exclude<SummaryFormat, "custom">;
@@ -97,7 +131,10 @@ export type BackgroundRequest =
    */
   | {
       type: "update-settings";
+      /** Every field but `autoSites`, which changes only through `autoSites` below. */
       changes: Partial<Settings>;
+      /** A change to the auto sites, made over the stored list. */
+      autoSites?: AutoSitesEdit;
       /** Applied only while the stored settings still have these values (a model picked for an engine another panel has since replaced, or once a model was chosen, is dropped). */
       when?: Partial<Pick<Settings, "engine" | "endpoint" | "model">>;
     }

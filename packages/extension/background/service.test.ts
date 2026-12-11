@@ -8,7 +8,17 @@ import type {
   SummarizePortEvent,
   TabSummaryState,
 } from "@offline-tldr/shared";
-import type { ActiveTab, BuiltInModel, ContextMenuClick, ContextMenuItem, MessageHandler, PdfReader, Platform, PlatformPort } from "../platform/types";
+import type {
+  ActiveTab,
+  BuiltInModel,
+  CommandInvocation,
+  ContextMenuClick,
+  ContextMenuItem,
+  MessageHandler,
+  PdfReader,
+  Platform,
+  PlatformPort,
+} from "../platform/types";
 import { DEFAULT_SETTINGS } from "../lib/settings";
 import type { EngineClient } from "./engines";
 import { EngineError } from "./engines";
@@ -63,9 +73,11 @@ interface FakePlatformOptions {
   /** The browser's built-in model, when this fake browser has one; the fake engine still answers the calls. */
   builtInModel?: BuiltInModel;
   /** Answers tab messages by content instead of from the queue (an Error rejects). */
-  respond?: (message: { type?: string }, frameId: number | undefined) => unknown;
+  respond?: (message: { type?: string }, frameId: number | undefined, tabId: number) => unknown;
   /** The browser's PDF reader, when this fake browser has one. */
   pdfReader?: PdfReader;
+  /** Holds each settings write open until it resolves (simulates slow storage.local). */
+  settingWriteGate?: () => Promise<void>;
 }
 
 class FakePlatform implements Platform {
@@ -82,9 +94,13 @@ class FakePlatform implements Platform {
   /** Every set of menu items created, in order. */
   readonly menus: ContextMenuItem[][] = [];
   /** Every request to open the panel, in order. */
-  readonly openedPanels: { tabId: number; windowId: number | undefined }[] = [];
+  readonly openedPanels: { tabId: number | undefined; windowId: number | undefined }[] = [];
   private menuListener: ((click: ContextMenuClick) => void) | undefined;
+  private commandListener: ((invocation: CommandInvocation) => void) | undefined;
+  /** How many times the active tab was asked for. */
+  activeTabLookups = 0;
   private readonly respond: FakePlatformOptions["respond"];
+  private readonly settingWriteGate: FakePlatformOptions["settingWriteGate"];
   private messageHandler: MessageHandler | undefined;
   private connectCallback: ((port: PlatformPort) => void) | undefined;
   private tabRemovedListener: ((tabId: number) => void) | undefined;
@@ -102,6 +118,7 @@ class FakePlatform implements Platform {
     this.pdfReader = options.pdfReader;
     this.tabResponses = options.tabResponses ?? [];
     this.respond = options.respond;
+    this.settingWriteGate = options.settingWriteGate;
     this.sessionGateOpen = !options.gateSessionWrites;
     for (const [key, value] of Object.entries(options.session ?? {})) {
       this.session.set(key, value);
@@ -115,6 +132,7 @@ class FakePlatform implements Platform {
     return (this.storage.get(key) as T | undefined) ?? fallback;
   }
   async setSetting<T>(key: string, value: T): Promise<void> {
+    await this.settingWriteGate?.();
     this.storage.set(key, value);
   }
   /** Every storage.session write issued, so a heartbeat is observable. */
@@ -149,7 +167,7 @@ class FakePlatform implements Platform {
     this.tabMessageTargets.push(tabId);
     this.tabMessages.push(message);
     this.tabMessageFrames.push(frameId);
-    const next = this.respond ? this.respond(message as { type?: string }, frameId) : this.tabResponses.shift();
+    const next = this.respond ? this.respond(message as { type?: string }, frameId, tabId) : this.tabResponses.shift();
     if (next instanceof Error) {
       throw next;
     }
@@ -165,6 +183,7 @@ class FakePlatform implements Platform {
     this.connectCallback = callback;
   }
   async getActiveTab(): Promise<ActiveTab | undefined> {
+    this.activeTabLookups += 1;
     return this.activeTabId === undefined ? undefined : { id: this.activeTabId, complete: true };
   }
   onActiveTabChanged(): void {}
@@ -181,8 +200,21 @@ class FakePlatform implements Platform {
   onContextMenuClick(listener: (click: ContextMenuClick) => void): void {
     this.menuListener = listener;
   }
-  openPanel(tabId: number, windowId: number | undefined): void {
+  openPanel(tabId: number | undefined, windowId: number | undefined): void {
     this.openedPanels.push({ tabId, windowId });
+  }
+  onCommand(listener: (invocation: CommandInvocation) => void): void {
+    this.commandListener = listener;
+  }
+  async commandShortcut(): Promise<string> {
+    return "Alt+Shift+S";
+  }
+  /** Simulates a press of one of the extension's shortcuts. */
+  pressShortcut(invocation: Partial<CommandInvocation> & { name: string }): void {
+    if (!this.commandListener) {
+      throw new Error("no command listener registered");
+    }
+    this.commandListener({ tabId: 1, windowId: 7, ...invocation });
   }
   /** Simulates a click on one of the extension's menu items. */
   clickMenu(click: Partial<ContextMenuClick> & { menuItemId: string }): void {
@@ -1986,6 +2018,268 @@ describe("selection summaries and the right-click menu", () => {
   });
 });
 
+describe("auto sites and the keyboard shortcut", () => {
+  const NEWS_URL = "https://news.example/today";
+  const MAIL_URL = "https://mail.example.com/inbox";
+
+  /** Tabs by id, each showing its own page; tab 1 shows PAGE_URL unless told otherwise. */
+  function tabs(urls: Record<number, string> = {}): NonNullable<FakePlatformOptions["respond"]> {
+    return (message, _frameId, tabId) => {
+      switch (message.type) {
+        case "get-page-url":
+          return { url: urls[tabId] ?? PAGE_URL };
+        case "extract-article":
+          return ARTICLE;
+        default:
+          return new Error(`unexpected ${message.type}`);
+      }
+    };
+  }
+
+  function watch(platform: FakePlatform, tabId: number, url: string): FakePort {
+    const port = platform.openPort();
+    port.send({ type: "watch", tabId, url, watchId: 1 });
+    return port;
+  }
+
+  const editSites = (platform: FakePlatform, edit: unknown) => platform.dispatch({ type: "update-settings", changes: {}, autoSites: edit }) as Promise<{ settings: Settings }>;
+
+  it("opens the panel in the press itself, before the page is asked anything, then reads the page as the reader's own run", async () => {
+    const platform = new FakePlatform({ respond: tabs() });
+    const engine = new FakeEngine(["Page summary."]);
+    start(platform, engine);
+    const port = watch(platform, 1, PAGE_URL);
+    platform.pressShortcut({ name: "summarize-page" });
+    // Synchronously, while the press's user gesture lasts.
+    expect(platform.openedPanels).toEqual([{ tabId: 1, windowId: 7 }]);
+    expect(platform.tabMessages).toEqual([]);
+    await waitForSettled(port);
+    // reader: true, as for Summarize and the menu: a video's transcript or a PDF may be read.
+    expect(platform.tabMessages).toEqual([{ type: "get-page-url" }, { type: "extract-article", reader: true }]);
+    expect(platform.persistedStates()["1"]).toMatchObject({ status: { kind: "done" }, markdown: "Page summary.", auto: false });
+  });
+
+  it("summarizes the active tab when the browser does not say which tab, opening the panel first", async () => {
+    const platform = new FakePlatform({ respond: tabs(), activeTabId: 3 });
+    start(platform, new FakeEngine(["Page summary."]));
+    const port = watch(platform, 3, PAGE_URL);
+    platform.pressShortcut({ name: "summarize-page", tabId: undefined, windowId: undefined });
+    expect(platform.openedPanels).toEqual([{ tabId: undefined, windowId: undefined }]);
+    await waitForSettled(port);
+    expect(platform.activeTabLookups).toBe(1);
+    expect(new Set(platform.tabMessageTargets)).toEqual(new Set([3]));
+    expect(platform.persistedStates()["3"]).toMatchObject({ status: { kind: "done" }, auto: false });
+  });
+
+  it("opens the panel and runs nothing when there is no tab to summarize, or the command is not ours", async () => {
+    const platform = new FakePlatform({ respond: tabs(), activeTabId: undefined });
+    start(platform, new FakeEngine(["Page summary."]));
+    platform.pressShortcut({ name: "summarize-page", tabId: undefined, windowId: undefined });
+    platform.pressShortcut({ name: "summarize-page", tabId: -1 });
+    platform.pressShortcut({ name: "something-else" });
+    await waitFor(() => platform.activeTabLookups === 1);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(platform.openedPanels).toEqual([{ tabId: undefined, windowId: undefined }]);
+    expect(platform.tabMessages).toEqual([]);
+  });
+
+  it("summarizes a site auto mode leaves alone: the shortcut, like the menu, is the reader's", async () => {
+    const platform = new FakePlatform({ respond: tabs({ 1: MAIL_URL }) });
+    start(platform, new FakeEngine(["Inbox summary."]));
+    await platform.dispatch({ type: "update-settings", changes: { autoSummarize: true } });
+    await editSites(platform, { kind: "add", list: "except", site: "example.com" });
+    const port = watch(platform, 1, MAIL_URL);
+    platform.pressShortcut({ name: "summarize-page" });
+    await waitForSettled(port);
+    expect(platform.persistedStates()["1"]).toMatchObject({ status: { kind: "done" }, markdown: "Inbox summary." });
+  });
+
+  it("edits the stored site lists, so edits from two panels both land, and each mode keeps its own", async () => {
+    const platform = new FakePlatform();
+    start(platform, new FakeEngine());
+    await Promise.all([
+      editSites(platform, { kind: "add", list: "except", site: "https://www.Example.com/x" }),
+      editSites(platform, { kind: "add", list: "except", site: "news.example" }),
+      editSites(platform, { kind: "add", list: "only", site: "docs.example" }),
+    ]);
+    let { settings } = (await platform.dispatch({ type: "get-settings" })) as { settings: Settings };
+    expect(settings.autoSites).toEqual({ mode: "except", except: ["example.com", "news.example"], only: ["docs.example"] });
+    // A panel's copy of the whole lists, sent as a change, never overwrites them.
+    await platform.dispatch({ type: "update-settings", changes: { ...DEFAULT_SETTINGS, autoSites: { mode: "only", except: [], only: [] } } });
+    ({ settings } = (await platform.dispatch({ type: "get-settings" })) as { settings: Settings });
+    expect(settings.autoSites).toEqual({ mode: "except", except: ["example.com", "news.example"], only: ["docs.example"] });
+    // Switching modes never makes the sites kept off the only ones auto mode runs on.
+    await editSites(platform, { kind: "mode", mode: "only" });
+    await editSites(platform, { kind: "allow", host: "api.docs.example", allow: false });
+    ({ settings } = (await platform.dispatch({ type: "get-settings" })) as { settings: Settings });
+    expect(settings.autoSites).toEqual({ mode: "only", except: ["example.com", "news.example"], only: [] });
+    expect(platform.broadcasts.filter((message) => (message as { type?: string }).type === "settings-changed")).toHaveLength(6);
+  });
+
+  it("refuses an auto run on a site the stored rules rule out, gives the panel the tab back, and leaves another tab's run alone", async () => {
+    const platform = new FakePlatform({ respond: tabs({ 1: MAIL_URL, 2: NEWS_URL }) });
+    const releases: (() => void)[] = [];
+    const gate = () => new Promise<void>((resolve) => releases.push(resolve));
+    const engine = new FakeEngine(["one", "two"], undefined, { state: "ok", models: [] }, gate);
+    start(platform, engine);
+    // Another window's panel ruled the site out; this panel's copy has not caught up.
+    await editSites(platform, { kind: "add", list: "except", site: "example.com" });
+    const other = watch(platform, 2, NEWS_URL);
+    other.send({ type: "start", tabId: 2, auto: false });
+    await waitFor(() => releases.length === 1);
+    const port = watch(platform, 1, MAIL_URL);
+    port.send({ type: "start", tabId: 1, auto: true });
+    await waitFor(() => port.snapshots().length === 2);
+    expect(port.snapshots()).toEqual([null, null]);
+    expect(engine.signal?.aborted).toBe(false);
+    expect(platform.tabMessages.filter((message) => (message as { type?: string }).type === "extract-article")).toHaveLength(1);
+    releases.splice(0).forEach((release) => release());
+    await waitFor(() => releases.length === 1);
+    releases.splice(0).forEach((release) => release());
+    await waitForSettled(other);
+    expect(other.runEvents().at(-1)).toEqual({ type: "done" });
+  });
+
+  it("runs auto mode where the stored rules allow it, asking the page's address once", async () => {
+    const platform = new FakePlatform({ respond: tabs({ 1: NEWS_URL }) });
+    start(platform, new FakeEngine(["News."]));
+    await editSites(platform, { kind: "mode", mode: "only" });
+    await editSites(platform, { kind: "add", list: "only", site: "news.example" });
+    const port = watch(platform, 1, NEWS_URL);
+    port.send({ type: "start", tabId: 1, auto: true });
+    await waitForSettled(port);
+    expect(platform.tabMessages).toEqual([{ type: "get-page-url" }, { type: "extract-article", reader: false }]);
+    expect(platform.persistedStates()["1"]).toMatchObject({ status: { kind: "done" }, auto: true });
+  });
+
+  it("reads the rules for an auto run only once a site edit sent before it is stored", async () => {
+    const releases: (() => void)[] = [];
+    let gated = false;
+    const platform = new FakePlatform({
+      respond: tabs({ 1: MAIL_URL }),
+      settingWriteGate: () => (gated ? new Promise<void>((resolve) => releases.push(resolve)) : Promise.resolve()),
+    });
+    start(platform, new FakeEngine(["Inbox."]));
+    await editSites(platform, { kind: "add", list: "except", site: "example.com" });
+    // The quick switch turns the site back on; its write is slow, and the auto run it lets start comes right behind.
+    gated = true;
+    const edited = editSites(platform, { kind: "allow", host: "mail.example.com", allow: true });
+    const port = watch(platform, 1, MAIL_URL);
+    port.send({ type: "start", tabId: 1, auto: true });
+    await waitFor(() => releases.length === 1);
+    await waitFor(() => platform.tabMessages.length === 1);
+    releases.splice(0).forEach((release) => release());
+    await edited;
+    await waitForSettled(port);
+    expect(platform.persistedStates()["1"]).toMatchObject({ status: { kind: "done" }, markdown: "Inbox.", auto: true });
+  });
+
+  it("lets a second press on the same page go on with the run it started, instead of starting over", async () => {
+    const releases: (() => void)[] = [];
+    let gated = true;
+    const gate = () => (gated ? new Promise<void>((resolve) => releases.push(resolve)) : Promise.resolve());
+    const platform = new FakePlatform({ respond: tabs() });
+    const engine = new FakeEngine(["Part one. ", "Part two."], undefined, { state: "ok", models: [] }, gate);
+    start(platform, engine);
+    const port = watch(platform, 1, PAGE_URL);
+    platform.pressShortcut({ name: "summarize-page" });
+    await waitFor(() => releases.length === 1);
+    // Pressed again, and picked from the menu: the panel opens (or comes forward) each time; the run goes on.
+    platform.pressShortcut({ name: "summarize-page" });
+    platform.clickMenu({ menuItemId: "summarize-page" });
+    await waitFor(() => platform.tabMessages.filter((message) => (message as { type?: string }).type === "get-page-url").length === 3);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(platform.openedPanels).toHaveLength(3);
+    expect(engine.requests).toHaveLength(1);
+    expect(engine.signal?.aborted).toBe(false);
+    gated = false;
+    releases.splice(0).forEach((release) => release());
+    await waitForSettled(port);
+    expect(platform.persistedStates()["1"]).toMatchObject({ status: { kind: "done" }, markdown: "Part one. Part two." });
+    expect(engine.requests).toHaveLength(1);
+  });
+
+  it("starts over when the press is on another page or another tab", async () => {
+    const releases: (() => void)[] = [];
+    const gate = () => new Promise<void>((resolve) => releases.push(resolve));
+    let url = PAGE_URL;
+    const platform = new FakePlatform({
+      respond: (message, _frameId, tabId) => {
+        switch (message.type) {
+          case "get-page-url":
+            return { url: tabId === 2 ? NEWS_URL : url };
+          case "extract-article":
+            return ARTICLE;
+          default:
+            return new Error(`unexpected ${message.type}`);
+        }
+      },
+    });
+    const engine = new FakeEngine(["Part one. ", "Part two."], undefined, { state: "ok", models: [] }, gate);
+    start(platform, engine);
+    watch(platform, 1, PAGE_URL);
+    platform.pressShortcut({ name: "summarize-page" });
+    await waitFor(() => engine.requests.length === 1);
+    // The tab moved on to another page: the press summarizes that one.
+    url = NEWS_URL;
+    platform.pressShortcut({ name: "summarize-page" });
+    await waitFor(() => engine.requests.length === 2);
+    expect(engine.signals[0]?.aborted).toBe(true);
+    // Another tab: a new run there.
+    platform.pressShortcut({ name: "summarize-page", tabId: 2 });
+    await waitFor(() => engine.requests.length === 3);
+    expect(engine.signals[1]?.aborted).toBe(true);
+    releases.splice(0).forEach((release) => release());
+  });
+
+  it("refusing an auto run never drops the tab's entry or stops the reader's run starting on the tab", async () => {
+    const OLD_URL = "https://example.org/earlier";
+    let url = OLD_URL;
+    let releaseAddress: (() => void) | null = null;
+    let holding = false;
+    const platform = new FakePlatform({
+      respond: (message) => {
+        switch (message.type) {
+          case "get-page-url":
+            if (holding) {
+              // The reader's run is still starting: it holds the run slot, and is asking the page's address.
+              holding = false;
+              return new Promise((resolve) => (releaseAddress = () => resolve({ url })));
+            }
+            return { url };
+          case "extract-article":
+            return ARTICLE;
+          default:
+            return new Error(`unexpected ${message.type}`);
+        }
+      },
+    });
+    const engine = new FakeEngine(["Summary."]);
+    start(platform, engine);
+    await editSites(platform, { kind: "add", list: "except", site: "example.com" });
+    // The tab's entry is an earlier page's summary.
+    const port = watch(platform, 1, OLD_URL);
+    port.send({ type: "start", tabId: 1, auto: false });
+    await waitForSettled(port);
+    expect(platform.persistedStates()["1"]).toMatchObject({ url: OLD_URL, status: { kind: "done" } });
+    // The tab moves on to the inbox; the reader presses the shortcut there, and a stale panel's auto start comes while that run starts.
+    url = MAIL_URL;
+    holding = true;
+    platform.pressShortcut({ name: "summarize-page" });
+    await waitFor(() => releaseAddress !== null);
+    const asked = platform.tabMessages.length;
+    port.send({ type: "start", tabId: 1, auto: true });
+    // The auto start asks the page's address, reads the rules, and is refused.
+    await waitFor(() => platform.tabMessages.length === asked + 1);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(engine.signals.filter((signal) => signal?.aborted)).toEqual([]);
+    (releaseAddress as (() => void) | null)?.();
+    await waitFor(() => platform.persistedStates()["1"]?.url === MAIL_URL && platform.persistedStates()["1"]?.status.kind === "done");
+    expect(platform.persistedStates()["1"]).toMatchObject({ auto: false, markdown: "Summary." });
+    expect(engine.signals.filter((signal) => signal?.aborted)).toEqual([]);
+  });
+});
+
 describe("videos and PDFs", () => {
   const PDF_URL = "https://example.org/files/notice.pdf";
   const PDF_CONTENT = {
@@ -2041,6 +2335,10 @@ describe("videos and PDFs", () => {
     expect(stored?.status).toEqual({ kind: "error", code: "needs-click", message: "Click Summarize to read this PDF." });
     // The panel's auto mode asks whether the page is settled before it runs: it is.
     expect(await platform.dispatch({ type: "get-tab-state", tabId: 1, url: PDF_URL })).toMatchObject({ state: { status: { kind: "error", code: "needs-click" } } });
+    // The PDF viewer's later load events watch the same page again: the note comes back with it.
+    port.send({ type: "watch", tabId: 1, url: PDF_URL, watchId: 2 });
+    await waitFor(() => port.snapshots().length === 2);
+    expect(port.snapshots()[1]?.status).toEqual({ kind: "error", code: "needs-click", message: "Click Summarize to read this PDF." });
   });
 
   it("loads a PDF open from this computer itself, on the reader's click, since the page may not", async () => {
@@ -2131,7 +2429,7 @@ describe("videos and PDFs", () => {
     let url = PDF_URL;
     const reader = fakeReader();
     const platform = new FakePlatform({
-      respond: (message, tabId) => (message.type === "get-page-url" ? { url } : pdfTab()(message, tabId)),
+      respond: (message, frameId, tabId) => (message.type === "get-page-url" ? { url } : pdfTab()(message, frameId, tabId)),
       pdfReader: reader,
     });
     start(platform, new FakeEngine(["Ok."]));

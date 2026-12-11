@@ -1,8 +1,19 @@
 import { describe, expect, it } from "vitest";
+import type { AutoSites } from "@offline-tldr/shared";
 import { MAX_PRESET_INSTRUCTIONS, MAX_PRESET_NAME, MAX_PRESETS } from "@offline-tldr/core";
 import {
   DEFAULT_SETTINGS,
+  MAX_AUTO_SITES,
   acceptsApiKey,
+  autoAllowedOn,
+  autoSiteRule,
+  editAutoSites,
+  normalizeAutoSites,
+  normalizeSite,
+  pageHost,
+  siteCovers,
+  siteListFull,
+  PUBLIC_SUFFIXES,
   availableEngines,
   defaultSettings,
   formChanges,
@@ -79,6 +90,7 @@ describe("normalizeSettings", () => {
       presets: [{ id: "p1", name: "Simple", instructions: "Explain it simply." }],
       maxWords: 200,
       autoSummarize: true,
+      autoSites: { mode: "only", except: ["mail.example"], only: ["example.com", "news.example"] },
       summaryLanguage: "zh-Hant",
     };
     expect(normalizeSettings(settings)).toEqual({ ...settings, endpoint: "http://localhost:1234" });
@@ -136,7 +148,7 @@ describe("presets", () => {
 
   it("normalizes settings stored before presets existed", () => {
     const old = { engine: "lmstudio", endpoint: "http://localhost:1234", model: "phi3", apiKey: "", format: "one-liner", maxWords: 120, autoSummarize: false };
-    expect(normalizeSettings(old)).toEqual({ ...old, presets: [], summaryLanguage: "" });
+    expect(normalizeSettings(old)).toEqual({ ...old, presets: [], summaryLanguage: "", autoSites: { mode: "except", except: [], only: [] } });
     expect(normalizeSettings({ format: "executive" })).toMatchObject({ format: "executive", presets: [] });
   });
 
@@ -275,5 +287,184 @@ describe("formChanges", () => {
     const changes = formChanges(settings);
     expect(Object.keys(changes).sort()).toEqual(["apiKey", "endpoint", "engine", "maxWords", "model", "presets"]);
     expect(changes.maxWords).toBe(200);
+  });
+});
+
+describe("auto sites", () => {
+  it("reads a typed site, URL, or host as the bare lowercase host", () => {
+    expect(normalizeSite("Example.com")).toBe("example.com");
+    expect(normalizeSite("  https://www.Example.com:8443/path?q=1#top ")).toBe("example.com");
+    expect(normalizeSite("http://mail.example.com/")).toBe("mail.example.com");
+    expect(normalizeSite("www.example.co.uk/news")).toBe("example.co.uk");
+    expect(normalizeSite("*.example.com")).toBe("example.com");
+    expect(normalizeSite(".example.com")).toBe("example.com");
+    expect(normalizeSite("example.com.")).toBe("example.com");
+    expect(normalizeSite("my_host.example.com")).toBe("my_host.example.com");
+    // An international name as the URL parser spells it, so it matches the page's host.
+    expect(normalizeSite("bücher.example")).toBe("xn--bcher-kva.example");
+  });
+
+  it("keeps localhost and IP addresses as written, and www. when nothing else is left", () => {
+    expect(normalizeSite("localhost:3000")).toBe("localhost");
+    expect(normalizeSite("http://127.0.0.1:8080/x")).toBe("127.0.0.1");
+    expect(normalizeSite("192.168.1.20")).toBe("192.168.1.20");
+    expect(normalizeSite("http://[::1]:8000/")).toBe("[::1]");
+    expect(normalizeSite("www.com")).toBe("www.com");
+    expect(normalizeSite("www")).toBe("www");
+  });
+
+  it("never widens a rule to a public suffix: keeps www. before one, and refuses one typed alone", () => {
+    expect(normalizeSite("www.gov.uk")).toBe("www.gov.uk");
+    expect(normalizeSite("https://www.co.uk/")).toBe("www.co.uk");
+    expect(normalizeSite("www.example.gov.uk")).toBe("example.gov.uk");
+    for (const suffix of ["gov.uk", "co.uk", "*.com.au", "https://co.jp/"]) {
+      expect(normalizeSite(suffix), suffix).toBeNull();
+    }
+    for (const suffix of PUBLIC_SUFFIXES) {
+      expect(suffix.split(".").length, suffix).toBeGreaterThan(1);
+    }
+    // A page on such a host names itself, never the suffix.
+    expect(autoSiteRule({ mode: "except", except: [], only: [] }, "https://www.gov.uk/")?.site).toBe("www.gov.uk");
+  });
+
+  it("rejects what names no web host", () => {
+    for (const input of ["", "   ", "not a site", "exa mple.com", "999.1.1.1", "-example.com", "example..com", "ftp://example.com", "file:///tmp/a.html", "about:blank", "a".repeat(64) + ".com", `${"a.".repeat(127)}com`]) {
+      expect(normalizeSite(input), input).toBeNull();
+    }
+  });
+
+  it("covers a site and its subdomains, never a lookalike, and an IP only exactly", () => {
+    expect(siteCovers("example.com", "example.com")).toBe(true);
+    expect(siteCovers("example.com", "mail.example.com")).toBe(true);
+    expect(siteCovers("example.com", "www.example.com")).toBe(true);
+    expect(siteCovers("example.com", "badexample.com")).toBe(false);
+    expect(siteCovers("example.com", "example.com.evil.test")).toBe(false);
+    expect(siteCovers("mail.example.com", "example.com")).toBe(false);
+    expect(siteCovers("1.1.1", "10.1.1.1")).toBe(false);
+  });
+
+  it("reads a page's host only for http(s) pages", () => {
+    expect(pageHost("https://WWW.Example.com./a")).toBe("www.example.com");
+    expect(pageHost("file:///tmp/a.pdf")).toBeNull();
+    expect(pageHost("chrome://extensions")).toBeNull();
+    expect(pageHost("nonsense")).toBeNull();
+  });
+
+  it("normalizes each mode's stored list: deduplicated, sorted, capped, and the default for any other shape", () => {
+    expect(normalizeAutoSites({ mode: "only", except: ["mail.example"], only: ["www.b.com", "A.com", "b.com", 4, "bad site", null] })).toEqual({
+      mode: "only",
+      except: ["mail.example"],
+      only: ["a.com", "b.com"],
+    });
+    expect(normalizeAutoSites({ mode: "except", except: ["a.com"] })).toEqual({ mode: "except", except: ["a.com"], only: [] });
+    const many = Array.from({ length: MAX_AUTO_SITES + 5 }, (_, i) => `site${String(i).padStart(3, "0")}.com`);
+    expect(normalizeAutoSites({ mode: "except", except: many, only: many }).except).toHaveLength(MAX_AUTO_SITES);
+    // Lists under an unknown mode, or one list shared by both modes, are dropped, never read under the wrong mode.
+    for (const raw of [undefined, null, "only", [], { mode: "never", except: ["a.com"] }, { except: ["a.com"] }, { mode: "only", sites: ["a.com"] }, { mode: "except" }]) {
+      expect(normalizeAutoSites(raw), JSON.stringify(raw)).toEqual({ mode: "except", except: [], only: [] });
+    }
+    expect(normalizeSettings({}).autoSites).toEqual({ mode: "except", except: [], only: [] });
+    expect(normalizeSettings({ autoSites: { mode: "only", except: [], only: ["https://news.example/"] } }).autoSites).toEqual({ mode: "only", except: [], only: ["news.example"] });
+  });
+
+  it("runs everywhere by default, nowhere on the except list in except mode, and only on the only list in only mode", () => {
+    const none: AutoSites = { mode: "except", except: [], only: [] };
+    expect(autoAllowedOn("https://example.com/a", none)).toBe(true);
+    const except: AutoSites = { mode: "except", except: ["example.com"], only: ["example.org"] };
+    expect(autoAllowedOn("https://mail.example.com/inbox", except)).toBe(false);
+    expect(autoAllowedOn("https://example.org/", except)).toBe(true);
+    expect(autoAllowedOn("https://example.net/", except)).toBe(true);
+    const only: AutoSites = { ...except, mode: "only" };
+    expect(autoAllowedOn("https://www.example.org/", only)).toBe(true);
+    expect(autoAllowedOn("https://example.com/", only)).toBe(false);
+    expect(autoAllowedOn("https://example.net/", only)).toBe(false);
+    expect(autoAllowedOn("https://example.org/", { mode: "only", except: ["example.org"], only: [] })).toBe(false);
+    // Never on a page that is not http(s), whatever the rules.
+    expect(autoAllowedOn("file:///tmp/a.html", none)).toBe(false);
+  });
+
+  it("names a page by the broadest rule on the mode's list that covers it, or by its own site", () => {
+    const sites: AutoSites = { mode: "except", except: ["a.example.com", "example.com"], only: [] };
+    expect(autoSiteRule(sites, "https://b.a.example.com/")).toEqual({ host: "b.a.example.com", site: "example.com", allowed: false });
+    expect(autoSiteRule(sites, "https://www.example.org/")).toEqual({ host: "www.example.org", site: "example.org", allowed: true });
+    expect(autoSiteRule({ ...sites, mode: "only" }, "https://b.a.example.com/")).toEqual({ host: "b.a.example.com", site: "b.a.example.com", allowed: false });
+    expect(autoSiteRule(sites, "about:blank")).toBeNull();
+  });
+
+  describe("editAutoSites", () => {
+    const except: AutoSites = { mode: "except", except: ["example.com", "news.example"], only: ["docs.example"] };
+    const only: AutoSites = { ...except, mode: "only" };
+
+    it("switches the mode, and each mode keeps its own list", () => {
+      const switched = editAutoSites(except, { kind: "mode", mode: "only" });
+      expect(switched).toEqual(only);
+      // The sites kept off in except mode never become the only ones auto mode runs on.
+      expect(autoAllowedOn("https://example.com/", switched)).toBe(false);
+      expect(autoAllowedOn("https://docs.example/", switched)).toBe(true);
+      expect(editAutoSites(switched, { kind: "mode", mode: "except" })).toEqual(except);
+      expect(editAutoSites(except, { kind: "mode", mode: "except" })).toBe(except);
+    });
+
+    it("adds a site normalized, once, to the list named, and not past the limit", () => {
+      expect(editAutoSites(except, { kind: "add", list: "except", site: "https://www.Alpha.example/x" }).except).toEqual(["alpha.example", "example.com", "news.example"]);
+      expect(editAutoSites(except, { kind: "add", list: "only", site: "alpha.example" })).toEqual({ ...except, only: ["alpha.example", "docs.example"] });
+      expect(editAutoSites(except, { kind: "add", list: "except", site: "EXAMPLE.com" })).toBe(except);
+      expect(editAutoSites(except, { kind: "add", list: "except", site: "not a site" })).toBe(except);
+      expect(editAutoSites(except, { kind: "add", list: "except", site: "gov.uk" })).toBe(except);
+      const full: AutoSites = { mode: "except", except: Array.from({ length: MAX_AUTO_SITES }, (_, i) => `s${i}.example`), only: [] };
+      expect(siteListFull(full.except)).toBe(true);
+      expect(editAutoSites(full, { kind: "add", list: "except", site: "more.example" })).toBe(full);
+      // The other mode's list is not full.
+      expect(editAutoSites(full, { kind: "add", list: "only", site: "more.example" }).only).toEqual(["more.example"]);
+    });
+
+    it("removes a site from the list named", () => {
+      expect(editAutoSites(except, { kind: "remove", list: "except", site: "news.example" }).except).toEqual(["example.com"]);
+      expect(editAutoSites(except, { kind: "remove", list: "only", site: "news.example" })).toBe(except);
+      expect(editAutoSites(except, { kind: "remove", list: "except", site: "other.example" })).toBe(except);
+    });
+
+    it("turns a page on or off in except mode: drops every rule that covers it, or adds its site", () => {
+      const nested: AutoSites = { mode: "except", except: ["a.example.com", "example.com", "other.example"], only: ["a.example.com"] };
+      expect(editAutoSites(nested, { kind: "allow", host: "b.a.example.com", allow: true })).toEqual({ ...nested, except: ["other.example"] });
+      expect(editAutoSites(except, { kind: "allow", host: "www.example.org", allow: false }).except).toEqual(["example.com", "example.org", "news.example"]);
+      // Already as asked: nothing changes.
+      expect(editAutoSites(except, { kind: "allow", host: "mail.example.com", allow: false })).toBe(except);
+      expect(editAutoSites(except, { kind: "allow", host: "example.org", allow: true })).toBe(except);
+    });
+
+    it("turns a page on or off in only mode: adds its site, or drops every rule that covers it", () => {
+      expect(editAutoSites(only, { kind: "allow", host: "www.example.org", allow: true })).toEqual({ ...only, only: ["docs.example", "example.org"] });
+      expect(editAutoSites(only, { kind: "allow", host: "api.docs.example", allow: false })).toEqual({ ...only, only: [] });
+      expect(editAutoSites(only, { kind: "allow", host: "docs.example", allow: true })).toBe(only);
+    });
+
+    it("reads the host as a page's URL gives it: no port or path, an international name as the parser spells it", () => {
+      const ported: AutoSites = { mode: "except", except: ["example.com", "xn--bcher-kva.example"], only: [] };
+      expect(editAutoSites(ported, { kind: "allow", host: "Mail.Example.com:8443", allow: true }).except).toEqual(["xn--bcher-kva.example"]);
+      expect(editAutoSites(ported, { kind: "allow", host: "bücher.example/shelf", allow: true }).except).toEqual(["example.com"]);
+      expect(editAutoSites(except, { kind: "allow", host: "example.org:8080", allow: false }).except).toEqual(["example.com", "example.org", "news.example"]);
+    });
+
+    it("does not add past the limit when a page is turned off", () => {
+      const full: AutoSites = { mode: "except", except: Array.from({ length: MAX_AUTO_SITES }, (_, i) => `s${i}.example`), only: [] };
+      expect(editAutoSites(full, { kind: "allow", host: "example.org", allow: false })).toBe(full);
+    });
+
+    it("ignores a malformed edit", () => {
+      for (const edit of [
+        undefined,
+        {},
+        { kind: "mode", mode: "never" },
+        { kind: "allow", host: "bad host", allow: true },
+        { kind: "allow", host: "example.org" },
+        { kind: "allow", host: 5, allow: true },
+        { kind: "remove", list: "except", site: 5 },
+        { kind: "remove", site: "example.com" },
+        { kind: "add", list: "never", site: "a.example" },
+      ]) {
+        expect(editAutoSites(except, edit as never), JSON.stringify(edit)).toBe(except);
+      }
+    });
   });
 });

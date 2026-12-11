@@ -35,6 +35,12 @@ export interface AutoRunDeps {
   /** The active page, or null when the extension cannot see one. */
   getPage(): Promise<ActivePage | null>;
   /**
+   * Whether the reader's site rules let auto mode run on this page. A page
+   * they rule out is left alone without being remembered, so turning its
+   * site back on summarizes it at the next trigger.
+   */
+  allowedOn(page: ActivePage): boolean;
+  /**
    * Whether the background already holds state for this tab and page - a
    * finished summary, a stored error, or a run still streaming. Such a page
    * is settled: auto mode shows what exists instead of running again.
@@ -42,7 +48,19 @@ export interface AutoRunDeps {
   hasState(page: ActivePage): Promise<boolean>;
   /** Starts an auto run for this page. */
   start(page: ActivePage): void;
+  /** Calls back once after a pause (setTimeout in the panel). */
+  later(callback: () => void, ms: number): void;
 }
+
+/**
+ * A page found still loading is looked at again this often, at most
+ * LOADING_LOOKS times in a row. The browser does not always say when a load
+ * ends: Chrome's PDF viewer reports its tab loading again for a moment just
+ * after the tab's "complete" event, and sends no second one. A page that
+ * really is slow ends with a "complete" event of its own.
+ */
+export const LOADING_LOOK_MS = 250;
+export const LOADING_LOOKS = 8;
 
 export interface AutoRun {
   /** Signals that the active page may have changed. */
@@ -63,13 +81,18 @@ export interface AutoRun {
  * a navigation during the page lookup is never missed.
  *
  * Policy per evaluation: an ineligible page does nothing (the panel shows
- * whatever the tab's state is); an eligible page already keyed or already
- * settled in the background is skipped; anything else starts a run.
+ * whatever the tab's state is), and so does a page the site rules rule out;
+ * an eligible page already keyed or already settled in the background is
+ * skipped; a page still loading is looked at again shortly (LOADING_LOOKS);
+ * anything else starts a run.
  */
 export function createAutoRun(deps: AutoRunDeps): AutoRun {
   let lastKey: string | null = null;
   let evaluating = false;
   let queued = false;
+  /** The loading page looked at again, how many times so far, and whether a look is waiting. */
+  let loading: { key: string; looks: number } | null = null;
+  let lookPending = false;
   /** Bumped by every started run; stale noteManualRun results compare against it. */
   let generation = 0;
 
@@ -83,17 +106,25 @@ export function createAutoRun(deps: AutoRunDeps): AutoRun {
     if (!deps.enabled()) {
       return;
     }
-    const key = autoRunKey(page);
-    if (!page || key === null || key === lastKey) {
+    // The page's key as if it had loaded: a page still loading is looked at
+    // again soon rather than left until a tab event that may never come.
+    const key = page ? autoRunKey({ ...page, complete: true }) : null;
+    if (!page || key === null || key === lastKey || !deps.allowedOn(page)) {
       return;
     }
+    if (!page.complete) {
+      lookAgainSoon(key);
+      return;
+    }
+    loading = null;
     if (await deps.hasState(page)) {
       // Settled elsewhere (revisited tab, resumed run); remember the key so
       // repeated triggers for it stop asking.
       lastKey = key;
       return;
     }
-    if (!deps.enabled()) {
+    // The switch or the site rules may have changed during the state lookup.
+    if (!deps.enabled() || !deps.allowedOn(page)) {
       return;
     }
     generation += 1;
@@ -101,24 +132,39 @@ export function createAutoRun(deps: AutoRunDeps): AutoRun {
     deps.start(page);
   }
 
-  return {
-    trigger(): void {
-      if (evaluating) {
-        queued = true;
-        return;
+  function lookAgainSoon(key: string): void {
+    const looks = loading?.key === key ? loading.looks : 0;
+    if (lookPending || looks >= LOADING_LOOKS) {
+      return;
+    }
+    loading = { key, looks: looks + 1 };
+    lookPending = true;
+    deps.later(() => {
+      lookPending = false;
+      trigger();
+    }, LOADING_LOOK_MS);
+  }
+
+  function trigger(): void {
+    if (evaluating) {
+      queued = true;
+      return;
+    }
+    evaluating = true;
+    void (async () => {
+      try {
+        do {
+          queued = false;
+          await evaluate();
+        } while (queued);
+      } finally {
+        evaluating = false;
       }
-      evaluating = true;
-      void (async () => {
-        try {
-          do {
-            queued = false;
-            await evaluate();
-          } while (queued);
-        } finally {
-          evaluating = false;
-        }
-      })();
-    },
+    })();
+  }
+
+  return {
+    trigger,
     noteManualRun(lookup: Promise<ActivePage | null>): void {
       generation += 1;
       const startedAt = generation;

@@ -12,6 +12,7 @@ const base: Settings = {
   maxWords: 150,
   presets: [],
   autoSummarize: false,
+  autoSites: { mode: "except", except: [], only: [] },
   summaryLanguage: "",
 };
 

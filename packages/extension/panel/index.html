@@ -55,9 +55,13 @@
           <button id="summarize-button" class="primary" type="button" disabled>Summarize this page</button>
         </div>
 
-        <!-- The run's status and, while the tab has a selection and nothing runs, the quiet "Summarize selection": one line under the controls, so neither moves the menu or Summarize. -->
+        <!-- The run's status or, while auto mode is on, the quiet switch for this page's site; and, while the tab has a selection and nothing runs, the quiet "Summarize selection": one line under the controls, so none of them moves the menu or Summarize. -->
         <div class="run-row">
           <p id="run-status" class="run-status" hidden></p>
+          <label id="auto-site" class="auto-site" hidden>
+            <input id="auto-site-input" type="checkbox" />
+            <span class="auto-site-words"><span class="auto-site-lead">Auto-summarize on</span><span class="auto-site-name"><span id="auto-site-name"></span></span><span id="auto-site-full" class="auto-site-full" hidden></span></span>
+          </label>
           <button id="selection-button" type="button" hidden>Summarize selection</button>
         </div>
 
@@ -160,6 +164,32 @@
           </span>
           <span class="field-hint">Runs while the panel is open, whenever the page you’re viewing changes.</span>
         </label>
+
+        <!-- Where auto mode runs; shown while it is on. Edits apply at once, not on Save. Rows are built by main.ts. -->
+        <div id="auto-sites" class="auto-sites" role="group" aria-labelledby="auto-sites-label" hidden>
+          <label class="field">
+            <span id="auto-sites-label" class="field-label">Auto-summarize on</span>
+            <select id="auto-sites-mode"></select>
+          </label>
+          <p id="auto-sites-empty" class="sites-empty" hidden></p>
+          <ul id="auto-sites-list" class="site-list" aria-label="Sites" hidden></ul>
+          <div class="site-add">
+            <label class="visually-hidden" for="auto-site-new">Site to add</label>
+            <input id="auto-site-new" type="text" spellcheck="false" autocomplete="off" placeholder="example.com" aria-describedby="auto-site-error" />
+            <button id="add-site-button" type="button">Add site</button>
+          </div>
+          <span id="auto-site-error" class="field-error" hidden></span>
+          <span class="field-hint">A site covers its subdomains. Summarize, the right-click menu, and the shortcut work on every site.</span>
+        </div>
+
+        <div class="field">
+          <span class="field-label">Keyboard shortcut</span>
+          <span class="shortcut-row">
+            <kbd id="shortcut-keys" class="shortcut-keys" hidden></kbd>
+            <span id="shortcut-none" class="shortcut-none" hidden>Not set</span>
+          </span>
+          <span class="field-hint">Summarizes the page you’re viewing. <span id="shortcut-hint"></span></span>
+        </div>
 
         <div class="settings-actions">
           <button id="test-connection-button" type="button">Test connection</button>
