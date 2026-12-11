@@ -2,7 +2,7 @@
 
 **Offline TL;DR**
 
-Last updated: 11 September 2026
+Last updated: 11 December 2026
 
 ## Summary
 
@@ -21,7 +21,10 @@ Otherwise it is a local inference server that you run yourself, at an address on
 Examples are Ollama, LM Studio, and a llama.cpp server.
 That server is on your machine, under your control, and is not operated by the developer of this extension.
 
-No page content, no page address, no prompt, and no metadata is ever sent to the developer or to any third party.
+When you ask a question about a page, the extension reads the page's text again and gives it to the same on-device model, together with your question, the page's summary, and your earlier questions and answers about that page.
+Nothing else is added: the answer is written from the page alone.
+
+No page content, no page address, no question, no prompt, and no metadata is ever sent to the developer or to any third party.
 
 The extension declares access only to `localhost` and `127.0.0.1`.
 It requests no other hosts.
@@ -33,7 +36,7 @@ Two kinds of data are stored locally in your browser profile.
 Neither is uploaded anywhere.
 
 - **Settings.** The selected engine, its localhost address, the model name, the summary format, and the length cap. These persist until you change them or remove the extension.
-- **Summaries.** The summary text for each open tab, kept so that a summary survives a background restart while your browser is running. This is cleared when the browser session ends.
+- **Summaries and questions.** The summary text for each open tab, and the questions you asked about that page with their answers, kept so that they survive a background restart while your browser is running. A tab's are dropped when it closes, or when the extension next finds it showing another page (when the panel shows that tab, or you summarize or ask there). All of them are cleared when the browser session ends.
 
 Removing the extension deletes both.
 
@@ -43,7 +46,7 @@ The extension never starts that download on its own, and removing the extension 
 ## Permissions
 
 - **`activeTab` and `scripting`** let the extension read the article text of the page you asked it to summarize.
-- **`storage`** keeps your settings and per-tab summaries, as described above.
+- **`storage`** keeps your settings and per-tab summaries and questions, as described above.
 - **`sidePanel`** displays the extension's own interface. It does not read page content.
 - **Access to `localhost` and `127.0.0.1`** lets the extension reach the local inference server you run.
 - Chrome's built-in model needs no permission; the extension uses Chrome's Prompt API, which runs the model inside the browser.

@@ -3,6 +3,9 @@
 // which sends one request for an article that fits, or notes on each part and
 // then one combining request for a long one; engines turn each request into a
 // prompt with buildPrompt(request).
+// A question about the page is one more request: planAnswer decides what of
+// the page (whole, or the passages selectPassages ranks highest), the summary,
+// and the conversation so far goes into it, as an "answer" pass.
 // Core is pure logic: standard DOM types on documents handed to it are fine,
 // chrome.* / browser.* and network calls are not.
 
@@ -27,20 +30,43 @@ export interface SummaryRequest {
    * context is known. Engines fall back to outputTokenCap(maxWords).
    */
   maxOutputTokens?: number;
-  /** Which pass of a long article this is; absent for a single-pass summary. */
+  /** Which pass of a long article this is, or an answer to a question; absent for a single-pass summary. */
   pass?: SummaryPass;
 }
 
 /**
  * A pass over a long article: notes on one part (collected, not shown),
  * shorter notes from several parts' notes, or the summary combining every
- * part's notes in the requested format.
+ * part's notes in the requested format. Or not a summary at all: an answer
+ * to a reader's question about the page.
  */
 export type SummaryPass =
   | { kind: "notes"; part: number; parts: number; /** Soft cap on the notes' length. */ words: number }
   /** Shorter notes from the notes on parts first..last, when all the notes would overflow the combining pass. */
   | { kind: "condense"; first: number; last: number; parts: number; words: number }
-  | { kind: "combine"; parts: number };
+  | { kind: "combine"; parts: number }
+  | AnswerPass;
+
+/** One earlier question in a conversation about the page, with its finished answer. */
+export interface ChatExchange {
+  question: string;
+  answer: string;
+}
+
+/**
+ * A reader's question about the page, answered from the article text only.
+ * The request's maxWords caps the answer; its format is ignored.
+ */
+export interface AnswerPass {
+  kind: "answer";
+  question: string;
+  /** Earlier turns sent with this question, oldest first (planAnswer chose and trimmed them). */
+  history: readonly ChatExchange[];
+  /** The summary of the whole page, sent only when the page itself is excerpted. */
+  summary?: string;
+  /** Whether the article text holds selected passages rather than the whole page. */
+  excerpted: boolean;
+}
 
 /**
  * A local inference backend (Ollama, LM Studio, llama.cpp server, ...).
@@ -82,3 +108,12 @@ export {
   type SummaryRun,
 } from "./summarize";
 export { pageKey } from "./page-key";
+export {
+  planAnswer,
+  ANSWER_HISTORY_SHARE,
+  ANSWER_SUMMARY_SHARE,
+  MAX_QUESTION_CHARS,
+  type AnswerPlan,
+  type AnswerPlanInput,
+} from "./answer";
+export { selectPassages } from "./passages";

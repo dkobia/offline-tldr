@@ -116,9 +116,25 @@ export interface PageChangedNotice {
 // ---- Per-tab summary state ----------------------------------------------------------
 
 /**
- * Everything the background remembers about one tab's summary, the panel's
- * source of truth when it activates a tab. Shaped so a chat context can be
- * added later without reworking the keying.
+ * One question about the page and its answer. The thread lives in the tab's
+ * entry, beside the summary, and goes wherever the entry goes: kept across
+ * tab switches and restarts, dropped when the tab navigates or closes.
+ */
+export interface ChatTurn {
+  question: string;
+  /** The answer's Markdown so far (complete once status is done). */
+  answer: string;
+  /** reading: extracting the page and sizing the request; answering: the request is out; done; error. */
+  status: "reading" | "answering" | "done" | "error";
+  /** Answered from passages of a long page, not the whole page. */
+  excerpted: boolean;
+  error?: { code: SummarizeErrorCode; message: string };
+}
+
+/**
+ * Everything the background remembers about one tab: its summary, and the
+ * questions asked about the page since. The panel's source of truth when it
+ * activates a tab.
  */
 export interface TabSummaryState {
   /** URL the run was started for; a tab showing a different page invalidates the entry. */
@@ -135,6 +151,8 @@ export interface TabSummaryState {
   markdown: string;
   /** Whether an auto run produced it; auto runs render expected errors quietly. */
   auto: boolean;
+  /** Questions about the page, oldest first. Absent in entries stored by an older version, which means none. */
+  chat?: ChatTurn[];
 }
 
 export interface GetTabStateResponse {
@@ -152,12 +170,16 @@ export const SUMMARIZE_PORT = "summarize";
  * discardable. `url` is the page the panel believes the tab shows; when the
  * panel cannot see one (browser-internal pages) the background asks the tab
  * itself. Runs are keyed to tabs, not ports: disconnecting only unsubscribes,
- * and `cancel` is how a run is actually stopped.
+ * and `cancel` is how a run is actually stopped, a summary or an answer.
+ * `ask` asks a question about the tab's page once its summary is done;
+ * `clear-chat` empties the tab's thread, stopping an answer in progress.
  */
 export type SummarizeCommand =
   | { type: "watch"; tabId: number; url?: string; watchId: number }
   | { type: "start"; tabId: number; auto: boolean }
-  | { type: "cancel"; tabId: number };
+  | { type: "cancel"; tabId: number }
+  | { type: "ask"; tabId: number; question: string }
+  | { type: "clear-chat"; tabId: number };
 
 /** Events the background posts to a port: the snapshot answering a watch, then per-tab run deltas. */
 export type SummarizePortEvent =
@@ -185,4 +207,14 @@ export type SummarizeEvent =
   | { type: "article"; title: string; truncated: boolean }
   | { type: "chunk"; text: string }
   | { type: "done" }
-  | { type: "error"; code: SummarizeErrorCode; message: string };
+  | { type: "error"; code: SummarizeErrorCode; message: string }
+  /** A question opens a turn (status reading). */
+  | { type: "ask"; question: string }
+  /** The answer's request is out (status answering). */
+  | { type: "answer-start"; excerpted: boolean }
+  | { type: "answer-chunk"; text: string }
+  | { type: "answer-done" }
+  | { type: "answer-error"; code: SummarizeErrorCode; message: string }
+  /** An unfinished answer was stopped (cancelled or superseded); its turn is gone. */
+  | { type: "answer-stopped" }
+  | { type: "chat-cleared" };

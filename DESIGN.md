@@ -105,6 +105,16 @@ A model that cannot be reached says what to start or install, with the command i
 The summary sits in one card (`.summary`: hairline border, 10px radius, surface fill) and wraps anywhere, so a long URL or identifier never widens the panel.
 Before a summary exists, the card's empty state holds the glyph and one short line of guidance; while a run is working, the glyph's lines condense in turn.
 
+### The conversation
+
+Under a finished summary, a second card holds the questions asked about the page: an "Ask about this page" micro-label, the thread, and the question box.
+A turn is the question in muted display type behind a small mono `Q` mark, then the answer in the summary's own Markdown styles; turns are separated by hairlines.
+While a turn works, a muted mono status line says "Reading page…" or "Answering…", and an answer from a long page's passages carries the same mono note as a truncated summary.
+Three quiet outlined chips (Key numbers, Main criticisms, Action items) offer a first question while the thread is empty.
+The Ask button is quiet, since Summarize stays the panel's one primary action; while an answer is written it reads Stop and the box dims.
+Clear is a quiet text button beside the label.
+The card hides while a summary is being written and returns with it.
+
 ### Reference
 
-`packages/extension/panel/panel.css`, with the pure view modules beside it (`status-view.ts`, `auto.ts`, `tab-stream.ts`, `markdown.ts`).
+`packages/extension/panel/panel.css`, with the pure view modules beside it (`status-view.ts`, `auto.ts`, `tab-stream.ts`, `chat-view.ts`, `markdown.ts`).

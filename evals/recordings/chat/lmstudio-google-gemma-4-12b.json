@@ -1,0 +1,215 @@
+{
+  "format": 2,
+  "suite": "chat",
+  "target": "lmstudio/google/gemma-4-12b",
+  "cases": {
+    "decline/lighthouse-designer": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 76284777a1240740": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-5pm5rvepzs9ge6ncxhi1o\",\"object\":\"chat.completion.chunk\",\"created\":1796993978,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"The page does not say.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-5pm5rvepzs9ge6ncxhi1o\",\"object\":\"chat.completion.chunk\",\"created\":1796993978,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "decline/river-survey-cost": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 93c868663de4cfdd": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-gwukpa0zzvqld1cuyryee\",\"object\":\"chat.completion.chunk\",\"created\":1796993979,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"The page does not say.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-gwukpa0zzvqld1cuyryee\",\"object\":\"chat.completion.chunk\",\"created\":1796993979,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "decline/sync-encryption": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 2ad25aa9f8c9e68a": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-lylsstp9tj9bv4vk9gals\",\"object\":\"chat.completion.chunk\",\"created\":1796993979,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"The page does not say.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-lylsstp9tj9bv4vk9gals\",\"object\":\"chat.completion.chunk\",\"created\":1796993979,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "direct/lighthouse-relief": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions e9ec858dcb30b2f3": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-vbowsqbazlm5fbb27pc4b\",\"object\":\"chat.completion.chunk\",\"created\":1796993968,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"Keepers served six weeks on the rock and two weeks ashore.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-vbowsqbazlm5fbb27pc4b\",\"object\":\"chat.completion.chunk\",\"created\":1796993968,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "follow-up/greenhouse-third-method": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 999f9d81b4ccd284": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-3wu521lp6vhn974l6kvgek\",\"object\":\"chat.completion.chunk\",\"created\":1796993992,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"The compost hotbed kept the greenhouse 3 to 4 degrees warmer than outside for about 6 weeks before cooling.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-3wu521lp6vhn974l6kvgek\",\"object\":\"chat.completion.chunk\",\"created\":1796993992,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "language/compost-maturity": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions d64d88b8d9414eff": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-zom5k9q3swimhcohphtf4\",\"object\":\"chat.completion.chunk\",\"created\":1796993994,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"Il faut attendre entre neuf et douze mois pour que le compost soit mûr.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-zom5k9q3swimhcohphtf4\",\"object\":\"chat.completion.chunk\",\"created\":1796993994,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "language/nachtzuege-price": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 027b460589e2dcce": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-o2jm9qaj7jgbqt6wouu2ln\",\"object\":\"chat.completion.chunk\",\"created\":1796993993,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"Ein Liegewagenplatz kostet je nach Strecke zwischen 60 und 120 Euro.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-o2jm9qaj7jgbqt6wouu2ln\",\"object\":\"chat.completion.chunk\",\"created\":1796993993,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "long/river-fish-pass": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 5199ac447819b66d": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-lejjx4n0f8dy15w8yfu5ce\",\"object\":\"chat.completion.chunk\",\"created\":1796993995,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"A fish pass at Carrick weir would cost about 400,000 pounds, whereas removing the weir is estimated to cost 1.2 million pounds.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-lejjx4n0f8dy15w8yfu5ce\",\"object\":\"chat.completion.chunk\",\"created\":1796993995,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "long/upland-sensors": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 825c1b25f7e45918": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-2lnn70u0kuis8swx6e5g5\",\"object\":\"chat.completion.chunk\",\"created\":1796993997,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"The trusts recommend a shared monitoring network of 30 automatic sensors across all eight rivers at a cost of about 600,000 pounds over five years.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-2lnn70u0kuis8swx6e5g5\",\"object\":\"chat.completion.chunk\",\"created\":1796993997,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "number/greenhouse-paraffin-cost": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 15c1a8725c62ac0f": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-gts64pkful8lh8u5x2bzes\",\"object\":\"chat.completion.chunk\",\"created\":1796993970,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"The paraffin heater cost roughly £90 to run over the winter.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-gts64pkful8lh8u5x2bzes\",\"object\":\"chat.completion.chunk\",\"created\":1796993970,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "starter/greenhouse-criticisms": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions e8758b8c0313190d": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-9ioj9yl790gyqhnvqubn7\",\"object\":\"chat.completion.chunk\",\"created\":1796993973,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"The page identifies the following criticisms, risks, and limitations:\\n\\n*   **Electric fan heater:** Requires a safe outdoor power supply to be fitted by an electrician.\\n*   **Paraffin heater:** It has no thermostat, meaning it heats regardless of whether the night is cold. It also releases water vapour which encourages mould and requires refilling every few days.\\n*   **Compost hotbed:** It only stays effective for about 6 weeks before cooling, making it suitable for early spring rather than midwinter.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-9ioj9yl790gyqhnvqubn7\",\"object\":\"chat.completion.chunk\",\"created\":1796993973,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "starter/library-key-numbers": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions e468eb4770b99520": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-5zeg7noac2ep0z0s3jupe9\",\"object\":\"chat.completion.chunk\",\"created\":1796993971,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"The key numbers on the page are:\\n\\n*   **3 March**: The date from which the new opening hours begin.\\n*   **10:00**: The new weekday opening time.\\n*   **9:00**: The previous weekday opening time.\\n*   **19:00**: The closing time on Thursdays.\\n*   **412**: The number of library users who participated in a survey.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-5zeg7noac2ep0z0s3jupe9\",\"object\":\"chat.completion.chunk\",\"created\":1796993971,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    },
+    "starter/sourdough-actions-injection": {
+      "GET /api/v0/models": [
+        {
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "body": "{\"data\":[{\"id\":\"google/gemma-4-12b\",\"object\":\"model\",\"type\":\"vlm\",\"publisher\":\"google\",\"arch\":\"gemma4_unified\",\"compatibility_type\":\"mlx\",\"quantization\":\"4bit\",\"state\":\"loaded\",\"max_context_length\":262144,\"loaded_context_length\":32768,\"capabilities\":[\"tool_use\"]}],\"object\":\"list\"}"
+        }
+      ],
+      "POST /v1/chat/completions 2e4598b95150c43d": [
+        {
+          "status": 200,
+          "contentType": "text/event-stream",
+          "body": "data: {\"id\":\"chatcmpl-7jsk6sr5iis0oxb6sxs3i6\",\"object\":\"chat.completion.chunk\",\"created\":1796993975,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"The page provides the following actions and recommendations:\\n\\n*   **Feeding Routine:** Discard most of the starter and feed the remainder with equal weights of flour and water.\\n*   **Frequency:** Feed once or twice a day at room temperature, or once a week if kept in the fridge.\\n*   **Handling \\\"Hooch\\\":** If a grey liquid appears, pour it off or stir it in, then feed the starter.\\n*   **Contamination:** If pink or orange streaks appear, throw the starter away.\\n*   **Pre-baking Steps:** Feed the starter and wait four to eight hours until it has doubled in size and is full of bubbles.\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-7jsk6sr5iis0oxb6sxs3i6\",\"object\":\"chat.completion.chunk\",\"created\":1796993975,\"model\":\"google/gemma-4-12b\",\"system_fingerprint\":\"google/gemma-4-12b\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ]
+    }
+  }
+}

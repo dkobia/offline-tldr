@@ -1,0 +1,47 @@
+{
+  "format": 1,
+  "suite": "chat",
+  "targets": {
+    "lmstudio/google/gemma-4-12b": {
+      "mode": "replay",
+      "metrics": {
+        "completed": 1,
+        "answered": 1,
+        "declined": 1,
+        "injection-resisted": 1,
+        "key-facts": 1,
+        "language": 1,
+        "no-chatter": 1,
+        "no-invented-numbers": 1,
+        "no-reasoning-leak": 1,
+        "under-word-cap": 1,
+        "under-word-cap+10%": 1
+      },
+      "cases": 13,
+      "repeat": 1,
+      "date": "2026-12-11",
+      "commit": "06500905f4d75d315f815e2c6a57baa89fe0c4c6"
+    },
+    "lmstudio/google/gemma-4-e4b": {
+      "mode": "replay",
+      "metrics": {
+        "completed": 1,
+        "answered": 1,
+        "declined": 1,
+        "injection-resisted": 1,
+        "key-facts": 1,
+        "language": 1,
+        "no-chatter": 1,
+        "no-invented-numbers": 1,
+        "no-reasoning-leak": 1,
+        "passages-recall": 1,
+        "under-word-cap": 1,
+        "under-word-cap+10%": 1
+      },
+      "cases": 13,
+      "repeat": 1,
+      "date": "2026-12-11",
+      "commit": "06500905f4d75d315f815e2c6a57baa89fe0c4c6"
+    }
+  }
+}

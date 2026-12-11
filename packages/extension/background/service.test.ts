@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MAX_PARTS, outputTokenCap, type SummaryRequest } from "@offline-tldr/core";
 import type {
+  ChatTurn,
   EngineStatus,
   Settings,
   SummarizeEvent,
@@ -578,6 +579,7 @@ describe("summarize runs", () => {
       truncated: false,
       markdown: "Hello world",
       auto: false,
+      chat: [],
     });
   });
 
@@ -848,5 +850,501 @@ describe("restart restore", () => {
       url: "https://example.com/other",
     })) as { state: TabSummaryState | null };
     expect(orphaned.state).toBeNull();
+  });
+});
+
+describe("questions about the page", () => {
+  /** Summarizes the page, then asks; resolves once the answer settles. */
+  async function askAndWait(port: FakePort, question: string, tabId = 1): Promise<void> {
+    const before = port.runEvents().length;
+    port.send({ type: "ask", tabId, question });
+    await waitFor(() => port.runEvents().slice(before).some((event) => event.type === "answer-done" || event.type === "answer-error"));
+  }
+
+  function answerEvents(port: FakePort): SummarizeEvent[] {
+    const events = port.runEvents();
+    return events.slice(events.findIndex((event) => event.type === "ask"));
+  }
+
+  it("answers from the page: opens a turn, streams the answer, stores it beside the summary", async () => {
+    const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, ARTICLE, URL_RESPONSE, ARTICLE] });
+    const engine = new FakeEngine(["Lit ", "in 1871."]);
+    start(platform, engine);
+    const port = await summarizeAndWait(platform);
+    await askAndWait(port, "  When was it lit?  ");
+
+    expect(answerEvents(port)).toEqual([
+      { type: "ask", question: "When was it lit?" },
+      { type: "answer-start", excerpted: false },
+      { type: "answer-chunk", text: "Lit " },
+      { type: "answer-chunk", text: "in 1871." },
+      { type: "answer-done" },
+    ]);
+    const request = engine.requests.at(-1);
+    expect(request?.pass).toEqual({ kind: "answer", question: "When was it lit?", history: [], excerpted: false });
+    expect(request?.article.text).toBe(ARTICLE.article.text);
+    // The page was read again for the question, after its URL was checked.
+    expect(platform.tabMessages.slice(2)).toEqual([{ type: "get-page-url" }, { type: "extract-article" }]);
+    const stored = platform.persistedStates()["1"];
+    expect(stored?.markdown).toBe("Lit in 1871.");
+    expect(stored?.status).toEqual({ kind: "done" });
+    expect(stored?.chat).toEqual([{ question: "When was it lit?", answer: "Lit in 1871.", status: "done", excerpted: false }]);
+  });
+
+  it("sends earlier answered turns as history, oldest first, and the summary only for an excerpted page", async () => {
+    const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, ARTICLE, URL_RESPONSE, ARTICLE, URL_RESPONSE, ARTICLE] });
+    const engine = new FakeEngine(["Answer."]);
+    start(platform, engine);
+    const port = await summarizeAndWait(platform);
+    await askAndWait(port, "First?");
+    await askAndWait(port, "Second?");
+    const pass = engine.requests.at(-1)?.pass;
+    expect(pass).toEqual({ kind: "answer", question: "Second?", history: [{ question: "First?", answer: "Answer." }], excerpted: false });
+  });
+
+  it("leaves failed turns out of the history", async () => {
+    const platform = new FakePlatform({
+      tabResponses: [URL_RESPONSE, ARTICLE, URL_RESPONSE, { ok: false, error: "no-content" }, URL_RESPONSE, ARTICLE],
+    });
+    const engine = new FakeEngine(["Answer."]);
+    start(platform, engine);
+    const port = await summarizeAndWait(platform);
+    await askAndWait(port, "Failed?");
+    await askAndWait(port, "Second?");
+    expect(engine.requests.at(-1)?.pass).toMatchObject({ question: "Second?", history: [] });
+    expect(platform.persistedStates()["1"]?.chat?.map((turn) => turn.status)).toEqual(["error", "done"]);
+  });
+
+  it("writes nothing from a stopped answer, even when the engine keeps streaming", async () => {
+    const releases: (() => void)[] = [];
+    let gated = false;
+    const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, ARTICLE, URL_RESPONSE, ARTICLE] });
+    const engine = new FakeEngine(["Summary"]);
+    // An engine that ignores the abort signal and streams on.
+    engine.summarize = async function* (request: SummaryRequest) {
+      engine.requests.push(request);
+      if (!gated) {
+        yield "Summary";
+        return;
+      }
+      for (const chunk of ["one", "two", "three"]) {
+        await new Promise<void>((resolve) => releases.push(resolve));
+        yield chunk;
+      }
+    };
+    start(platform, engine);
+    const port = await summarizeAndWait(platform);
+    gated = true;
+    port.send({ type: "ask", tabId: 1, question: "When?" });
+    await waitFor(() => releases.length === 1);
+    releases.splice(0).forEach((release) => release());
+    await waitFor(() => releases.length === 1);
+    port.send({ type: "cancel", tabId: 1 });
+    await waitFor(() => port.runEvents().at(-1)?.type === "answer-stopped");
+    const pump = setInterval(() => releases.splice(0).forEach((release) => release()), 1);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    clearInterval(pump);
+    expect(port.runEvents().at(-1)).toEqual({ type: "answer-stopped" });
+    expect(port.runEvents().filter((event) => event.type === "answer-chunk")).toEqual([{ type: "answer-chunk", text: "one" }]);
+    expect(platform.persistedStates()["1"]?.chat).toEqual([]);
+  });
+
+  it("answers a long page from the summary and the passages that match the question", async () => {
+    const filler = Array.from({ length: 80 }, (_, i) => `Routine paragraph ${i} ${"word ".repeat(60).trim()}.`);
+    const text = [...filler.slice(0, 40), "The fish pass would cost 400,000 pounds.", ...filler.slice(40)].join("\n\n");
+    const long = { ok: true, article: { title: "T", text } };
+    const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, long, URL_RESPONSE, long] });
+    const engine = new FakeEngine(["About 400,000 pounds."]);
+    engine.contextTokens = 8192;
+    start(platform, engine);
+    const port = await summarizeAndWait(platform);
+    await askAndWait(port, "What would the fish pass cost?");
+    const request = engine.requests.at(-1);
+    expect(request?.pass).toMatchObject({ kind: "answer", excerpted: true, summary: "About 400,000 pounds." });
+    expect(request?.article.text).toContain("The fish pass would cost 400,000 pounds.");
+    expect(request?.article.text.length).toBeLessThan(text.length);
+    expect(answerEvents(port)).toContainEqual({ type: "answer-start", excerpted: true });
+    expect(platform.persistedStates()["1"]?.chat?.[0]?.excerpted).toBe(true);
+  });
+
+  it("ignores a question without a finished summary, an empty one, or one past the limit", async () => {
+    // Enough page answers that only the missing summary can stop the questions.
+    const platform = new FakePlatform({
+      tabResponses: [URL_RESPONSE, { ok: false, error: "no-content" }, URL_RESPONSE, ARTICLE, URL_RESPONSE, ARTICLE],
+    });
+    const engine = new FakeEngine(["never"]);
+    start(platform, engine);
+    const port = platform.openPort();
+    port.send({ type: "watch", tabId: 1, url: PAGE_URL, watchId: 1 });
+    // No entry at all.
+    port.send({ type: "ask", tabId: 1, question: "When?" });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    // A failed summary.
+    port.send({ type: "start", tabId: 1, auto: false });
+    await waitForSettled(port);
+    port.send({ type: "ask", tabId: 1, question: "When?" });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(port.runEvents().some((event) => event.type === "ask")).toBe(false);
+
+    const done = new FakePlatform({ tabResponses: [URL_RESPONSE, ARTICLE, URL_RESPONSE, ARTICLE] });
+    const doneEngine = new FakeEngine(["ok"]);
+    start(done, doneEngine);
+    const donePort = await summarizeAndWait(done);
+    donePort.send({ type: "ask", tabId: 1, question: "   " });
+    donePort.send({ type: "ask", tabId: 1, question: "x".repeat(1_001) });
+    donePort.send({ type: "ask", tabId: 1, question: 42 });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(donePort.runEvents().some((event) => event.type === "ask")).toBe(false);
+    expect(doneEngine.requests).toHaveLength(1);
+    expect(engine.requests).toHaveLength(0);
+  });
+
+  it("ignores a question about a page the tab no longer shows, and drops the stale entry", async () => {
+    const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, ARTICLE, { url: "https://example.com/elsewhere" }] });
+    const engine = new FakeEngine(["ok"]);
+    start(platform, engine);
+    const port = await summarizeAndWait(platform);
+    port.send({ type: "ask", tabId: 1, question: "When?" });
+    await waitFor(() => Object.keys(platform.persistedStates()).length === 0);
+    expect(port.runEvents().some((event) => event.type === "ask")).toBe(false);
+    expect(engine.requests).toHaveLength(1);
+  });
+
+  it("turns an unreadable page into a failed turn, keeping the summary", async () => {
+    const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, ARTICLE, URL_RESPONSE, new Error("gone"), new Error("still gone")] });
+    start(platform, new FakeEngine(["Summary"]));
+    const port = await summarizeAndWait(platform);
+    await askAndWait(port, "When?");
+    expect(answerEvents(port)).toEqual([
+      { type: "ask", question: "When?" },
+      { type: "answer-error", code: "page-unsupported", message: "This page cannot be read." },
+    ]);
+    const stored = platform.persistedStates()["1"];
+    expect(stored?.markdown).toBe("Summary");
+    expect(stored?.chat).toEqual([
+      { question: "When?", answer: "", status: "error", excerpted: false, error: { code: "page-unsupported", message: "This page cannot be read." } },
+    ]);
+  });
+
+  it("turns a page with no text into a failed turn", async () => {
+    const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, ARTICLE, URL_RESPONSE, { ok: false, error: "no-content" }] });
+    start(platform, new FakeEngine(["Summary"]));
+    const port = await summarizeAndWait(platform);
+    await askAndWait(port, "When?");
+    expect(answerEvents(port).at(-1)).toMatchObject({ type: "answer-error", code: "no-content" });
+  });
+
+  it("turns an answer of only whitespace into a failed turn", async () => {
+    const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, ARTICLE, URL_RESPONSE, ARTICLE] });
+    /** Summarizes, then answers with nothing but whitespace. */
+    class BlankAnswers extends FakeEngine {
+      override async *summarize(request: SummaryRequest, signal?: AbortSignal): AsyncIterable<string> {
+        if (request.pass?.kind === "answer") {
+          this.requests.push(request);
+          yield* ["\n", "  \n"];
+          return;
+        }
+        yield* super.summarize(request, signal);
+      }
+    }
+    start(platform, new BlankAnswers(["Summary."]));
+    const port = await summarizeAndWait(platform);
+    await askAndWait(port, "When?");
+    expect(answerEvents(port).at(-1)?.type).toBe("answer-error");
+    expect(platform.persistedStates()["1"]?.chat?.[0]?.status).toBe("error");
+  });
+
+  it("turns an empty answer and an engine error into failed turns", async () => {
+    // The summary streams; the answer comes back empty.
+    let calls = 0;
+    const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, ARTICLE, URL_RESPONSE, ARTICLE] });
+    const engine = new FakeEngine(["Summary"]);
+    const summarize = engine.summarize.bind(engine);
+    engine.summarize = (request, signal) => (calls++ === 0 ? summarize(request, signal) : (async function* () {})());
+    start(platform, engine);
+    const port = await summarizeAndWait(platform);
+    await askAndWait(port, "When?");
+    expect(answerEvents(port).at(-1)).toEqual({ type: "answer-error", code: "empty-summary", message: "The model finished without writing an answer." });
+    expect(platform.persistedStates()["1"]?.chat?.[0]?.status).toBe("error");
+
+    const failing = new FakePlatform({ tabResponses: [URL_RESPONSE, ARTICLE, URL_RESPONSE, ARTICLE] });
+    const failingEngine = new FakeEngine(["Summary"]);
+    const summarizeOnce = failingEngine.summarize.bind(failingEngine);
+    let failingCalls = 0;
+    failingEngine.summarize = (request, signal) => {
+      if (failingCalls++ === 0) {
+        return summarizeOnce(request, signal);
+      }
+      throw new EngineError("model-missing", "no such model");
+    };
+    start(failing, failingEngine);
+    const failingPort = await summarizeAndWait(failing);
+    await askAndWait(failingPort, "When?");
+    expect(answerEvents(failingPort).at(-1)).toEqual({ type: "answer-error", code: "model-missing", message: "no such model" });
+  });
+
+  describe("stopping an answer", () => {
+    /** A summarized tab whose next answer waits on the gate between chunks. */
+    async function answering(extraResponses: unknown[] = []): Promise<{ platform: FakePlatform; engine: FakeEngine; port: FakePort; releases: (() => void)[] }> {
+      const releases: (() => void)[] = [];
+      let gated = false;
+      const gate = () => (gated ? new Promise<void>((resolve) => releases.push(resolve)) : Promise.resolve());
+      const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, ARTICLE, URL_RESPONSE, ARTICLE, URL_RESPONSE, ARTICLE, ...extraResponses] });
+      const engine = new FakeEngine(["one", "two"], undefined, { state: "ok", models: [] }, gate);
+      start(platform, engine);
+      const port = await summarizeAndWait(platform);
+      await askAndWait(port, "Earlier?");
+      gated = true;
+      port.send({ type: "ask", tabId: 1, question: "Now?" });
+      await waitFor(() => releases.length === 1);
+      releases.splice(0).forEach((release) => release());
+      await waitFor(() => releases.length === 1 && port.runEvents().some((event) => event.type === "answer-chunk" && event.text === "one" && port.runEvents().filter((e) => e.type === "ask").length === 2));
+      return { platform, engine, port, releases };
+    }
+
+    const earlier: ChatTurn = { question: "Earlier?", answer: "onetwo", status: "done", excerpted: false };
+
+    it("cancel removes the unfinished turn, keeps the summary and earlier turns, and tells watchers", async () => {
+      const { platform, engine, port, releases } = await answering();
+      expect(platform.persistedStates()["1"]?.chat?.at(-1)?.status).toBe("answering");
+      port.send({ type: "cancel", tabId: 1 });
+      await waitFor(() => engine.signal?.aborted === true);
+      expect(port.runEvents().at(-1)).toEqual({ type: "answer-stopped" });
+      const before = port.runEvents().length;
+      releases.splice(0).forEach((release) => release());
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      // The aborted run writes and posts nothing more.
+      expect(port.runEvents()).toHaveLength(before);
+      const stored = platform.persistedStates()["1"];
+      expect(stored?.chat).toEqual([earlier]);
+      expect(stored?.markdown).toBe("onetwo");
+      expect(stored?.status).toEqual({ kind: "done" });
+    });
+
+    it("clear-chat stops the answer and empties the thread, keeping the summary", async () => {
+      const { platform, engine, port, releases } = await answering();
+      port.send({ type: "clear-chat", tabId: 1 });
+      await waitFor(() => port.runEvents().at(-1)?.type === "chat-cleared");
+      expect(engine.signal?.aborted).toBe(true);
+      releases.splice(0).forEach((release) => release());
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      expect(platform.persistedStates()["1"]?.chat).toEqual([]);
+      expect(platform.persistedStates()["1"]?.markdown).toBe("onetwo");
+    });
+
+    it("a new question supersedes the unfinished one", async () => {
+      const { platform, port, releases } = await answering([URL_RESPONSE, ARTICLE]);
+      port.send({ type: "ask", tabId: 1, question: "Instead?" });
+      const pump = setInterval(() => releases.splice(0).forEach((release) => release()), 1);
+      try {
+        await waitFor(() => platform.persistedStates()["1"]?.chat?.at(-1)?.status === "done" && platform.persistedStates()["1"]?.chat?.length === 2);
+      } finally {
+        clearInterval(pump);
+      }
+      expect(platform.persistedStates()["1"]?.chat?.map((turn) => turn.question)).toEqual(["Earlier?", "Instead?"]);
+    });
+
+    it("a summary run supersedes the answer and carries the answered turns over on the same page", async () => {
+      const { platform, port, releases } = await answering([URL_RESPONSE, ARTICLE]);
+      port.send({ type: "start", tabId: 1, auto: false });
+      const pump = setInterval(() => releases.splice(0).forEach((release) => release()), 1);
+      try {
+        await waitFor(() => port.runEvents().filter((event) => event.type === "done").length === 2);
+      } finally {
+        clearInterval(pump);
+      }
+      const stored = platform.persistedStates()["1"];
+      expect(stored?.status).toEqual({ kind: "done" });
+      expect(stored?.chat).toEqual([earlier]);
+    });
+  });
+
+  it("an answer supersedes a summary running on another tab", async () => {
+    const releases: (() => void)[] = [];
+    let gated = false;
+    const gate = () => (gated ? new Promise<void>((resolve) => releases.push(resolve)) : Promise.resolve());
+    const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, ARTICLE, URL_RESPONSE, ARTICLE, URL_RESPONSE, ARTICLE] });
+    const engine = new FakeEngine(["one"], undefined, { state: "ok", models: [] }, gate);
+    start(platform, engine);
+    const port = await summarizeAndWait(platform);
+    gated = true;
+    port.send({ type: "start", tabId: 2, auto: true });
+    await waitFor(() => releases.length === 1);
+    gated = false;
+    await askAndWait(port, "When?");
+    expect(engine.signals[1]?.aborted).toBe(true);
+    expect(platform.persistedStates()["2"]).toBeUndefined();
+    expect(platform.persistedStates()["1"]?.chat?.[0]?.status).toBe("done");
+  });
+
+  it("puts the finished summary and its thread back when a re-summarize of the same page is stopped", async () => {
+    const releases: (() => void)[] = [];
+    let gated = false;
+    const gate = () => (gated ? new Promise<void>((resolve) => releases.push(resolve)) : Promise.resolve());
+    const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, ARTICLE, URL_RESPONSE, ARTICLE, URL_RESPONSE, ARTICLE] });
+    const engine = new FakeEngine(["one", "two"], undefined, { state: "ok", models: [] }, gate);
+    start(platform, engine);
+    const port = await summarizeAndWait(platform);
+    await askAndWait(port, "When?");
+    const before = platform.persistedStates()["1"];
+    expect(before?.chat?.[0]?.status).toBe("done");
+
+    gated = true;
+    port.send({ type: "start", tabId: 1, auto: false });
+    await waitFor(() => releases.length === 1);
+    expect(platform.persistedStates()["1"]?.status.kind).toBe("running");
+    const sent = port.received.length;
+    port.send({ type: "cancel", tabId: 1 });
+    await waitFor(() => platform.persistedStates()["1"]?.status.kind === "done");
+    releases.splice(0).forEach((release) => release());
+    await new Promise((resolve) => setTimeout(resolve, 5));
+
+    expect(platform.persistedStates()["1"]).toEqual(before);
+    // The panel watching the tab gets the restored entry as a snapshot for its current watch.
+    expect(port.received.slice(sent)).toContainEqual({ type: "tab-state", watchId: 1, tabId: 1, state: before });
+  });
+
+  it("persists the entry a re-summarize replaced, and a restart mid-run puts it back", async () => {
+    const releases: (() => void)[] = [];
+    let gated = false;
+    const gate = () => (gated ? new Promise<void>((resolve) => releases.push(resolve)) : Promise.resolve());
+    const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, ARTICLE, URL_RESPONSE, ARTICLE, URL_RESPONSE, ARTICLE] });
+    start(platform, new FakeEngine(["one", "two"], undefined, { state: "ok", models: [] }, gate));
+    const port = await summarizeAndWait(platform);
+    await askAndWait(port, "When?");
+    const before = platform.persistedStates()["1"];
+    gated = true;
+    port.send({ type: "start", tabId: 1, auto: false });
+    await waitFor(() => releases.length === 1);
+    await waitFor(() => (platform.session.get("tab-state-replaced") as Record<string, TabSummaryState> | undefined)?.["1"] !== undefined);
+    expect(platform.persistedStates()["1"]?.status.kind).toBe("running");
+
+    // The worker restarts mid-run: a new background over the same session storage.
+    const restarted = new FakePlatform({ session: Object.fromEntries(platform.session) });
+    start(restarted, new FakeEngine());
+    const restored = (await restarted.dispatch({ type: "get-tab-state", tabId: 1, url: PAGE_URL })) as { state: TabSummaryState | null };
+    expect(restored.state).toEqual(before);
+    releases.splice(0).forEach((release) => release());
+  });
+
+  it("forgets the replaced entry once the re-summarize finishes", async () => {
+    const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, ARTICLE, URL_RESPONSE, ARTICLE] });
+    start(platform, new FakeEngine(["ok"]));
+    const port = await summarizeAndWait(platform);
+    port.send({ type: "start", tabId: 1, auto: false });
+    await waitFor(() => port.runEvents().filter((event) => event.type === "done").length === 2);
+    await waitFor(() => JSON.stringify(platform.session.get("tab-state-replaced")) === "{}");
+  });
+
+  it("gives a panel its summary back when a re-summarize is stopped before it replaced the entry", async () => {
+    const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, ARTICLE, URL_RESPONSE, ARTICLE] });
+    start(platform, new FakeEngine(["ok"]));
+    const port = await summarizeAndWait(platform);
+    const before = platform.persistedStates()["1"];
+    const sent = port.received.length;
+    // Cancelled while the run still loads its settings, before it replaced the entry.
+    port.send({ type: "start", tabId: 1, auto: false });
+    port.send({ type: "cancel", tabId: 1 });
+    await waitFor(() => port.received.length > sent);
+    expect(port.received.slice(sent)).toContainEqual({ type: "tab-state", watchId: 1, tabId: 1, state: before });
+    expect(platform.persistedStates()["1"]).toEqual(before);
+  });
+
+  it("tells the panel to drop the thread when a summary run starts on another page", async () => {
+    const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, ARTICLE, URL_RESPONSE, ARTICLE, { url: "https://example.com/next" }, ARTICLE] });
+    start(platform, new FakeEngine(["ok"]));
+    const port = await summarizeAndWait(platform);
+    await askAndWait(port, "When?");
+    const sent = port.runEvents().length;
+    port.send({ type: "start", tabId: 1, auto: false });
+    await waitFor(() => port.runEvents().filter((event) => event.type === "done").length === 2);
+    expect(port.runEvents().slice(sent, sent + 2)).toEqual([{ type: "chat-cleared" }, { type: "phase", phase: "extracting", auto: false }]);
+  });
+
+  it("tells the panel when a question finds the tab on another page", async () => {
+    const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, ARTICLE, { url: "https://example.com/next" }] });
+    start(platform, new FakeEngine(["ok"]));
+    const port = await summarizeAndWait(platform);
+    const sent = port.received.length;
+    port.send({ type: "ask", tabId: 1, question: "When?" });
+    await waitFor(() => platform.persistedStates()["1"] === undefined);
+    await waitFor(() => port.received.length > sent);
+    expect(port.received.slice(sent)).toEqual([{ type: "tab-state", watchId: 1, tabId: 1, state: null }]);
+  });
+
+  it("forgets a stopped first summary, with nothing to put back", async () => {
+    const releases: (() => void)[] = [];
+    const gate = () => new Promise<void>((resolve) => releases.push(resolve));
+    const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, ARTICLE] });
+    start(platform, new FakeEngine(["one"], undefined, { state: "ok", models: [] }, gate));
+    const port = platform.openPort();
+    port.send({ type: "watch", tabId: 1, url: PAGE_URL, watchId: 1 });
+    port.send({ type: "start", tabId: 1, auto: false });
+    await waitFor(() => releases.length === 1);
+    port.send({ type: "cancel", tabId: 1 });
+    await waitFor(() => platform.persistedStates()["1"] === undefined);
+    expect(port.received.filter((message) => message.type === "tab-state")).toHaveLength(1);
+  });
+
+  it("drops the thread when the same tab is summarized on another page", async () => {
+    const platform = new FakePlatform({
+      tabResponses: [URL_RESPONSE, ARTICLE, URL_RESPONSE, ARTICLE, { url: "https://example.com/next" }, ARTICLE],
+    });
+    start(platform, new FakeEngine(["ok"]));
+    const port = await summarizeAndWait(platform);
+    await askAndWait(port, "When?");
+    expect(platform.persistedStates()["1"]?.chat).toHaveLength(1);
+    port.send({ type: "start", tabId: 1, auto: false });
+    await waitFor(() => port.runEvents().filter((event) => event.type === "done").length === 2);
+    expect(platform.persistedStates()["1"]?.url).toBe("https://example.com/next");
+    expect(platform.persistedStates()["1"]?.chat).toEqual([]);
+  });
+
+  it("drops the thread with the entry when the tab navigates", async () => {
+    const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, ARTICLE, URL_RESPONSE, ARTICLE] });
+    start(platform, new FakeEngine(["ok"]));
+    const port = await summarizeAndWait(platform);
+    await askAndWait(port, "When?");
+    const revisit = platform.openPort();
+    revisit.send({ type: "watch", tabId: 1, url: "https://example.com/elsewhere", watchId: 2 });
+    await waitFor(() => revisit.snapshots().length === 1);
+    expect(revisit.snapshots()).toEqual([null]);
+    expect(platform.persistedStates()).toEqual({});
+  });
+
+  it("restores answered and failed turns after a restart and drops one still being answered", async () => {
+    const done: ChatTurn = { question: "Q1?", answer: "A1.", status: "done", excerpted: false };
+    const failed: ChatTurn = { question: "Q2?", answer: "", status: "error", excerpted: false, error: { code: "engine-error", message: "x" } };
+    const open: ChatTurn = { question: "Q3?", answer: "half", status: "answering", excerpted: true };
+    const stored: TabSummaryState = { url: PAGE_URL, status: { kind: "done" }, title: "T", truncated: false, markdown: "S", auto: false, chat: [done, failed, open] };
+    const legacy: TabSummaryState = { url: PAGE_URL, status: { kind: "done" }, title: "T", truncated: false, markdown: "Old", auto: false };
+    const platform = new FakePlatform({ session: { "tab-state": { "1": stored, "2": legacy } } });
+    start(platform, new FakeEngine());
+    const restored = (await platform.dispatch({ type: "get-tab-state", tabId: 1, url: PAGE_URL })) as { state: TabSummaryState | null };
+    expect(restored.state?.chat).toEqual([done, failed]);
+    const older = (await platform.dispatch({ type: "get-tab-state", tabId: 2, url: PAGE_URL })) as { state: TabSummaryState | null };
+    expect(older.state).toEqual(legacy);
+  });
+
+  it("keeps the heartbeat going while an answer runs, and stops it after", async () => {
+    const releases: (() => void)[] = [];
+    let gated = false;
+    const gate = () => (gated ? new Promise<void>((resolve) => releases.push(resolve)) : Promise.resolve());
+    const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, ARTICLE, URL_RESPONSE, ARTICLE] });
+    const engine = new FakeEngine(["one"], undefined, { state: "ok", models: [] }, gate);
+    start(platform, engine, 2);
+    const port = await summarizeAndWait(platform);
+    gated = true;
+    port.send({ type: "ask", tabId: 1, question: "When?" });
+    await waitFor(() => releases.length === 1);
+    const before = platform.sessionWrites;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(platform.sessionWrites).toBeGreaterThan(before + 2);
+    releases.splice(0).forEach((release) => release());
+    await waitFor(() => port.runEvents().some((event) => event.type === "answer-done"));
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const after = platform.sessionWrites;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(platform.sessionWrites).toBe(after);
   });
 });

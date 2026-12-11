@@ -4,20 +4,25 @@
 // navigations, stale snapshots, events racing a snapshot) are unit-testable;
 // main.ts only paints the result.
 
-import type { SummarizeEvent, SummarizePortEvent, SummarizeProgress, TabSummaryState } from "@offline-tldr/shared";
+import type { ChatTurn, SummarizeEvent, SummarizePortEvent, SummarizeProgress, TabSummaryState } from "@offline-tldr/shared";
 
 /** What the panel shows for the watched tab. */
 export interface RunView {
+  /** A summary run is on. */
   running: boolean;
+  /** The summary finished; questions can be asked about the page. */
+  done: boolean;
   /** Whether an auto run produced it; auto runs render expected errors quietly. */
   auto: boolean;
   title: string;
   truncated: boolean;
   markdown: string;
+  /** Questions about the page, oldest first; the last may still be answering. */
+  chat: ChatTurn[];
 }
 
 export function emptyView(): RunView {
-  return { running: false, auto: false, title: "", truncated: false, markdown: "" };
+  return { running: false, done: false, auto: false, title: "", truncated: false, markdown: "", chat: [] };
 }
 
 export function viewFromState(state: TabSummaryState | null): RunView {
@@ -26,10 +31,12 @@ export function viewFromState(state: TabSummaryState | null): RunView {
   }
   return {
     running: state.status.kind === "running",
+    done: state.status.kind === "done",
     auto: state.auto,
     title: state.title,
     truncated: state.truncated,
     markdown: state.markdown,
+    chat: state.chat ?? [],
   };
 }
 
@@ -38,20 +45,57 @@ export function viewFromState(state: TabSummaryState | null): RunView {
  * another surface started for this tab) and resets the accumulation to that
  * run's mode; the article event clears the summary body again in case the
  * reset was missed (a snapshot of the previous summary arriving between the
- * two events).
+ * two events). A new summary keeps the answered turns: the background
+ * carries them over when the page is the same, and another page reaches the
+ * panel as a navigation, which re-watches the tab and takes its snapshot.
+ *
+ * Answer events apply to the turn being answered, the last one when it is
+ * unfinished. Opening any run (a summary or another question) supersedes an
+ * unfinished answer, so its turn is dropped, as the background drops it.
  */
 export function applyRunEvent(view: RunView, event: SummarizeEvent): RunView {
   switch (event.type) {
     case "phase":
-      return event.phase === "extracting" ? { ...emptyView(), running: true, auto: event.auto } : { ...view, running: true };
+      return event.phase === "extracting"
+        ? { ...emptyView(), running: true, auto: event.auto, chat: view.chat.filter((turn) => turn.status === "done") }
+        : { ...view, running: true, done: false };
     case "article":
       return { ...view, title: event.title, truncated: event.truncated, markdown: "" };
     case "chunk":
       return { ...view, markdown: view.markdown + event.text };
     case "done":
+      return { ...view, running: false, done: true };
     case "error":
-      return { ...view, running: false };
+      return { ...view, running: false, done: false };
+    case "ask":
+      return { ...view, chat: [...view.chat.filter(settled), { question: event.question, answer: "", status: "reading", excerpted: false }] };
+    case "answer-start":
+      return updateOpenTurn(view, (turn) => ({ ...turn, status: "answering", excerpted: event.excerpted }));
+    case "answer-chunk":
+      return updateOpenTurn(view, (turn) => ({ ...turn, answer: turn.answer + event.text }));
+    case "answer-done":
+      return updateOpenTurn(view, (turn) => ({ ...turn, status: "done" }));
+    case "answer-error":
+      return updateOpenTurn(view, (turn) => ({ ...turn, status: "error", error: { code: event.code, message: event.message } }));
+    case "answer-stopped":
+      return { ...view, chat: view.chat.filter(settled) };
+    case "chat-cleared":
+      return { ...view, chat: [] };
   }
+}
+
+/** A turn whose answer is no longer being written. */
+export function settled(turn: ChatTurn): boolean {
+  return turn.status === "done" || turn.status === "error";
+}
+
+/** Applies a change to the turn being answered; with none open (the event raced a stop), the view is unchanged. */
+function updateOpenTurn(view: RunView, change: (turn: ChatTurn) => ChatTurn): RunView {
+  const last = view.chat.at(-1);
+  if (!last || settled(last)) {
+    return view;
+  }
+  return { ...view, chat: [...view.chat.slice(0, -1), change(last)] };
 }
 
 /**

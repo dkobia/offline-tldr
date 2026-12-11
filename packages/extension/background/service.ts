@@ -1,5 +1,6 @@
-// Background orchestration: engine configuration, summarization routing, and
-// the per-tab summary store. The background owns each tab's summary state
+// Background orchestration: engine configuration, summarization and answer
+// routing, and the per-tab store (a summary and the questions asked about the
+// page since). The background owns each tab's summary state
 // (issue #7); the panel is a view over the active tab's entry, watching it
 // through the summarize port. Parameterized over Platform and the engine
 // factory so it is testable with fakes; the entry point (index.ts) wires in
@@ -11,10 +12,11 @@
 // summaries; handlers that touch it await the restore first.
 
 import type { Platform, PlatformPort } from "../platform/types";
-import { pageKey, planSummary, runSummary } from "@offline-tldr/core";
+import { MAX_QUESTION_CHARS, pageKey, planAnswer, planSummary, runSummary } from "@offline-tldr/core";
 import {
   SUMMARIZE_PORT,
   type BackgroundRequest,
+  type ChatTurn,
   type ExtractArticleResponse,
   type GetActivePageResponse,
   type GetPageUrlResponse,
@@ -33,6 +35,8 @@ import { EngineError, type EngineClient } from "./engines";
 
 const SETTINGS_KEY = "settings";
 const TAB_STATE_KEY = "tab-state";
+/** Finished entries that a running re-summarize of the same page replaced, so a stop or a restart can put them back. */
+const REPLACED_STATE_KEY = "tab-state-replaced";
 /** Streaming chunks arrive fast; batch their session-storage writes. */
 const PERSIST_THROTTLE_MS = 300;
 
@@ -64,9 +68,22 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
 
   const tabStates = new Map<number, TabSummaryState>();
   /** Ports watching a tab's run events; a port watches at most one tab. */
-  const watchers = new Map<PlatformPort, number>();
-  /** The one in-flight run; local engines are resource-hungry, so starting a run supersedes any other. */
-  let activeRun: { tabId: number; abort: AbortController } | null = null;
+  const watchers = new Map<PlatformPort, { tabId: number; watchId: number }>();
+  /**
+   * The one in-flight run, a summary or an answer; local engines are
+   * resource-hungry, so starting either supersedes any other.
+   */
+  let activeRun: {
+    tabId: number;
+    kind: "summary" | "answer";
+    abort: AbortController;
+  } | null = null;
+  /**
+   * Per tab, the finished entry a running re-summarize of the same page
+   * replaced. A stop puts it back, and so does a restart: the running entry
+   * would otherwise go, and the summary and the thread with it.
+   */
+  const replacedStates = new Map<number, TabSummaryState>();
   const ready = restore();
 
   platform.onTabRemoved((tabId) => {
@@ -114,6 +131,12 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
             }
           });
           break;
+        case "ask":
+          void startAsk(command.tabId, command.question);
+          break;
+        case "clear-chat":
+          void clearChat(command.tabId);
+          break;
       }
     });
   });
@@ -122,9 +145,16 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
 
   async function restore(): Promise<void> {
     const stored = await platform.getSessionValue<Record<string, TabSummaryState>>(TAB_STATE_KEY, {});
-    for (const [tabId, state] of Object.entries(stored)) {
-      // A run does not survive a background restart; only finished entries return.
-      if (state.status.kind !== "running") {
+    const replaced = await platform.getSessionValue<Record<string, TabSummaryState>>(REPLACED_STATE_KEY, {});
+    for (const [tabId, entry] of Object.entries(stored)) {
+      // A run does not survive a background restart; only finished entries
+      // return, without a turn whose answer was still being written. A
+      // re-summarize that was running gives way to the entry it replaced.
+      const state = entry.status.kind === "running" ? replaced[tabId] : entry;
+      if (state && state.status.kind !== "running") {
+        if (state.chat) {
+          state.chat = state.chat.filter(finished);
+        }
         tabStates.set(Number(tabId), state);
       }
     }
@@ -137,9 +167,14 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
     clearTimeout(persistTimer);
     persistTimer = undefined;
     const snapshot = Object.fromEntries([...tabStates].map(([tabId, state]) => [String(tabId), state]));
+    const replaced = Object.fromEntries([...replacedStates].map(([tabId, state]) => [String(tabId), state]));
     // Chained so a slow earlier write can never land after a newer snapshot;
-    // the restore path trusts the last write.
-    persistChain = persistChain.then(() => platform.setSessionValue(TAB_STATE_KEY, snapshot)).catch(() => {});
+    // the restore path trusts the last write. The replaced entries go first:
+    // a running entry is never stored without the one it would give way to.
+    persistChain = persistChain
+      .then(() => platform.setSessionValue(REPLACED_STATE_KEY, replaced))
+      .then(() => platform.setSessionValue(TAB_STATE_KEY, snapshot))
+      .catch(() => {});
   }
 
   function persistSoon(): void {
@@ -179,30 +214,72 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
       activeRun.abort.abort();
       activeRun = null;
     }
-    if (tabStates.delete(tabId)) {
+    const hadReplaced = replacedStates.delete(tabId);
+    if (tabStates.delete(tabId) || hadReplaced) {
       persistNow();
     }
   }
 
-  /** Aborts the in-flight run and forgets its unfinished entry, so revisiting that tab can run again. */
+  /**
+   * Aborts the in-flight run. A summary's unfinished entry is forgotten, so
+   * revisiting that tab can run again, unless it re-summarized a page that
+   * already had a finished summary: that entry (and its thread) comes back,
+   * and watchers get a fresh snapshot of it. An answer's unfinished turn is taken
+   * out of the thread (the summary and earlier turns stay), and watchers are
+   * told, since the aborted run itself posts nothing more.
+   */
   function stopActiveRun(): void {
     if (!activeRun) {
       return;
     }
-    activeRun.abort.abort();
-    if (tabStates.get(activeRun.tabId)?.status.kind === "running") {
-      tabStates.delete(activeRun.tabId);
-      persistNow();
-    }
+    const { tabId, kind, abort } = activeRun;
+    abort.abort();
     activeRun = null;
+    const entry = tabStates.get(tabId);
+    if (kind === "summary" && entry?.status.kind === "running") {
+      const replaced = replacedStates.get(tabId);
+      replacedStates.delete(tabId);
+      if (replaced) {
+        tabStates.set(tabId, replaced);
+        resync(tabId, replaced);
+      } else {
+        tabStates.delete(tabId);
+      }
+      persistNow();
+    } else if (kind === "summary" && entry) {
+      // Stopped before it replaced the entry: the panel already cleared its
+      // view for the new run, so it gets the summary it had back.
+      resync(tabId, entry);
+    } else if (kind === "answer") {
+      if (entry?.chat?.some((turn) => !finished(turn))) {
+        entry.chat = entry.chat.filter(finished);
+        persistNow();
+      }
+      broadcast(tabId, { type: "answer-stopped" });
+    }
   }
 
   function broadcast(tabId: number, event: SummarizeEvent): void {
     const message: SummarizePortEvent = { type: "tab-event", tabId, event };
     for (const [port, watched] of watchers) {
-      if (watched !== tabId) {
+      if (watched.tabId !== tabId) {
         continue;
       }
+      try {
+        port.postMessage(message);
+      } catch {
+        watchers.delete(port);
+      }
+    }
+  }
+
+  /** Sends each watcher of the tab a snapshot for its current watch, when the stored state changed under a run's events. */
+  function resync(tabId: number, state: TabSummaryState | null): void {
+    for (const [port, watched] of watchers) {
+      if (watched.tabId !== tabId) {
+        continue;
+      }
+      const message: SummarizePortEvent = { type: "tab-state", watchId: watched.watchId, tabId, state };
       try {
         port.postMessage(message);
       } catch {
@@ -214,7 +291,7 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
   async function handleWatch(port: PlatformPort, { tabId, url, watchId }: Extract<SummarizeCommand, { type: "watch" }>): Promise<void> {
     // Subscribe before the (possibly slow) read; the panel ignores run events
     // until the snapshot arrives, and the snapshot folds them in.
-    watchers.set(port, tabId);
+    watchers.set(port, { tabId, watchId });
     const state = await readTabState(tabId, url);
     const message: SummarizePortEvent = { type: "tab-state", watchId, tabId, state };
     try {
@@ -280,18 +357,30 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
   async function startRun(tabId: number, auto: boolean): Promise<void> {
     await ready;
     stopActiveRun();
+    await holdRunSlot(tabId, "summary", (signal) => runSummarize(tabId, auto, signal));
+  }
+
+  /**
+   * Runs `work` as the one in-flight run. Each heartbeat writes the tab
+   * store: an extension API call, which keeps the worker (and with it the
+   * run) alive, and leaves the stored state current. The caller has already
+   * stopped whatever ran before.
+   */
+  async function holdRunSlot(tabId: number, kind: "summary" | "answer", work: (signal: AbortSignal) => Promise<void>): Promise<void> {
     const abort = new AbortController();
-    const run = { tabId, abort };
+    const run = { tabId, kind, abort };
     activeRun = run;
-    // Each beat writes the tab store: an extension API call, which keeps the
-    // worker (and with it the run) alive, and leaves the stored state current.
     const heartbeat = setInterval(persistNow, keepAliveMs);
     try {
-      await runSummarize(tabId, auto, abort.signal);
+      await work(abort.signal);
     } finally {
       clearInterval(heartbeat);
       if (activeRun === run) {
         activeRun = null;
+        // The run ended on its own: its entry stands, and nothing is left to put back.
+        if (kind === "summary") {
+          replacedStates.delete(tabId);
+        }
       }
       persistNow();
     }
@@ -342,10 +431,24 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
       // The entry replaces any previous state for the tab BEFORE "extracting"
       // is broadcast: a watcher attaching mid-run must never see an old
       // snapshot without the reset event that follows it, or it would append
-      // the new run's chunks to the old summary.
-      state = { url, status: { kind: "running", phase: "extracting" }, title: "", truncated: false, markdown: "", auto };
+      // the new run's chunks to the old summary. Re-summarizing the same page
+      // (another format, say) keeps the questions answered about it.
+      const previous = tabStates.get(tabId);
+      const samePage = previous !== undefined && urlKey(previous.url) === urlKey(url);
+      const chat = samePage ? (previous.chat ?? []).filter((turn) => turn.status === "done") : [];
+      if (samePage && previous.status.kind === "done") {
+        // Stopping this run, or a restart during it, puts the finished summary and its thread back.
+        replacedStates.set(tabId, { ...previous, chat });
+      } else {
+        replacedStates.delete(tabId);
+      }
+      state = { url, status: { kind: "running", phase: "extracting" }, title: "", truncated: false, markdown: "", auto, chat };
       tabStates.set(tabId, state);
       persistNow();
+      if (previous && !samePage) {
+        // The panel keeps a thread across a re-summarize; another page's thread must go.
+        post({ type: "chat-cleared" });
+      }
       post({ type: "phase", phase: "extracting", auto });
 
       let extracted: ExtractArticleResponse;
@@ -405,7 +508,8 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
       );
       let sawContent = false;
       for await (const chunk of stream) {
-        sawContent = true;
+        // Whitespace alone is no summary or answer (a thinking model can end with just newlines).
+        sawContent ||= chunk.trim().length > 0;
         write(
           (entry) => {
             entry.markdown += chunk;
@@ -436,4 +540,169 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
       }
     }
   }
+
+  // ---- Questions about the page -----------------------------------------------------
+
+  /**
+   * Asks a question about a tab's page, once its summary is done. The page is
+   * read again for every question (cheap, and current), so the stored state
+   * stays small and an answer is grounded in what the page shows now.
+   */
+  async function startAsk(tabId: number, rawQuestion: string): Promise<void> {
+    await ready;
+    const question = typeof rawQuestion === "string" ? rawQuestion.trim() : "";
+    if (question.length === 0 || question.length > MAX_QUESTION_CHARS) {
+      return;
+    }
+    // Validates the entry against the page the tab shows now; a tab that
+    // navigated loses its entry here, and the question with it. A panel that
+    // asked about the old page (a navigation it did not see) is told, so it
+    // stops offering a summary that is gone.
+    const before = tabStates.get(tabId);
+    const entry = await readTabState(tabId);
+    if (before && !tabStates.has(tabId)) {
+      resync(tabId, null);
+    }
+    if (!entry || entry.status.kind !== "done" || tabStates.get(tabId) !== entry) {
+      return;
+    }
+    stopActiveRun();
+    await holdRunSlot(tabId, "answer", (signal) => runAnswer(tabId, entry, question, signal));
+  }
+
+  async function runAnswer(tabId: number, entry: TabSummaryState, question: string, signal: AbortSignal): Promise<void> {
+    const history = (entry.chat ?? []).filter((turn) => turn.status === "done").map(({ question: asked, answer }) => ({ question: asked, answer }));
+    const turn: ChatTurn = { question, answer: "", status: "reading", excerpted: false };
+    entry.chat = [...(entry.chat ?? []), turn];
+    persistNow();
+    broadcast(tabId, { type: "ask", question });
+
+    const post = (event: SummarizeEvent) => {
+      if (!signal.aborted) {
+        broadcast(tabId, event);
+      }
+    };
+    /** Mutates the turn; a no-op once aborted, or once the entry is no longer the tab's. */
+    const write = (mutate: (turn: ChatTurn) => void, { urgent = true } = {}) => {
+      if (signal.aborted || tabStates.get(tabId) !== entry) {
+        return;
+      }
+      mutate(turn);
+      if (urgent) {
+        persistNow();
+      } else {
+        persistSoon();
+      }
+    };
+    const fail = (code: SummarizeErrorCode, message: string) => {
+      write((target) => {
+        target.status = "error";
+        target.error = { code, message };
+      });
+      post({ type: "answer-error", code, message });
+    };
+
+    try {
+      const settings = await loadSettings();
+      let extracted: ExtractArticleResponse;
+      try {
+        extracted = await extractFromTab(tabId);
+      } catch {
+        fail("page-unsupported", "This page cannot be read.");
+        return;
+      }
+      if (signal.aborted) {
+        return;
+      }
+      if (!extracted?.ok) {
+        fail("no-content", "No readable article text found on this page.");
+        return;
+      }
+      const article = extracted.article;
+      const engine = createEngine(settings);
+      // Planned like a summary, against what the loaded model can take: the
+      // whole page when it fits, otherwise the summary and the passages that
+      // best match the question.
+      const contextTokens = await engine.contextLength(signal);
+      if (signal.aborted) {
+        return;
+      }
+      const plan = planAnswer({
+        text: article.text,
+        summary: entry.markdown,
+        history,
+        question,
+        contextTokens,
+        maxWords: settings.maxWords,
+        reasoning: engine.reasoning,
+      });
+      write((target) => {
+        target.status = "answering";
+        target.excerpted = plan.pass.excerpted;
+      });
+      post({ type: "answer-start", excerpted: plan.pass.excerpted });
+
+      const stream = engine.summarize(
+        {
+          article: { ...article, text: plan.text },
+          format: settings.format,
+          maxWords: settings.maxWords,
+          maxOutputTokens: plan.outputTokens,
+          pass: plan.pass,
+        },
+        signal,
+      );
+      // Once stopped, the stream may still yield (an engine that ignores the
+      // signal); write and post are no-ops by then, so nothing reaches the thread.
+      let sawContent = false;
+      for await (const chunk of stream) {
+        // Whitespace alone is no summary or answer (a thinking model can end with just newlines).
+        sawContent ||= chunk.trim().length > 0;
+        write(
+          (target) => {
+            target.answer += chunk;
+          },
+          { urgent: false },
+        );
+        post({ type: "answer-chunk", text: chunk });
+      }
+      if (!sawContent) {
+        fail("empty-summary", "The model finished without writing an answer.");
+        return;
+      }
+      write((target) => {
+        target.status = "done";
+      });
+      post({ type: "answer-done" });
+    } catch (error) {
+      if (signal.aborted) {
+        return;
+      }
+      if (error instanceof EngineError) {
+        fail(error.code, error.message);
+      } else {
+        fail("engine-error", String(error));
+      }
+    }
+  }
+
+  /** Empties a tab's thread, stopping an answer in progress; the summary stays. */
+  async function clearChat(tabId: number): Promise<void> {
+    await ready;
+    if (activeRun?.tabId === tabId && activeRun.kind === "answer") {
+      stopActiveRun();
+    }
+    const entry = tabStates.get(tabId);
+    if (!entry) {
+      return;
+    }
+    entry.chat = [];
+    persistNow();
+    broadcast(tabId, { type: "chat-cleared" });
+  }
+}
+
+/** A turn whose answer is no longer being written: done, or failed. */
+function finished(turn: ChatTurn): boolean {
+  return turn.status === "done" || turn.status === "error";
 }
