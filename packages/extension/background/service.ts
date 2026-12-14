@@ -34,9 +34,12 @@ import {
   type GetActivePageResponse,
   type GetExtractedTextResponse,
   type GetPageUrlResponse,
+  type GetReviewPromptResponse,
   type GetSelectionResponse,
   type SelectionLengthResponse,
   type GetSettingsResponse,
+  type ReviewPromptChangedNotice,
+  type ReviewPromptState,
   type SettingsChangedNotice,
   type GetTabStateResponse,
   type ProbeEngineResponse,
@@ -48,6 +51,13 @@ import {
   type TabSummaryState,
 } from "@offline-tldr/shared";
 import { autoSiteRule, defaultSettings, editAutoSites, normalizeSettings, resolveFormat, resolveLanguage } from "../lib/settings";
+import {
+  REVIEW_PROMPT_KEY,
+  dismissReviewPrompt,
+  normalizeReviewPrompt,
+  recordReviewSuccess,
+  type ReviewTransition,
+} from "../lib/review-prompt";
 import { EngineError, type EngineClient } from "./engines";
 import { MENU_ITEMS, menuAction, type SelectionSource } from "./context-menu";
 import { commandAction } from "./commands";
@@ -108,9 +118,17 @@ export interface BackgroundDeps {
    * (a web page's content script may not fetch file:// URLs); tests serve files.
    */
   fetchFile?: (url: string, init: { signal?: AbortSignal }) => Promise<Response>;
+  /** Clock for local review-prompt timestamps; tests override it. */
+  now?: () => number;
 }
 
-export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALIVE_MS, fetchFile = (url, init) => fetch(url, init) }: BackgroundDeps): void {
+export function startBackground({
+  platform,
+  createEngine,
+  keepAliveMs = KEEP_ALIVE_MS,
+  fetchFile = (url, init) => fetch(url, init),
+  now = () => Date.now(),
+}: BackgroundDeps): void {
   platform.initPanelBehavior();
 
   /** A local PDF is loaded here, on the reader's click only; the switch is asked only when that fails. */
@@ -279,6 +297,10 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
         return selectionLength(request.tabId);
       case "get-extracted-text":
         return extractedTextOf(request.tabId).then((text): GetExtractedTextResponse => ({ extracted: text }));
+      case "get-review-prompt":
+        return updateReviewPrompt((state) => ({ state, changed: false }), { broadcastChange: false });
+      case "dismiss-review-prompt":
+        return updateReviewPrompt(dismissReviewPrompt, { broadcastChange: true });
       default:
         return undefined;
     }
@@ -551,6 +573,35 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
 
   async function loadSettings(): Promise<Settings> {
     return normalizeSettings(await platform.getSetting<unknown>(SETTINGS_KEY, undefined), defaults);
+  }
+
+  /**
+   * Review-prompt writes run one at a time, so a summary finishing never
+   * overwrites a concurrent dismissal (or vice versa).
+   */
+  let reviewWrites: Promise<unknown> = Promise.resolve();
+  function updateReviewPrompt(
+    step: (state: ReviewPromptState) => ReviewTransition,
+    { broadcastChange }: { broadcastChange: boolean },
+  ): Promise<GetReviewPromptResponse> {
+    if (!platform.storeReviewUrl) {
+      return Promise.resolve({ state: { firstSeenAt: 0, successes: 0, dismissed: true } });
+    }
+    const write = reviewWrites.then(async (): Promise<GetReviewPromptResponse> => {
+      const normalized = normalizeReviewPrompt(await platform.getSetting<unknown>(REVIEW_PROMPT_KEY, undefined), now());
+      const next = step(normalized.state);
+      if (normalized.changed || next.changed) {
+        await platform.setSetting(REVIEW_PROMPT_KEY, next.state);
+        if (broadcastChange && next.changed) {
+          const notice: ReviewPromptChangedNotice = { type: "review-prompt-changed", state: next.state };
+          // No open panel means no receiver, which rejects; that is fine.
+          void platform.sendMessage(notice).catch(() => {});
+        }
+      }
+      return { state: next.state };
+    });
+    reviewWrites = write.catch(() => {});
+    return write;
   }
 
   async function probeEngine(settings: Settings): Promise<ProbeEngineResponse> {
@@ -1010,6 +1061,9 @@ export function startBackground({ platform, createEngine, keepAliveMs = KEEP_ALI
         entry.status = { kind: "done" };
       });
       post({ type: "done" });
+      if (!signal.aborted && tabStates.get(tabId) === state && platform.storeReviewUrl) {
+        void updateReviewPrompt(recordReviewSuccess, { broadcastChange: true }).catch(() => {});
+      }
     } catch (error) {
       if (signal.aborted) {
         return;

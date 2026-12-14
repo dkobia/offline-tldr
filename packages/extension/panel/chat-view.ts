@@ -127,6 +127,16 @@ export function atScrollEnd(scroller: { scrollHeight: number; scrollTop: number;
   return scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= FOLLOW_SLACK_PX;
 }
 
+/**
+ * Whether the chat card's bottom edge is at (or above, within slack of) the
+ * scroller's visible bottom edge. Measuring the chat card rather than
+ * scroller.scrollHeight keeps auto-follow working even when a footer sits
+ * below the chat card.
+ */
+export function atChatEnd(chatBottom: number, scrollerBottom: number): boolean {
+  return chatBottom - scrollerBottom <= FOLLOW_SLACK_PX;
+}
+
 /** The starters show only on an empty thread, and only where a question can be asked. */
 export function startersVisible(view: RunView): boolean {
   return canAsk(view) && view.chat.length === 0;

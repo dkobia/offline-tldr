@@ -175,6 +175,14 @@ While there are none, a short line and four outlined example chips (Explain simp
 Add preset is a quiet button under the cards and focuses the new name; at the limit it is disabled beside a muted "Up to 12 presets." hint.
 Presets save with the rest of the form: an empty name or instructions blocks Save with a red message under the field (`aria-invalid`, a red border) and the form's status line, focus moves to the first field to fix, and each message clears as its field is filled.
 
+### Store review and settings footers
+
+In settings, a quiet footer sits below the actions under a hairline (`border-top: 1px solid var(--line)`): the version in small muted mono (`v0.5.0`), a `Leave a review` link on builds with a store listing, and `Report an issue` (GitHub Issues), separated by muted middots.
+Clicking `Leave a review` opens the store's reviews page in a new tab and permanently dismisses the one-time prompt.
+
+In the summary view, below the conversation card under a hairline, a one-time earned review footer appears only on listed builds, once at least 5 summaries have finished and at least 3 days have elapsed since the install was first seen, while a finished summary is on screen (never on an empty state, while running, or on an error).
+It carries one muted line of neutral copy, a quiet outlined `Leave a review` link, a quiet `Report an issue` text link, and a quiet `Dismiss` text button; clicking `Leave a review` or `Dismiss` hides it permanently, and activating either while focus is inside the footer moves focus back to Summarize (or Settings when Summarize is disabled).
+
 ### Reference
 
-`packages/extension/panel/panel.css`, with the pure view modules beside it (`status-view.ts`, `auto.ts`, `auto-sites-view.ts`, `shortcut-view.ts`, `empty-card.ts`, `tab-stream.ts`, `chat-view.ts`, `presets-view.ts`, `selection-view.ts`, `summary-export.ts`, `summary-meta-view.ts`, `extracted-view.ts`, `copy-button.ts`, `markdown.ts`).
+`packages/extension/panel/panel.css`, with the pure view modules beside it (`status-view.ts`, `auto.ts`, `auto-sites-view.ts`, `shortcut-view.ts`, `empty-card.ts`, `tab-stream.ts`, `chat-view.ts`, `presets-view.ts`, `selection-view.ts`, `summary-export.ts`, `summary-meta-view.ts`, `extracted-view.ts`, `copy-button.ts`, `markdown.ts`, `review-view.ts`).

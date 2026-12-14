@@ -12,8 +12,12 @@ function wrapPort(port: chrome.runtime.Port): PlatformPort {
   };
 }
 
+const CHROME_STORE_REVIEW_URL = "https://chromewebstore.google.com/detail/offline-tldr-private-ai-s/cgibooiickogggdkhpbmflgookgjpbnl/reviews";
+
 export const platform: Platform = {
   name: "chrome",
+  version: chrome.runtime.getManifest().version,
+  storeReviewUrl: CHROME_STORE_REVIEW_URL,
 
   // The Prompt API's LanguageModel global exists in the service worker and
   // in extension pages from Chrome 138; an older Chrome has no global and

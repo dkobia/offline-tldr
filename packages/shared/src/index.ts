@@ -144,7 +144,10 @@ export type BackgroundRequest =
   /** How long the tab's selection is, in characters; never its text. */
   | { type: "get-selection-length"; tabId: number }
   /** The text the tab's finished summary was made from, for the reader to look at; asked only when they open it. */
-  | { type: "get-extracted-text"; tabId: number };
+  | { type: "get-extracted-text"; tabId: number }
+  /** Local state for the one-time store review footer (no page data, no telemetry). */
+  | { type: "get-review-prompt" }
+  | { type: "dismiss-review-prompt" };
 
 export interface GetSettingsResponse {
   settings: Settings;
@@ -205,6 +208,21 @@ export interface ExtractedText {
 /** Null when the tab has no finished summary, or its text is not kept (a summary from an older version). */
 export interface GetExtractedTextResponse {
   extracted: ExtractedText | null;
+}
+
+/**
+ * Local state for the one-time store review footer: when this install was
+ * first seen, how many summaries have finished (capped at the prompt
+ * threshold), and whether the reader dismissed or followed it.
+ */
+export interface ReviewPromptState {
+  firstSeenAt: number;
+  successes: number;
+  dismissed: boolean;
+}
+
+export interface GetReviewPromptResponse {
+  state: ReviewPromptState;
 }
 
 // ---- Background -> content ----------------------------------------------------------
@@ -297,6 +315,16 @@ export interface PageChangedNotice {
  */
 export interface SettingsChangedNotice {
   type: "settings-changed";
+}
+
+/**
+ * Broadcast by the background when the local review-prompt state changes
+ * (a summary finished before the threshold, or a panel dismissed it), so
+ * every open panel updates at once.
+ */
+export interface ReviewPromptChangedNotice {
+  type: "review-prompt-changed";
+  state: ReviewPromptState;
 }
 
 /**
