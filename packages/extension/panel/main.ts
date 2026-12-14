@@ -14,9 +14,12 @@ import {
   type EngineStatus,
   type GetActivePageResponse,
   type GetExtractedTextResponse,
+  type GetReviewPromptResponse,
   type GetSettingsResponse,
   type GetTabStateResponse,
   type ProbeEngineResponse,
+  type ReviewPromptChangedNotice,
+  type ReviewPromptState,
   type SelectionChangedNotice,
   type SelectionLengthResponse,
   type Settings,
@@ -60,7 +63,7 @@ import {
   turnStatusText,
   asksEnabled,
   questionAfterStop,
-  atScrollEnd,
+  atChatEnd,
   switchDraft,
   type Draft,
   type DraftPlace,
@@ -120,6 +123,15 @@ import {
   type SiteError,
 } from "./auto-sites-view";
 import { shortcutView } from "./shortcut-view";
+import { ISSUES_URL } from "../lib/review-prompt";
+import {
+  REVIEW_ACTION_LABEL,
+  REVIEW_COPY,
+  REVIEW_DISMISS_LABEL,
+  REVIEW_ISSUE_LABEL,
+  reviewBannerVisible,
+  settingsFooterModel,
+} from "./review-view";
 import { COMMAND_SUMMARIZE_PAGE } from "../background/commands";
 import type { PlatformPort } from "../platform/types";
 
@@ -180,6 +192,12 @@ const el = {
   testConnectionButton: byId<HTMLButtonElement>("test-connection-button"),
   saveSettingsButton: byId<HTMLButtonElement>("save-settings-button"),
   settingsStatus: byId<HTMLParagraphElement>("settings-status"),
+  settingsFooter: byId<HTMLElement>("settings-footer"),
+  reviewFooter: byId<HTMLElement>("review-footer"),
+  reviewCopy: byId<HTMLParagraphElement>("review-copy"),
+  reviewLink: byId<HTMLAnchorElement>("review-link"),
+  reviewIssueLink: byId<HTMLAnchorElement>("review-issue-link"),
+  reviewDismiss: byId<HTMLButtonElement>("review-dismiss"),
 };
 
 /** Whether this browser has a built-in model: decides the default engine and whether settings offer it. */
@@ -197,6 +215,12 @@ let download: DownloadState | null = null;
 let probeSeq = 0;
 /** Counts saves, so a slow answer to an earlier save never overwrites a newer one (the user's over a probe's model adoption). */
 let settingsSeq = 0;
+/** Local review-prompt state, loaded on init and kept current via broadcasts. */
+let reviewState: ReviewPromptState | null = null;
+/** Monotonic latch: once dismissed in this panel, an earlier in-flight reply or broadcast can never un-dismiss it. */
+let reviewDismissed = false;
+/** Counts review-prompt reads/updates so an older reply never overwrites a newer dismissal. */
+let reviewSeq = 0;
 /**
  * Counts changes of the probed engine (its kind, endpoint, or API key), so a
  * probe's answer for an earlier one is dropped and never read as the new
@@ -335,6 +359,8 @@ async function init(): Promise<void> {
   }
   void document.fonts.ready.then(() => renderAutoSite());
   void refreshShortcut();
+  renderFootersInit();
+  void refreshReviewPrompt();
   syncSettingsForm();
   renderFormatMenu();
   buildChatControls();
@@ -344,6 +370,7 @@ async function init(): Promise<void> {
     void refreshSettings();
     // Changed in the browser's shortcut settings, in another tab.
     void refreshShortcut();
+    void refreshReviewPrompt();
   });
   platform.onActiveTabChanged(() => void activate());
   // SPA navigations come from the content script, not the tabs API.
@@ -359,6 +386,11 @@ async function init(): Promise<void> {
     } else if (type === "settings-changed") {
       // Saved here or in another window's panel: this panel follows what is stored.
       void refreshSettings();
+    } else if (type === "review-prompt-changed") {
+      reviewSeq++;
+      const incoming = (message as ReviewPromptChangedNotice).state;
+      reviewState = reviewDismissed ? { ...incoming, dismissed: true } : incoming;
+      renderReviewFooter();
     }
     return undefined;
   });
@@ -584,6 +616,8 @@ function wireEvents(): void {
     }
   });
   el.chatClear.addEventListener("click", () => clearChat());
+  el.reviewLink.addEventListener("click", () => dismissReview());
+  el.reviewDismiss.addEventListener("click", () => dismissReview());
 }
 
 // ---- Settings form ------------------------------------------------------------------
@@ -1753,7 +1787,7 @@ function ask(text: string, { fromBox }: { fromBox: boolean }): void {
  */
 function followingAnswer(render: () => void): void {
   const scroller = el.chat.closest("main");
-  const follow = scroller !== null && atScrollEnd(scroller);
+  const follow = scroller !== null && atChatEnd(el.chat.getBoundingClientRect().bottom, scroller.getBoundingClientRect().bottom);
   render();
   if (follow) {
     el.chat.scrollIntoView({ block: "end" });
@@ -1786,6 +1820,105 @@ function renderChat(): void {
   el.chat.hidden = !chatVisible(view);
   el.chatThread.replaceChildren(...view.chat.map(renderTurn));
   renderChatControls();
+  renderReviewFooter();
+}
+
+function renderFootersInit(): void {
+  el.reviewCopy.textContent = REVIEW_COPY;
+  el.reviewLink.textContent = REVIEW_ACTION_LABEL;
+  if (platform.storeReviewUrl) {
+    el.reviewLink.href = platform.storeReviewUrl;
+  }
+  el.reviewIssueLink.textContent = REVIEW_ISSUE_LABEL;
+  el.reviewIssueLink.href = ISSUES_URL;
+  el.reviewDismiss.textContent = REVIEW_DISMISS_LABEL;
+
+  const model = settingsFooterModel({
+    version: platform.version,
+    storeReviewUrl: platform.storeReviewUrl,
+    issuesUrl: ISSUES_URL,
+  });
+  const nodes: Node[] = [];
+  if (model.version) {
+    const ver = document.createElement("span");
+    ver.className = "settings-footer-version";
+    ver.textContent = model.version;
+    nodes.push(ver);
+  }
+  for (const link of model.links) {
+    if (nodes.length > 0) {
+      const sep = document.createElement("span");
+      sep.className = "settings-footer-sep";
+      sep.setAttribute("aria-hidden", "true");
+      sep.textContent = "·";
+      nodes.push(sep);
+    }
+    const anchor = document.createElement("a");
+    anchor.className = "text-link";
+    anchor.href = link.href;
+    anchor.target = "_blank";
+    anchor.rel = "noopener noreferrer";
+    anchor.textContent = link.label;
+    if (link.kind === "review") {
+      anchor.addEventListener("click", () => dismissReview());
+    }
+    nodes.push(anchor);
+  }
+  el.settingsFooter.replaceChildren(...nodes);
+}
+
+async function refreshReviewPrompt(): Promise<void> {
+  if (!platform.storeReviewUrl) {
+    return;
+  }
+  const seq = ++reviewSeq;
+  try {
+    const response = (await platform.sendMessage({ type: "get-review-prompt" })) as GetReviewPromptResponse | undefined;
+    if (seq !== reviewSeq || !response) {
+      return;
+    }
+    reviewState = reviewDismissed ? { ...response.state, dismissed: true } : response.state;
+    renderReviewFooter();
+  } catch {
+    // Review state is optional; leave the footer hidden if unavailable.
+  }
+}
+
+function dismissReview(): void {
+  if (!platform.storeReviewUrl) {
+    return;
+  }
+  // If focus is inside the summary review footer (either Dismiss or Leave a review),
+  // move it before hiding so focus never drops to document.body.
+  const wasFocused = el.reviewFooter.contains(document.activeElement);
+  reviewDismissed = true;
+  const seq = ++reviewSeq;
+  if (reviewState) {
+    reviewState = { ...reviewState, dismissed: true };
+  }
+  renderReviewFooter();
+  if (wasFocused) {
+    const target = !el.summarizeButton.disabled ? el.summarizeButton : el.settingsToggle;
+    target.focus();
+  }
+  void platform.sendMessage({ type: "dismiss-review-prompt" }).then(
+    (response) => {
+      if (seq === reviewSeq && response) {
+        reviewState = { ...(response as GetReviewPromptResponse).state, dismissed: true };
+        renderReviewFooter();
+      }
+    },
+    () => {},
+  );
+}
+
+function renderReviewFooter(): void {
+  el.reviewFooter.hidden = !reviewBannerVisible({
+    state: reviewState,
+    storeReviewUrl: platform.storeReviewUrl,
+    summaryDone: view.done && !view.running,
+    now: Date.now(),
+  });
 }
 
 /** Repaints only the turn being answered: streaming chunks never rebuild the whole thread. */

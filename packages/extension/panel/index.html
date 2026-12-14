@@ -97,6 +97,16 @@
             </div>
           </form>
         </section>
+
+        <!-- One-time earned store review prompt: shown under a finished summary once local thresholds are met, until followed or dismissed. -->
+        <footer id="review-footer" class="review-footer" hidden>
+          <p id="review-copy" class="review-copy"></p>
+          <div class="review-actions">
+            <a id="review-link" class="button-link" target="_blank" rel="noopener noreferrer"></a>
+            <a id="review-issue-link" class="text-link" target="_blank" rel="noopener noreferrer"></a>
+            <button id="review-dismiss" class="link-button" type="button"></button>
+          </div>
+        </footer>
       </section>
 
       <section id="settings-view" hidden>
@@ -196,6 +206,8 @@
           <button id="save-settings-button" class="primary" type="button">Save</button>
         </div>
         <p id="settings-status" class="settings-status" hidden></p>
+
+        <footer id="settings-footer" class="settings-footer"></footer>
       </section>
     </main>
 

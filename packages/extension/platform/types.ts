@@ -139,6 +139,15 @@ export interface Platform {
   /** Which build this is; used for target-specific styling, never for logic branches. */
   readonly name: "chrome" | "firefox";
 
+  /** The extension's manifest version (for example, "0.5.0"). */
+  readonly version: string;
+
+  /**
+   * The browser store's reviews page for this build, when listed.
+   * Chrome: Chrome Web Store reviews page. Firefox: undefined until listed.
+   */
+  readonly storeReviewUrl: string | undefined;
+
   /**
    * The browser's built-in model, when the browser has one. Chrome: always
    * present (its availability says whether this Chrome and this device can

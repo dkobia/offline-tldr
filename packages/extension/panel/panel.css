@@ -1330,3 +1330,88 @@ input.switch:checked::before {
   overflow-wrap: anywhere;
   user-select: all;
 }
+
+/* ---- Store review and settings footers ---- */
+
+.button-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 500 12px/1 var(--font-display);
+  text-decoration: none;
+}
+
+.button-link:hover {
+  background: var(--surface-2);
+}
+
+.text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 6px;
+  border-radius: 6px;
+  color: var(--muted);
+  font: 500 12px/1 var(--font-display);
+  text-decoration: none;
+}
+
+.text-link:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.review-footer {
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.review-copy {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.review-actions .link-button {
+  margin-right: 0;
+}
+
+.settings-footer {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+  color: var(--muted);
+}
+
+.settings-footer-version {
+  font: 400 11px/1 var(--font-mono);
+  color: var(--muted);
+  padding-right: 2px;
+}
+
+.settings-footer-sep {
+  color: var(--muted);
+  font-size: 12px;
+  user-select: none;
+}

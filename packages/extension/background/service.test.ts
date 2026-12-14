@@ -5,6 +5,8 @@ import type {
   EngineStatus,
   ExtractedText,
   GetExtractedTextResponse,
+  GetReviewPromptResponse,
+  ReviewPromptChangedNotice,
   Settings,
   SummarizeEvent,
   SummarizePortEvent,
@@ -26,6 +28,7 @@ import type { EngineClient } from "./engines";
 import { EngineError } from "./engines";
 import { startBackground } from "./service";
 import { MAX_EXTRACTED_CHARS } from "./extracted-store";
+import { REVIEW_MIN_SUCCESSES, REVIEW_PROMPT_KEY } from "../lib/review-prompt";
 
 // ---- Fakes --------------------------------------------------------------------------
 
@@ -81,10 +84,17 @@ interface FakePlatformOptions {
   pdfReader?: PdfReader;
   /** Holds each settings write open until it resolves (simulates slow storage.local). */
   settingWriteGate?: () => Promise<void>;
+  /** Store reviews URL for this fake build (defaults to Chrome Web Store; pass undefined for Firefox). */
+  storeReviewUrl?: string | undefined;
 }
+
+const TEST_STORE_REVIEW_URL =
+  "https://chromewebstore.google.com/detail/offline-tldr-private-ai-s/cgibooiickogggdkhpbmflgookgjpbnl/reviews";
 
 class FakePlatform implements Platform {
   readonly name = "chrome";
+  readonly version = "0.5.0";
+  readonly storeReviewUrl: string | undefined;
   readonly builtInModel: BuiltInModel | undefined;
   readonly pdfReader: PdfReader | undefined;
   readonly storage = new Map<string, unknown>();
@@ -117,6 +127,7 @@ class FakePlatform implements Platform {
 
   constructor(options: FakePlatformOptions = {}) {
     this.activeTabId = "activeTabId" in options ? options.activeTabId : 1;
+    this.storeReviewUrl = "storeReviewUrl" in options ? options.storeReviewUrl : TEST_STORE_REVIEW_URL;
     this.builtInModel = options.builtInModel;
     this.pdfReader = options.pdfReader;
     this.tabResponses = options.tabResponses ?? [];
@@ -134,8 +145,11 @@ class FakePlatform implements Platform {
   async getSetting<T>(key: string, fallback: T): Promise<T> {
     return (this.storage.get(key) as T | undefined) ?? fallback;
   }
+  /** Every storage.local write issued, so capped writes are observable. */
+  settingWrites = 0;
   async setSetting<T>(key: string, value: T): Promise<void> {
     await this.settingWriteGate?.();
+    this.settingWrites += 1;
     this.storage.set(key, value);
   }
   /** Every storage.session write issued, so a heartbeat is observable. */
@@ -2812,5 +2826,147 @@ describe("the extracted text", () => {
       expect(await extractedOf(platform, 1)).toBeNull();
       expect(await extractedOf(platform, 2)).toBeNull();
     });
+  });
+});
+
+describe("store review prompt state", () => {
+  const PAGE_URL = "https://example.com/article";
+  const URL_RESPONSE = { url: PAGE_URL };
+  const ARTICLE = { ok: true as const, article: { title: "Title", text: "Body words.", byline: null, excerpt: null, lang: "en" } };
+  const NOW = 1_700_000_000_000;
+
+  it("initializes firstSeenAt once on get-review-prompt without rewriting on later reads", async () => {
+    const platform = new FakePlatform();
+    startBackground({ platform, createEngine: () => new FakeEngine(), now: () => NOW });
+
+    const first = (await platform.dispatch({ type: "get-review-prompt" })) as GetReviewPromptResponse;
+    expect(first.state).toEqual({ firstSeenAt: NOW, successes: 0, dismissed: false });
+    expect(platform.settingWrites).toBe(1);
+
+    const second = (await platform.dispatch({ type: "get-review-prompt" })) as GetReviewPromptResponse;
+    expect(second.state).toEqual(first.state);
+    expect(platform.settingWrites).toBe(1);
+  });
+
+  it("counts completed summaries up to REVIEW_MIN_SUCCESSES, broadcasts updates, and stops writing at the cap", async () => {
+    const platform = new FakePlatform({
+      respond: (msg) => (msg.type === "get-page-url" ? URL_RESPONSE : ARTICLE),
+    });
+    startBackground({ platform, createEngine: () => new FakeEngine(["Summary."]), now: () => NOW });
+    const port = platform.openPort();
+    port.send({ type: "watch", tabId: 1, watchId: 1 });
+
+    for (let i = 1; i <= REVIEW_MIN_SUCCESSES + 2; i++) {
+      const doneBefore = port.runEvents().filter((e) => e.type === "done").length;
+      port.send({ type: "start", tabId: 1, auto: false });
+      await waitFor(() => port.runEvents().filter((e) => e.type === "done").length > doneBefore);
+      // Wait for the serialized review write to settle.
+      await platform.dispatch({ type: "get-review-prompt" });
+    }
+
+    const stored = (await platform.dispatch({ type: "get-review-prompt" })) as GetReviewPromptResponse;
+    expect(stored.state).toEqual({ firstSeenAt: NOW, successes: REVIEW_MIN_SUCCESSES, dismissed: false });
+    expect(platform.settingWrites).toBe(REVIEW_MIN_SUCCESSES);
+
+    const reviewNotices = platform.broadcasts.filter(
+      (m): m is ReviewPromptChangedNotice => typeof m === "object" && m !== null && (m as { type?: string }).type === "review-prompt-changed",
+    );
+    expect(reviewNotices.map((n) => n.state.successes)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it("does not count failed or stopped summaries", async () => {
+    class FailingEngine extends FakeEngine {
+      override async *summarize(): AsyncIterable<string> {
+        throw new EngineError("engine-unreachable", "Offline.");
+      }
+    }
+    const platform = new FakePlatform({ tabResponses: [URL_RESPONSE, ARTICLE] });
+    startBackground({ platform, createEngine: () => new FailingEngine(), now: () => NOW });
+    const port = platform.openPort();
+    port.send({ type: "watch", tabId: 1, watchId: 1 });
+    port.send({ type: "start", tabId: 1, auto: false });
+    await waitFor(() => port.runEvents().some((e) => e.type === "error"));
+
+    const res = (await platform.dispatch({ type: "get-review-prompt" })) as GetReviewPromptResponse;
+    expect(res.state.successes).toBe(0);
+
+    // Stopped mid-stream: never counts as a completed summary.
+    let started: (() => void) | undefined;
+    class SlowEngine extends FakeEngine {
+      override async *summarize(_req: SummaryRequest, signal?: AbortSignal): AsyncIterable<string> {
+        yield "Partial";
+        await new Promise<void>((resolve) => {
+          started = resolve;
+          signal?.addEventListener("abort", () => resolve(), { once: true });
+        });
+      }
+    }
+    const platform2 = new FakePlatform({ tabResponses: [URL_RESPONSE, ARTICLE] });
+    startBackground({ platform: platform2, createEngine: () => new SlowEngine(), now: () => NOW });
+    const port2 = platform2.openPort();
+    port2.send({ type: "watch", tabId: 1, watchId: 1 });
+    port2.send({ type: "start", tabId: 1, auto: false });
+    await waitFor(() => started !== undefined);
+    port2.send({ type: "cancel", tabId: 1 });
+    await new Promise((r) => setTimeout(r, 10));
+
+    const res2 = (await platform2.dispatch({ type: "get-review-prompt" })) as GetReviewPromptResponse;
+    expect(res2.state.successes).toBe(0);
+  });
+
+  it("persists dismissal permanently and serializes it against a slow completion write", async () => {
+    let releaseFirstWrite: (() => void) | undefined;
+    let writes = 0;
+    const platform = new FakePlatform({
+      respond: (msg) => (msg.type === "get-page-url" ? URL_RESPONSE : ARTICLE),
+      settingWriteGate: () => {
+        writes += 1;
+        if (writes === 1) {
+          return new Promise<void>((resolve) => {
+            releaseFirstWrite = resolve;
+          });
+        }
+        return Promise.resolve();
+      },
+    });
+    startBackground({ platform, createEngine: () => new FakeEngine(["Summary."]), now: () => NOW });
+    const port = platform.openPort();
+    port.send({ type: "watch", tabId: 1, watchId: 1 });
+    port.send({ type: "start", tabId: 1, auto: false });
+    await waitFor(() => releaseFirstWrite !== undefined);
+
+    // Dismiss while the completion's storage write is still in flight.
+    const dismissPromise = platform.dispatch({ type: "dismiss-review-prompt" }) as Promise<GetReviewPromptResponse>;
+    releaseFirstWrite?.();
+    const dismissed = await dismissPromise;
+    expect(dismissed.state).toEqual({ firstSeenAt: NOW, successes: 1, dismissed: true });
+
+    // A later summary completion neither overwrites dismissed nor writes again.
+    const writesAfterDismiss = platform.settingWrites;
+    port.send({ type: "start", tabId: 1, auto: false });
+    await waitFor(() => port.runEvents().filter((e) => e.type === "done").length === 2);
+    const after = (await platform.dispatch({ type: "get-review-prompt" })) as GetReviewPromptResponse;
+    expect(after.state.dismissed).toBe(true);
+    expect(platform.settingWrites).toBe(writesAfterDismiss);
+  });
+
+  it("does not write review-prompt state on builds without a store listing", async () => {
+    const platform = new FakePlatform({
+      storeReviewUrl: undefined,
+      respond: (msg) => (msg.type === "get-page-url" ? URL_RESPONSE : ARTICLE),
+    });
+    startBackground({ platform, createEngine: () => new FakeEngine(["Summary."]), now: () => NOW });
+    const port = platform.openPort();
+    port.send({ type: "watch", tabId: 1, watchId: 1 });
+    port.send({ type: "start", tabId: 1, auto: false });
+    await waitFor(() => port.runEvents().some((e) => e.type === "done"));
+
+    const getRes = (await platform.dispatch({ type: "get-review-prompt" })) as GetReviewPromptResponse;
+    expect(getRes.state.dismissed).toBe(true);
+    const dismissRes = (await platform.dispatch({ type: "dismiss-review-prompt" })) as GetReviewPromptResponse;
+    expect(dismissRes.state.dismissed).toBe(true);
+
+    expect(platform.storage.has(REVIEW_PROMPT_KEY)).toBe(false);
+    expect(platform.settingWrites).toBe(0);
   });
 });

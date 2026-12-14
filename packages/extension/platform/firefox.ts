@@ -12,6 +12,9 @@ function wrapPort(port: browser.runtime.Port): PlatformPort {
 
 export const platform: Platform = {
   name: "firefox",
+  version: browser.runtime.getManifest().version,
+  // Firefox Add-ons is not yet listed.
+  storeReviewUrl: undefined,
 
   // Firefox ships no Prompt API; the settings offer local servers only.
   builtInModel: undefined,

@@ -5,6 +5,7 @@ import {
   STARTER_PROMPTS,
   answering,
   asksEnabled,
+  atChatEnd,
   atScrollEnd,
   canAsk,
   chatVisible,
@@ -197,5 +198,18 @@ describe("atScrollEnd", () => {
     expect(atScrollEnd({ scrollHeight: 1000, scrollTop: 560, clientHeight: 400 })).toBe(true);
     expect(atScrollEnd({ scrollHeight: 1000, scrollTop: 400, clientHeight: 400 })).toBe(false);
     expect(atScrollEnd({ scrollHeight: 300, scrollTop: 0, clientHeight: 400 })).toBe(true);
+  });
+});
+
+describe("atChatEnd", () => {
+  it("follows when chat ends at, above, or within slack of the scroller bottom, not when scrolled up", () => {
+    // Chat scrolled into view with a footer sitting below it: chatBottom === scrollerBottom.
+    expect(atChatEnd(500, 500)).toBe(true);
+    // Scrolled further down to see the footer: chatBottom < scrollerBottom.
+    expect(atChatEnd(380, 500)).toBe(true);
+    // Within FOLLOW_SLACK_PX (48px) below the scroller bottom.
+    expect(atChatEnd(548, 500)).toBe(true);
+    // Reader scrolled up past slack.
+    expect(atChatEnd(549, 500)).toBe(false);
   });
 });
